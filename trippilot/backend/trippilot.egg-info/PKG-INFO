@@ -1,0 +1,29 @@
+Metadata-Version: 2.4
+Name: trippilot
+Version: 0.1.0
+Summary: TripPilot AI — collaborative trip planning with AI-generated itineraries
+Requires-Python: >=3.11
+Requires-Dist: fastapi>=0.110
+Requires-Dist: uvicorn[standard]>=0.27
+Requires-Dist: pydantic>=2.5
+Requires-Dist: pydantic-settings>=2.3
+Requires-Dist: sqlalchemy[asyncio]>=2.0
+Requires-Dist: asyncpg>=0.29
+Requires-Dist: alembic>=1.13
+Requires-Dist: argon2-cffi>=23.1
+Requires-Dist: PyJWT>=2.8
+Requires-Dist: email-validator>=2.1
+Requires-Dist: redis>=5.0
+Requires-Dist: httpx>=0.27
+Requires-Dist: anthropic>=0.20
+Requires-Dist: python-multipart>=0.0.9
+Requires-Dist: prometheus-client>=0.20
+Requires-Dist: sentry-sdk>=2.0
+Provides-Extra: dev
+Requires-Dist: pytest>=8; extra == "dev"
+Requires-Dist: pytest-asyncio>=0.24; extra == "dev"
+Requires-Dist: pytest-cov>=5; extra == "dev"
+Requires-Dist: httpx>=0.27; extra == "dev"
+Requires-Dist: ruff>=0.5; extra == "dev"
+Requires-Dist: mypy>=1.10; extra == "dev"
+Requires-Dist: embedded-postgres>=18.0; extra == "dev"

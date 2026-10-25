@@ -1,0 +1,4 @@
+# Embedded Redis binary used by the test suite on machines without Docker.
+# Download a Windows build from https://github.com/MicrosoftArchive/redis/releases
+# e.g. Redis-x64-6.0.6.zip and place redis-server.exe here.
+tests/_redis_bin/

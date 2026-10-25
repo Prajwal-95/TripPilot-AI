@@ -1,0 +1,42 @@
+"""Trip membership (owner / editor / viewer)."""
+
+from __future__ import annotations
+
+from enum import StrEnum
+
+from sqlalchemy import Enum as SAEnum
+from sqlalchemy import String
+from sqlalchemy.orm import Mapped, mapped_column
+
+from app.models.base import (
+    Base,
+    created_at_column,
+    id_column,
+    updated_at_column,
+)
+
+
+class MemberRole(StrEnum):
+    OWNER = "owner"
+    EDITOR = "editor"
+    VIEWER = "viewer"
+
+    @classmethod
+    def hierarchy(cls) -> dict[MemberRole, int]:
+        return {cls.OWNER: 3, cls.EDITOR: 2, cls.VIEWER: 1}
+
+
+class TripMember(Base):
+    __tablename__ = "trip_members"
+
+    id: Mapped[str] = id_column()
+    trip_id: Mapped[str] = mapped_column(String(36), index=True, nullable=False)
+    user_id: Mapped[str] = mapped_column(String(36), index=True, nullable=False)
+    role: Mapped[MemberRole] = mapped_column(
+        SAEnum(MemberRole), nullable=False, default=MemberRole.EDITOR
+    )
+    created_at = created_at_column()
+    updated_at = updated_at_column()
+
+    def __repr__(self) -> str:  # pragma: no cover
+        return f"<TripMember {self.trip_id} {self.user_id} {self.role.value}>"

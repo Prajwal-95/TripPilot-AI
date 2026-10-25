@@ -1,0 +1,38 @@
+# docker-compose.test.yml — Test stack for CI
+# Single command: docker compose -f docker-compose.test.yml up -d
+# Tests then run against this stack via: DATABASE_URL=postgresql+asyncpg://postgres:postgres@localhost:5432/trippilot_test pytest
+
+version: "3.9"
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: trippilot-test-postgres
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: trippilot_test
+    ports:
+      - "5432:5432"
+    tmpfs:
+      - /var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 2s
+      timeout: 2s
+      retries: 20
+
+  redis:
+    image: redis:7-alpine
+    container_name: trippilot-test-redis
+    ports:
+      - "6379:6379"
+    tmpfs:
+      - /data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 2s
+      timeout: 2s
+      retries: 20
+
+# No persistent volumes — tmpfs for speed and isolation
