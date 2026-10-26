@@ -195,6 +195,56 @@ async def _shared_redis() -> AsyncIterator[aioredis.Redis]:
 
 
 @pytest_asyncio.fixture(loop_scope="session", autouse=True)
+async def _shutdown_infra(
+    _shared_engine: AsyncEngine,
+    _shared_redis: aioredis.Redis,
+) -> AsyncIterator[None]:
+    """Stop Redis then Postgres in order at session end.
+
+    embedded-postgres installs an atexit hook that prints INFO lines
+    ("exiting", "cleaning last handle", "running pg_ctl stop") AFTER pytest
+    has already written its summary.  By stopping the server explicitly in
+    a session-scoped finalizer — and silencing its logger while we do — we
+    ensure no output leaks past the pytest summary line.
+
+    Order matters: Redis must be closed before the Postgres server is
+    stopped so any lingering connection is gone first.
+    """
+    import logging
+
+    _ep_logger = logging.getLogger("embedded_postgres")
+    _ep_level = _ep_logger.level
+    _ep_logger.setLevel(logging.CRITICAL)  # silence during teardown
+    try:
+        yield
+    finally:
+        # 1. Redis first.
+        try:
+            await _shared_redis.aclose()
+        except Exception:
+            pass
+        set_cache(None)
+        # 2. Engine dispose.
+        try:
+            await _shared_engine.dispose()
+        except Exception:
+            pass
+        # 3. Postgres last.
+        if _PG_SERVER is not None:
+            try:
+                _PG_SERVER.stop()
+            except Exception:
+                pass
+            # Unregister the atexit handler so it does not fire AFTER pytest
+            # has closed stdout (which produces "I/O operation on closed
+            # file" noise after the summary line).
+            import atexit
+
+            atexit.unregister(_PG_SERVER._cleanup)
+        _ep_logger.setLevel(_ep_level)
+
+
+@pytest_asyncio.fixture(loop_scope="session", autouse=True)
 async def _isolate(
     _shared_engine: AsyncEngine,
     _shared_redis: aioredis.Redis,

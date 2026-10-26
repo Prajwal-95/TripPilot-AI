@@ -18,13 +18,14 @@ Soft-deleted trips also return 404 for every role on every route.
 
 from __future__ import annotations
 
-from datetime import date
+from datetime import date, datetime, timedelta, timezone
 
 import pytest
 from httpx import AsyncClient
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.security import create_access_token
+from app.models.invites import Invite
 from app.models.members import MemberRole, TripMember
 from app.models.trips import Trip
 from app.models.users import User
@@ -32,7 +33,11 @@ from app.models.users import User
 
 @pytest.fixture
 async def rbac_setup(session: AsyncSession):
-    """Create a trip with 4 users: owner, editor, viewer, non_member."""
+    """Create a trip with 4 users: owner, editor, viewer, non_member.
+
+    Also creates a real invite row (owned by the trip) so the
+    ``DELETE /invites/{invite_id}`` matrix row has a valid target.
+    """
     users = {}
     tokens = {}
 
@@ -57,12 +62,25 @@ async def rbac_setup(session: AsyncSession):
     session.add(TripMember(trip_id=trip.id, user_id=users["owner"].id, role=MemberRole.OWNER))
     session.add(TripMember(trip_id=trip.id, user_id=users["editor"].id, role=MemberRole.EDITOR))
     session.add(TripMember(trip_id=trip.id, user_id=users["viewer"].id, role=MemberRole.VIEWER))
+
+    # Create a real invite row for the DELETE /invites/{invite_id} matrix row.
+    invite = Invite(
+        trip_id=trip.id,
+        token_hash="matrix-fake-hash",
+        role=MemberRole.EDITOR,
+        expires_at=datetime.now(timezone.utc) + timedelta(days=365),
+        created_by=users["owner"].id,
+    )
+    session.add(invite)
     await session.commit()
+    await session.refresh(invite)
 
     return {
         "trip_id": trip.id,
+        "invite_id": invite.id,
         "users": users,
         "tokens": tokens,
+        "_session": session,
     }
 
 
@@ -88,6 +106,8 @@ MATRIX = [
     ("POST", "/invites", {"role": "editor"}, {"owner": 201, "editor": 403, "viewer": 403, "non_member": 404, "unauthenticated": 401}),
     # 8. GET invites (requires OWNER)
     ("GET", "/invites", None, {"owner": 200, "editor": 403, "viewer": 403, "non_member": 404, "unauthenticated": 401}),
+    # 9. DELETE invite (requires OWNER)
+    ("DELETE", "/invites/_dummy_", None, {"owner": 204, "editor": 403, "viewer": 403, "non_member": 404, "unauthenticated": 401}),
 ]
 
 
@@ -108,6 +128,11 @@ async def test_rbac_matrix(
     if "/members/" in path_suffix:
         editor_user_id = rbac_setup["users"]["editor"].id
         url = f"/api/v1/trips/{trip_id}/members/{editor_user_id}"
+    elif "/invites/" in path_suffix:
+        # Use the real invite id created in the fixture so the owner can
+        # actually revoke it (a non-existent id would 404 for *every* role).
+        invite_id = rbac_setup["invite_id"]
+        url = f"/api/v1/trips/{trip_id}/invites/{invite_id}"
     else:
         url = f"/api/v1/trips/{trip_id}{path_suffix}"
 
@@ -131,3 +156,139 @@ async def test_rbac_matrix(
         f"Role '{role}' on {method} {url} returned {resp.status_code}, "
         f"expected {expected}. Response: {resp.text}"
     )
+
+
+# ---------------------------------------------------------------------------
+# Route-completeness guard (permanent replacement for the one-off walker)
+# ---------------------------------------------------------------------------
+
+def _normalise_suffix(path: str) -> str:
+    """Strip the ``/api/v1/trips/{trip_id}`` prefix from an OpenAPI path.
+
+    Returns the remainder (e.g. ``""``, ``"/members"``, ``"/members/{user_id}"``).
+    """
+    prefix = "/api/v1/trips/{trip_id}"
+    if path.startswith(prefix):
+        return path[len(prefix):]
+    return path
+
+
+def _placeholder_for_suffix(suffix: str) -> str:
+    """Return the placeholder token used in the MATRIX for path parameters.
+
+    The MATRIX uses ``_dummy_`` for path parameters so the test function can
+    swap in a real ID at request time.  This helper maps a real suffix to the
+    canonical placeholder form used in the matrix.
+    """
+    # Replace any ``{param}`` segment with ``_dummy_``.
+    import re
+
+    return re.sub(r"\{[^}]+\}", "_dummy_", suffix)
+
+
+@pytest.mark.asyncio
+async def test_matrix_covers_all_trip_scoped_routes():
+    """Every trip-scoped route in ``app.openapi()`` must appear in MATRIX.
+
+    This is a permanent guard: if a developer adds a new route under
+    ``/api/v1/trips/{trip_id}`` and forgets to add a MATRIX row, this test
+    fails immediately with a clear message listing the missing entries.
+    """
+    from app.main import app
+
+    spec = app.openapi()
+    paths = spec.get("paths", {})
+
+    # Build the set of (method, placeholder_suffix) covered by MATRIX.
+    covered: set[tuple[str, str]] = set()
+    for method, suffix, _payload, _statuses in MATRIX:
+        covered.add((method.upper(), _placeholder_for_suffix(suffix)))
+
+    missing: list[str] = []
+    for path, methods in sorted(paths.items()):
+        if "{trip_id}" not in path:
+            continue
+        suffix = _normalise_suffix(path)
+        for http_method in methods:
+            if http_method.upper() not in {
+                "GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS", "HEAD",
+            }:
+                continue
+            key = (http_method.upper(), _placeholder_for_suffix(suffix))
+            if key not in covered:
+                missing.append(f"{http_method.upper()} {path}")
+
+    if missing:
+        listed = "\n  ".join(missing)
+        pytest.fail(
+            "The RBAC MATRIX does not cover these trip-scoped routes from "
+            "app.openapi():\n  " + listed + "\n\n"
+            "Add a row to MATRIX in tests/api/test_rbac_matrix.py for each."
+        )
+
+
+# ---------------------------------------------------------------------------
+# Soft-deleted trip: every matrix row must return 404 for every role
+# ---------------------------------------------------------------------------
+
+@pytest.mark.asyncio
+async def test_soft_deleted_trip_returns_404_for_all_routes(
+    client: AsyncClient,
+    rbac_setup: dict,
+):
+    """A soft-deleted trip must return 404 on every trip-scoped route.
+
+    The ``require_role`` dependency checks ``trip.is_deleted`` before the
+    handler runs, so the handler is never reached.  This test walks every
+    MATRIX row against a soft-deleted trip and asserts 404 for all five
+    roles (owner, editor, viewer, non_member, unauthenticated).
+    """
+    from datetime import UTC, datetime
+
+    from app.models.trips import Trip
+
+    trip_id = rbac_setup["trip_id"]
+    editor_user_id = rbac_setup["users"]["editor"].id
+    invite_id = rbac_setup["invite_id"]
+
+    # Soft-delete the trip directly in the DB.
+    trip = await rbac_setup["_session"].get(Trip, trip_id)
+    trip.deleted_at = datetime.now(UTC)
+    await rbac_setup["_session"].commit()
+
+    # Build the (method, url, payload) list for every MATRIX row.
+    cases: list[tuple[str, str, dict | None]] = []
+    for method, suffix, payload, _statuses in MATRIX:
+        if "/members/" in suffix:
+            url = f"/api/v1/trips/{trip_id}/members/{editor_user_id}"
+        elif "/invites/" in suffix:
+            url = f"/api/v1/trips/{trip_id}/invites/{invite_id}"
+        else:
+            url = f"/api/v1/trips/{trip_id}{suffix}"
+        cases.append((method, url, payload))
+
+    for role in ["owner", "editor", "viewer", "non_member", "unauthenticated"]:
+        headers = {}
+        if role != "unauthenticated":
+            headers["Authorization"] = f"Bearer {rbac_setup['tokens'][role]}"
+
+        for method, url, payload in cases:
+            if method == "GET":
+                resp = await client.get(url, headers=headers)
+            elif method == "PATCH":
+                resp = await client.patch(url, json=payload or {}, headers=headers)
+            elif method == "POST":
+                resp = await client.post(url, json=payload or {}, headers=headers)
+            elif method == "DELETE":
+                resp = await client.delete(url, headers=headers)
+            else:
+                pytest.fail(f"Unsupported method {method}")
+
+            # Unauthenticated requests fail at the auth layer (401) before
+            # the trip-existence check runs.  All authenticated roles get 404.
+            expected = 401 if role == "unauthenticated" else 404
+            assert resp.status_code == expected, (
+                f"Soft-deleted trip: role '{role}' on {method} {url} "
+                f"returned {resp.status_code}, expected {expected}. "
+                f"Response: {resp.text}"
+            )
