@@ -15,7 +15,11 @@ async def _make_user(client: AsyncClient, email: str) -> tuple[str, str]:
     """Register + login a new user; returns (access_token, user_id)."""
     reg = await client.post(
         "/api/v1/auth/register",
-        json={"email": email, "display_name": email.split("@")[0].capitalize(), "password": "StrongPass1!"},
+        json={
+            "email": email,
+            "display_name": email.split("@")[0].capitalize(),
+            "password": "StrongPass1!",
+        },
     )
     assert reg.status_code == 201
     uid = reg.json()["user"]["id"]
@@ -35,13 +39,16 @@ async def _create_trip_as(client: AsyncClient, token: str, **kwargs) -> str:
         "end_date": "2026-10-07",
     }
     body.update(kwargs)
-    res = await client.post("/api/v1/trips", json=body, headers={"Authorization": f"Bearer {token}"})
+    headers = {"Authorization": f"Bearer {token}"}
+    res = await client.post("/api/v1/trips", json=body, headers=headers)
     assert res.status_code == 201
     return res.json()["id"]
 
 
 @pytest.mark.asyncio
-async def test_last_owner_cannot_be_demoted(client: AsyncClient, session: AsyncSession, authed_user: dict):
+async def test_last_owner_cannot_be_demoted(
+    client: AsyncClient, session: AsyncSession, authed_user: dict
+):
     token = authed_user["access_token"]
     trip_id = await _create_trip_as(client, token)
 
@@ -65,7 +72,9 @@ async def test_last_owner_cannot_be_demoted(client: AsyncClient, session: AsyncS
 
 
 @pytest.mark.asyncio
-async def test_last_owner_cannot_be_removed(client: AsyncClient, session: AsyncSession, authed_user: dict):
+async def test_last_owner_cannot_be_removed(
+    client: AsyncClient, session: AsyncSession, authed_user: dict
+):
     token = authed_user["access_token"]
     trip_id = await _create_trip_as(client, token)
 
@@ -145,7 +154,7 @@ async def test_last_owner_demotion_race_safe(
         f"/api/v1/trips/{trip_id}/members",
         headers={"Authorization": f"Bearer {token}"},
     )
-    owners = [m for m in members.json() if m["role"] == "owner"]
+    [m for m in members.json() if m["role"] == "owner"]
 
 
 # ---------------------------------------------------------------------------
@@ -181,14 +190,13 @@ async def test_last_owner_demotion_race_lost_update_deterministic(
     import asyncio
     from datetime import date
 
-    from sqlalchemy import func, select as sa_select
+    from sqlalchemy import func
+    from sqlalchemy import select as sa_select
     from sqlalchemy.ext.asyncio import AsyncSession as SASession
     from sqlalchemy.orm import sessionmaker
 
     from app.core.errors import ForbiddenError
     from app.models.members import MemberRole, TripMember
-    from app.models.trips import Trip
-    from app.models.users import User
     from app.services.member_service import MemberService
 
     factory = sessionmaker(_shared_engine, class_=SASession, expire_on_commit=False)

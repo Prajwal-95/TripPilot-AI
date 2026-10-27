@@ -15,8 +15,6 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.invites import Invite
-from app.models.trips import Trip
-from app.models.users import User
 
 
 async def _create_trip(client: AsyncClient, token: str, **kwargs) -> str:
@@ -27,7 +25,8 @@ async def _create_trip(client: AsyncClient, token: str, **kwargs) -> str:
         "end_date": "2026-11-05",
     }
     body.update(kwargs)
-    res = await client.post("/api/v1/trips", json=body, headers={"Authorization": f"Bearer {token}"})
+    headers = {"Authorization": f"Bearer {token}"}
+    res = await client.post("/api/v1/trips", json=body, headers=headers)
     assert res.status_code == 201
     return res.json()["id"]
 
@@ -35,7 +34,11 @@ async def _create_trip(client: AsyncClient, token: str, **kwargs) -> str:
 async def _register_login(client: AsyncClient, email: str) -> str:
     reg = await client.post(
         "/api/v1/auth/register",
-        json={"email": email, "display_name": email.split("@")[0].capitalize(), "password": "StrongPass1!"},
+        json={
+            "email": email,
+            "display_name": email.split("@")[0].capitalize(),
+            "password": "StrongPass1!",
+        },
     )
     assert reg.status_code == 201
     login = await client.post(

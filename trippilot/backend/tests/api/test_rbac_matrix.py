@@ -18,7 +18,7 @@ Soft-deleted trips also return 404 for every role on every route.
 
 from __future__ import annotations
 
-from datetime import date, datetime, timedelta, timezone
+from datetime import UTC, date, datetime, timedelta
 
 import pytest
 from httpx import AsyncClient
@@ -68,16 +68,28 @@ async def rbac_setup(session: AsyncSession):
         trip_id=trip.id,
         token_hash="matrix-fake-hash",
         role=MemberRole.EDITOR,
-        expires_at=datetime.now(timezone.utc) + timedelta(days=365),
+        expires_at=datetime.now(UTC) + timedelta(days=365),
         created_by=users["owner"].id,
     )
     session.add(invite)
     await session.commit()
     await session.refresh(invite)
 
+    # Pre-create an itinerary version + a day + an activity so matrix rows that
+    # target resource IDs have a valid target to act on.
+    from app.services.itinerary_service import ItineraryService
+
+    it_svc = ItineraryService(session)
+    version = await it_svc.create_version(trip.id)
+    day = await it_svc.add_day(version.id, date_str="2026-07-02", theme="Day 1")
+    act = await it_svc.add_activity(trip.id, day.id, {"name": "Activity 1"})
+    await session.commit()
+
     return {
         "trip_id": trip.id,
         "invite_id": invite.id,
+        "day_id": day.id,
+        "activity_id": act.id,
         "users": users,
         "tokens": tokens,
         "_session": session,
@@ -89,25 +101,104 @@ async def rbac_setup(session: AsyncSession):
 #
 # 404 for non_member (A19: no info leakage). 401 for unauthenticated.
 # PATCH /trips/{id} requires OWNER per FR-TRIP-2 (PRD API table).
+_READ = {
+    "owner": 200, "editor": 200, "viewer": 200,
+    "non_member": 404, "unauthenticated": 401,
+}
+_WRITE = {
+    "owner": 200, "editor": 200, "viewer": 403,
+    "non_member": 404, "unauthenticated": 401,
+}
+_DELETE = {
+    "owner": 204, "editor": 204, "viewer": 403,
+    "non_member": 404, "unauthenticated": 401,
+}
+_OWNER = {
+    "owner": 200, "editor": 403, "viewer": 403,
+    "non_member": 404, "unauthenticated": 401,
+}
+_OWNER_CREATE = {
+    "owner": 201, "editor": 403, "viewer": 403,
+    "non_member": 404, "unauthenticated": 401,
+}
+_OWNER_DELETE = {
+    "owner": 204, "editor": 403, "viewer": 403,
+    "non_member": 404, "unauthenticated": 401,
+}
+_EDITOR_CREATE = {
+    "owner": 201, "editor": 201, "viewer": 403,
+    "non_member": 404, "unauthenticated": 401,
+}
+_EDITOR_WRITE = {
+    "owner": 200, "editor": 200, "viewer": 403,
+    "non_member": 404, "unauthenticated": 401,
+}
+_EDITOR_DELETE = {
+    "owner": 204, "editor": 204, "viewer": 403,
+    "non_member": 404, "unauthenticated": 401,
+}
+_NOT_FOUND = {
+    "owner": 404, "editor": 404, "viewer": 404,
+    "non_member": 404, "unauthenticated": 401,
+}
+
+# Matrix configuration: (method, path_suffix, payload, min_role_expected_status_map)
+# Status map keys: "owner", "editor", "viewer", "non_member", "unauthenticated"
+#
+# 404 for non_member (A19: no info leakage). 401 for unauthenticated.
+# PATCH /trips/{id} requires OWNER per FR-TRIP-2 (PRD API table).
 MATRIX = [
     # 1. GET trip details (requires VIEWER+)
-    ("GET", "", None, {"owner": 200, "editor": 200, "viewer": 200, "non_member": 404, "unauthenticated": 401}),
+    ("GET", "", None, _READ),
     # 2. PATCH trip (requires OWNER per FR-TRIP-2)
-    ("PATCH", "", {"title": "Updated Title"}, {"owner": 200, "editor": 403, "viewer": 403, "non_member": 404, "unauthenticated": 401}),
+    ("PATCH", "", {"title": "Updated Title"}, _OWNER),
     # 3. DELETE trip (requires OWNER)
-    ("DELETE", "", None, {"owner": 204, "editor": 403, "viewer": 403, "non_member": 404, "unauthenticated": 401}),
+    ("DELETE", "", None, _OWNER_DELETE),
     # 4. GET members (requires VIEWER+)
-    ("GET", "/members", None, {"owner": 200, "editor": 200, "viewer": 200, "non_member": 404, "unauthenticated": 401}),
+    ("GET", "/members", None, _READ),
     # 5. PATCH member role (requires OWNER)
-    ("PATCH", "/members/_dummy_", {"role": "viewer"}, {"owner": 200, "editor": 403, "viewer": 403, "non_member": 404, "unauthenticated": 401}),
+    ("PATCH", "/members/_dummy_", {"role": "viewer"}, _OWNER),
     # 6. DELETE member (requires OWNER)
-    ("DELETE", "/members/_dummy_", None, {"owner": 204, "editor": 403, "viewer": 403, "non_member": 404, "unauthenticated": 401}),
+    ("DELETE", "/members/_dummy_", None, _OWNER_DELETE),
     # 7. POST invites (requires OWNER)
-    ("POST", "/invites", {"role": "editor"}, {"owner": 201, "editor": 403, "viewer": 403, "non_member": 404, "unauthenticated": 401}),
+    ("POST", "/invites", {"role": "editor"}, _OWNER_CREATE),
     # 8. GET invites (requires OWNER)
-    ("GET", "/invites", None, {"owner": 200, "editor": 403, "viewer": 403, "non_member": 404, "unauthenticated": 401}),
+    ("GET", "/invites", None, _OWNER),
     # 9. DELETE invite (requires OWNER)
-    ("DELETE", "/invites/_dummy_", None, {"owner": 204, "editor": 403, "viewer": 403, "non_member": 404, "unauthenticated": 401}),
+    ("DELETE", "/invites/_dummy_", None, _OWNER_DELETE),
+    # 10. GET itinerary (requires VIEWER+)
+    ("GET", "/itinerary", None, _READ),
+    # 11. GET route summary (requires VIEWER+)
+    ("GET", "/itinerary/route-summary", None, _READ),
+    # 12. GET audit log (requires VIEWER+)
+    ("GET", "/itinerary/audit", None, _READ),
+    # 13. GET days (requires VIEWER+)
+    ("GET", "/itinerary/days", None, _READ),
+    # 14. POST day (requires EDITOR+)
+    ("POST", "/itinerary/days", {"date": "2026-07-03", "theme": "New Day"}, _EDITOR_CREATE),
+    # 15. GET day by id (requires VIEWER+)
+    ("GET", "/itinerary/days/_dummy_", None, _READ),
+    # 16. PATCH day (requires EDITOR+)
+    ("PATCH", "/itinerary/days/_dummy_",
+     {"expected_version": 1, "theme": "Patched"}, _EDITOR_WRITE),
+    # 17. DELETE day (requires EDITOR+)
+    ("DELETE", "/itinerary/days/_dummy_", None, _EDITOR_DELETE),
+    # 18. Reorder days (requires EDITOR+)
+    ("PUT", "/itinerary/days/reorder", {"expected_version": 1, "ordered_ids": []}, _EDITOR_WRITE),
+    # 19. GET activities for a day (requires VIEWER+)
+    ("GET", "/itinerary/days/_dummy_/activities", None, _READ),
+    # 20. POST activity (requires EDITOR+)
+    ("POST", "/itinerary/days/_dummy_/activities", {"name": "New Act"}, _EDITOR_CREATE),
+    # 21. GET activity by id (requires VIEWER+)
+    ("GET", "/itinerary/activities/_dummy_", None, _READ),
+    # 22. PATCH activity (requires EDITOR+)
+    ("PATCH", "/itinerary/activities/_dummy_",
+     {"expected_version": 1, "name": "Patched"}, _EDITOR_WRITE),
+    # 23. DELETE activity (requires EDITOR+)
+    ("DELETE", "/itinerary/activities/_dummy_", None, _EDITOR_DELETE),
+    # 24. Move activity (requires EDITOR+)
+    ("POST", "/itinerary/activities/_dummy_/move",
+     {"day_id": "_dummy_day_", "position": 0}, _EDITOR_WRITE),
 ]
 
 
@@ -124,7 +215,8 @@ async def test_rbac_matrix(
     expected_statuses: dict[str, int],
 ):
     trip_id = rbac_setup["trip_id"]
-    # Use the editor's user_id for member-scoped routes so the owner can act on them.
+    day_id = rbac_setup["day_id"]
+    # Build the URL, substituting real resource IDs for the ``_dummy_`` placeholders.
     if "/members/" in path_suffix:
         editor_user_id = rbac_setup["users"]["editor"].id
         url = f"/api/v1/trips/{trip_id}/members/{editor_user_id}"
@@ -135,6 +227,15 @@ async def test_rbac_matrix(
         url = f"/api/v1/trips/{trip_id}/invites/{invite_id}"
     else:
         url = f"/api/v1/trips/{trip_id}{path_suffix}"
+        url = url.replace("/days/_dummy_", f"/days/{day_id}")
+        url = url.replace("/activities/_dummy_", f"/activities/{rbac_setup['activity_id']}")
+
+    # Fix payloads that reference resource IDs via placeholders.
+    if method == "PUT" and "/reorder" in path_suffix:
+        payload = {"expected_version": 1, "ordered_ids": [day_id]}
+    if payload and isinstance(payload, dict):
+        if payload.get("day_id") == "_dummy_day_":
+            payload = {**payload, "day_id": day_id}
 
     headers = {}
     if role != "unauthenticated":
@@ -148,6 +249,8 @@ async def test_rbac_matrix(
         resp = await client.post(url, json=payload, headers=headers)
     elif method == "DELETE":
         resp = await client.delete(url, headers=headers)
+    elif method == "PUT":
+        resp = await client.put(url, json=payload, headers=headers)
     else:
         pytest.fail(f"Unsupported method {method}")
 
@@ -279,6 +382,8 @@ async def test_soft_deleted_trip_returns_404_for_all_routes(
                 resp = await client.patch(url, json=payload or {}, headers=headers)
             elif method == "POST":
                 resp = await client.post(url, json=payload or {}, headers=headers)
+            elif method == "PUT":
+                resp = await client.put(url, json=payload or {}, headers=headers)
             elif method == "DELETE":
                 resp = await client.delete(url, headers=headers)
             else:

@@ -25,6 +25,7 @@ class ActivityCreateRequest(BaseModel):
 class ActivityUpdateRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
+    expected_version: int
     name: str | None = None
     category: str | None = None
     start_time: str | None = None
@@ -42,6 +43,41 @@ class ActivityMoveRequest(BaseModel):
 
     day_id: str
     position: int
+
+
+class DayCreateRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    date: str
+    theme: str = ""
+
+
+class DayUpdateRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    expected_version: int
+    theme: str | None = None
+    date: str | None = None
+
+
+class DayReorderRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    expected_version: int
+    ordered_ids: list[str] = Field(min_length=1)
+
+
+class AuditEntryResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: str
+    trip_id: str | None
+    user_id: str | None
+    action: str
+    entity_type: str
+    entity_id: str
+    diff: dict[str, Any]
+    created_at: str
 
 
 class ActivityResponse(BaseModel):

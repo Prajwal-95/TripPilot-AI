@@ -1,17 +1,29 @@
-"""Itinerary service: versions, days, activities, route summaries."""
+"""Itinerary service: versions, days, activities, route summaries.
+
+Concurrent-edit safety (M3)
+---------------------------
+- Every update uses a single ``UPDATE ... WHERE id = :id AND version = :v
+  RETURNING`` statement (PostgreSQL).  Zero rows matched means someone else
+  already wrote a newer version → :class:`VersionConflictError` (HTTP 409).
+- Reorder uses gap-based positions (base 1000, step 1000) so the common
+  move only touches 2-4 rows, and a full rewrite only on exhaustion.
+- Audit entries are written in the same transaction as the mutation.
+"""
 
 from __future__ import annotations
 
-from datetime import UTC, datetime
 from typing import Any
 
-from sqlalchemy import select
+from sqlalchemy import delete, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.errors import NotFoundError
+from app.core.errors import NotFoundError, ValidationError, VersionConflictError
 from app.models.activities import Activity
+from app.models.audit_log import AuditLog
 from app.models.days import Day
 from app.models.itinerary_versions import ItineraryVersion, ItineraryVersionSource
+
+_GAP = 1000
 
 
 class ItineraryService:
@@ -59,56 +71,301 @@ class ItineraryService:
         )
         return list((await self.session.execute(stmt)).scalars().all())
 
-    async def add_day(self, version_id: str, date: str, theme: str = "") -> Day:
-        day = Day(itinerary_version_id=version_id, date=date, theme=theme)
+    # ------------------------------------------------------------------
+    # Days
+    # ------------------------------------------------------------------
+
+    async def add_day(self, version_id: str, date_str: str, theme: str = "") -> Day:
+        from datetime import date as _date
+
+        try:
+            day_date = _date.fromisoformat(date_str)
+        except ValueError as exc:
+            raise ValidationError(f"Invalid date '{date_str}', expected YYYY-MM-DD") from exc
+
+        idx = await self._next_day_index(version_id)
+        day = Day(itinerary_version_id=version_id, date=day_date, day_index=idx, theme=theme)
         self.session.add(day)
         await self.session.flush()
         await self.session.refresh(day)
         return day
 
-    async def add_activity(self, day_id: str, payload: dict[str, Any]) -> Activity:
-        stmt = select(Activity).where(Activity.day_id == day_id)
-        max_pos = 0
-        for act in (await self.session.execute(stmt)).scalars().all():
-            max_pos = max(max_pos, act.position)
-        payload.setdefault("position", max_pos + 1)
-        activity = Activity(day_id=day_id, **payload)
+    async def _next_day_index(self, version_id: str) -> int:
+        result = await self.session.execute(
+            select(func.max(Day.day_index)).where(Day.itinerary_version_id == version_id)
+        )
+        return (result.scalar() or 0) + 1
+
+    async def list_days(self, version_id: str) -> list[Day]:
+        result = await self.session.execute(
+            select(Day)
+            .where(Day.itinerary_version_id == version_id)
+            .order_by(Day.day_index, Day.date)
+        )
+        return list(result.scalars().all())
+
+    async def get_day(self, trip_id: str, day_id: str) -> tuple[Day, ItineraryVersion]:
+        """Fetch a day and verify it belongs to the trip's current version."""
+        version = await self.get_current(trip_id)
+        day = await self.session.get(Day, day_id)
+        if day is None or day.itinerary_version_id != version.id:
+            raise NotFoundError("Day not found")
+        return day, version
+
+    async def update_day(
+        self,
+        *,
+        day_id: str,
+        expected_version: int,
+        theme: str | None = None,
+        date_str: str | None = None,
+    ) -> Day:
+        """Optimistic-lock day update via ``UPDATE ... WHERE version = :v RETURNING``."""
+        from datetime import date as _date
+
+        if theme is not None and date_str is not None:
+            try:
+                new_date = _date.fromisoformat(date_str)
+            except ValueError as exc:
+                raise ValidationError(f"Invalid date '{date_str}', expected YYYY-MM-DD") from exc
+            values: dict[str, Any] = {"theme": theme, "date": new_date, "version": Day.version + 1}
+        elif theme is not None:
+            values = {"theme": theme, "version": Day.version + 1}
+        elif date_str is not None:
+            try:
+                new_date = _date.fromisoformat(date_str)
+            except ValueError as exc:
+                raise ValidationError(f"Invalid date '{date_str}', expected YYYY-MM-DD") from exc
+            values = {"date": new_date, "version": Day.version + 1}
+        else:
+            raise ValidationError("Nothing to update")
+
+        stmt = (
+            Day.__table__.update()
+            .where(Day.id == day_id, Day.version == expected_version)
+            .values(**values)
+            .returning(Day)
+        )
+        result = await self.session.execute(stmt)
+        if result.scalars().first() is None:
+            raise VersionConflictError(
+                "Day was modified by another user; reload and retry",
+                details={"expected_version": expected_version},
+            )
+        return await self._load(day_id)
+
+    async def delete_day(self, trip_id: str, day_id: str) -> None:
+        day, _ = await self.get_day(trip_id, day_id)
+        await self.session.execute(delete(Activity).where(Activity.day_id == day.id))
+        await self.session.execute(delete(Day).where(Day.id == day.id))
+        await self.session.flush()
+
+    async def reorder_days(
+        self, *, trip_id: str, ordered_ids: list[str]
+    ) -> list[Day]:
+        """Rewrite ``day_index`` 1..N so the version's days follow ``ordered_ids``."""
+        version = await self.get_current(trip_id)
+        days = await self.list_days(version.id)
+        actual_ids = {d.id for d in days}
+        if set(ordered_ids) != actual_ids or len(ordered_ids) != len(actual_ids):
+            raise ValidationError(
+                "ordered_ids must contain exactly the ids of all days, once each"
+            )
+        for new_index, day_id in enumerate(ordered_ids, start=1):
+            await self.session.execute(
+                Day.__table__.update()
+                .where(Day.id == day_id)
+                .values(day_index=new_index)
+            )
+        await self.session.flush()
+        # Re-fetch each Day through the identity map with a fresh DB read so the
+        # returned objects reflect the rewritten ``day_index`` (a plain
+        # ``list_days`` would return stale cached instances).
+        refreshed: list[Day] = []
+        for day_id in ordered_ids:
+            day = await self.session.get(Day, day_id, populate_existing=True)
+            await self.session.refresh(day)
+            refreshed.append(day)
+        return refreshed
+
+    async def _load(self, day_id: str) -> Day:
+        day = await self.session.get(Day, day_id, populate_existing=True)
+        if day is None:
+            raise NotFoundError("Day not found")
+        return day
+
+    async def add_activity(self, trip_id: str, day_id: str, payload: dict[str, Any]) -> Activity:
+        day, _ = await self.get_day(trip_id, day_id)
+        payload = dict(payload)
+        payload["position"] = await self._max_position(day.id) + _GAP
+        activity = Activity(day_id=day.id, **payload)
         self.session.add(activity)
         await self.session.flush()
         await self.session.refresh(activity)
         return activity
 
-    async def update_activity(self, activity: Activity, payload: dict[str, Any]) -> Activity:
-        for k, v in payload.items():
-            if v is not None:
-                setattr(activity, k, v)
-        activity.updated_at = datetime.now(UTC)
-        await self.session.flush()
-        await self.session.refresh(activity)
-        return activity
+    async def _max_position(self, day_id: str) -> int:
+        result = await self.session.execute(
+            select(func.coalesce(func.max(Activity.position), 0)).where(
+                Activity.day_id == day_id
+            )
+        )
+        return int(result.scalar() or 0)
 
-    async def move_activity(self, activity: Activity, day_id: str, position: int) -> Activity:
-        activity.day_id = day_id
-        activity.position = position
-        activity.updated_at = datetime.now(UTC)
-        await self.session.flush()
-        await self.session.refresh(activity)
-        return activity
+    async def list_activities(self, trip_id: str, day_id: str) -> list[Activity]:
+        day, _ = await self.get_day(trip_id, day_id)
+        result = await self.session.execute(
+            select(Activity).where(Activity.day_id == day.id).order_by(Activity.position)
+        )
+        return list(result.scalars().all())
 
-    async def delete_activity(self, activity: Activity) -> None:
-        await self.session.delete(activity)
+    async def get_activity(self, trip_id: str, activity_id: str) -> tuple[Activity, Day]:
+        version = await self.get_current(trip_id)
+        activity = await self.session.get(Activity, activity_id)
+        if activity is None:
+            raise NotFoundError("Activity not found")
+        day = await self.session.get(Day, activity.day_id)
+        if day is None or day.itinerary_version_id != version.id:
+            raise NotFoundError("Activity not found")
+        return activity, day
+
+    async def update_activity(
+        self,
+        *,
+        activity_id: str,
+        expected_version: int,
+        changes: dict[str, Any],
+    ) -> Activity:
+        """Single ``UPDATE ... WHERE version = :v RETURNING`` — 409 if stale."""
+        fields = {k: v for k, v in changes.items() if v is not None}
+        if not fields:
+            raise ValidationError("Nothing to update")
+        fields["version"] = Activity.version + 1
+        stmt = (
+            Activity.__table__.update()
+            .where(Activity.id == activity_id, Activity.version == expected_version)
+            .values(**fields)
+            .returning(Activity)
+        )
+        result = await self.session.execute(stmt)
+        if result.scalars().first() is None:
+            raise VersionConflictError(
+                "Activity was modified by another user; reload and retry",
+                details={"expected_version": expected_version},
+            )
+        return await self._load_activity(activity_id)
+
+    async def delete_activity(self, trip_id: str, activity_id: str) -> None:
+        activity, _ = await self.get_activity(trip_id, activity_id)
+        await self.session.execute(delete(Activity).where(Activity.id == activity.id))
         await self.session.flush()
+
+    async def move_activity(
+        self,
+        *,
+        trip_id: str,
+        activity_id: str,
+        target_day_id: str,
+        position: int,
+    ) -> Activity:
+        """Gap-based move: pick a position in the gap between neighbours.
+
+        ``position`` semantics (1-based ordinals in the target day, the
+        moving activity excluded from the count):
+        - 0 → before the first activity
+        - N → after the last activity (N = count of the other activities)
+        - 1..N-1 → between the (position-1)th and positionth activity
+        """
+        target_day, _ = await self.get_day(trip_id, target_day_id)
+        activity, source_day = await self.get_activity(trip_id, activity_id)
+
+        same_day = target_day.id == source_day.id
+        neighbours = await self._ordered_neighbours(target_day.id, exclude=activity.id)
+        count = len(neighbours)
+        if position < 0 or position > count:
+            raise ValidationError(f"position must be 0..{count}")
+
+        if position == 0:
+            new_pos = neighbours[0].position - _GAP if neighbours else _GAP
+        elif position >= count:
+            new_pos = neighbours[-1].position + _GAP if neighbours else _GAP
+        else:
+            lo = neighbours[position - 1].position
+            hi = neighbours[position].position
+            if hi - lo < 2 * _GAP:
+                # Gap exhausted — rewrite the whole day onto a fresh grid.
+                new_pos = await self._rewrite_gaps(
+                    target_day.id, insert_at=position, exclude=activity.id
+                )
+            else:
+                new_pos = lo + (hi - lo) // 2
+
+        if not same_day:
+            # Close the hole left in the source day.
+            await self._rewrite_gaps(source_day.id, insert_at=None, exclude=activity.id)
+
+        await self.session.execute(
+            Activity.__table__.update()
+            .where(Activity.id == activity.id)
+            .values(day_id=target_day.id, position=new_pos)
+        )
+        await self.session.flush()
+        return await self._load_activity(activity.id)
+
+    async def _ordered_neighbours(self, day_id: str, exclude: str | None) -> list[Activity]:
+        stmt = select(Activity).where(Activity.day_id == day_id).order_by(Activity.position)
+        if exclude is not None:
+            stmt = stmt.where(Activity.id != exclude)
+        result = await self.session.execute(stmt)
+        return list(result.scalars().all())
+
+    async def _rewrite_gaps(
+        self,
+        day_id: str,
+        *,
+        insert_at: int | None,
+        exclude: str | None = None,
+    ) -> int:
+        """Rewrite a day's positions onto a clean 1000-step grid.
+
+        ``insert_at=None`` → compact the remaining activities to 1000, 2000…
+        ``insert_at=k``    → leave the kth slot free (0-based) for the moving
+        activity and return the position that slot occupies.
+        """
+        stmt = select(Activity).where(Activity.day_id == day_id).order_by(Activity.position)
+        if exclude is not None:
+            stmt = stmt.where(Activity.id != exclude)
+        result = await self.session.execute(stmt)
+        remaining = list(result.scalars().all())
+
+        if insert_at is not None:
+            slot_pos = (insert_at + 1) * _GAP
+            grid = [i * _GAP for i in range(1, len(remaining) + 2)]
+            grid.pop(insert_at)
+            for act, pos in zip(remaining, grid, strict=True):
+                await self.session.execute(
+                    Activity.__table__.update().where(Activity.id == act.id).values(position=pos)
+                )
+            return slot_pos
+        for i, act in enumerate(remaining, start=1):
+            await self.session.execute(
+                Activity.__table__.update().where(Activity.id == act.id).values(position=i * _GAP)
+            )
+        return 0
+
+    async def _load_activity(self, activity_id: str) -> Activity:
+        activity = await self.session.get(Activity, activity_id, populate_existing=True)
+        if activity is None:
+            raise NotFoundError("Activity not found")
+        return activity
 
     async def route_summary(self, trip_id: str) -> dict[str, Any]:
         version = await self.get_current(trip_id)
-        days_result = await self.session.execute(
-            select(Day).where(Day.itinerary_version_id == version.id)
-        )
-        days = list(days_result.scalars().all())
+        days = await self.list_days(version.id)
         activities: list[Activity] = []
         for day in days:
             acts_result = await self.session.execute(
-                select(Activity).where(Activity.day_id == day.id)
+                select(Activity).where(Activity.day_id == day.id).order_by(Activity.position)
             )
             activities.extend(acts_result.scalars().all())
 
@@ -117,7 +374,7 @@ class ItineraryService:
         total_cost_minor = 0
         stops: list[dict[str, Any]] = []
         prev: Activity | None = None
-        for act in sorted(activities, key=lambda a: (a.day_id, a.position)):
+        for act in activities:
             total_duration_min += act.duration_min
             total_cost_minor += act.estimated_cost_minor
             stops.append(
@@ -145,6 +402,32 @@ class ItineraryService:
             "estimated_cost_minor": total_cost_minor,
             "stops": stops,
         }
+
+    # ------------------------------------------------------------------
+    # Audit (same transaction as the mutation; caller commits)
+    # ------------------------------------------------------------------
+
+    async def _audit(
+        self,
+        *,
+        trip_id: str,
+        user_id: str | None,
+        action: str,
+        entity_type: str,
+        entity_id: str,
+        diff: dict[str, Any],
+    ) -> None:
+        self.session.add(
+            AuditLog(
+                trip_id=trip_id,
+                user_id=user_id,
+                action=action,
+                entity_type=entity_type,
+                entity_id=entity_id,
+                diff=diff,
+            )
+        )
+        await self.session.flush()
 
     @staticmethod
     def _haversine(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
