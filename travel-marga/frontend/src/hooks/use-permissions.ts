@@ -1,0 +1,1 @@
+export function usePermissions(role: string='viewer'){ return { canEdit: role!=='viewer', canDelete: role==='owner', canManageMembers: role==='owner' }; }

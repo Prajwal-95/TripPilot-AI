@@ -1,0 +1,268 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  /* Three-colour system: terracotta, deep teal, and warm neutral ink/canvas. */
+  --canvas-bg: #FAF7F2;
+  --canvas-solid: #FAF7F2;
+  --surface-solid: #FFFFFF;
+  --surface-raised: rgba(255, 255, 255, 0.75);
+  --surface-soft: #F4EFE7;
+  --glass-border: rgba(255, 255, 255, 0.8);
+  --glass-glow: rgba(200, 90, 50, 0.09);
+
+  --border-subtle: #EDE5D9;
+  --border-soft: #DFD8CD;
+  --border-accent: #F4EFE7;
+
+  --text-main: #1E1B18;
+  --text-muted: #6B6258;
+
+  --brand-primary: #C85A32;
+  --brand-primary-bright: #E06D44;
+  --brand-primary-deep: #A94825;
+  --brand-secondary: #0F766E;
+  --brand-secondary-bright: #14B8A6;
+  --brand-primary-tint: rgba(200, 90, 50, 0.1);
+  --brand-secondary-tint: rgba(15, 118, 110, 0.1);
+
+  --radius-sm: 4px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
+  --radius-xl: 16px;
+  --radius-2xl: 24px;
+  --radius-full: 9999px;
+
+  --shadow-subtle: 0 1px 3px 0 rgba(30, 27, 24, 0.06), 0 1px 2px -1px rgba(30, 27, 24, 0.05);
+  --shadow-elevated: 0 4px 12px 0 rgba(30, 27, 24, 0.09), 0 2px 4px -2px rgba(30, 27, 24, 0.04);
+  --shadow-card: 0 16px 36px rgba(30, 27, 24, 0.08);
+  --shadow-drawer: 0 20px 25px -5px rgba(30, 27, 24, 0.16), 0 8px 10px -6px rgba(30, 27, 24, 0.1);
+
+  --transition-base: all 0.2s ease;
+}
+
+html.dark {
+  --canvas-bg: #121110;
+  --canvas-solid: #181615;
+  --surface-solid: #221F1D;
+  --surface-raised: rgba(34, 31, 29, 0.75);
+  --surface-soft: #2A2623;
+  --glass-border: rgba(255, 255, 255, 0.1);
+  --glass-glow: rgba(224, 109, 68, 0.14);
+
+  --border-subtle: rgba(255, 255, 255, 0.1);
+  --border-soft: rgba(255, 255, 255, 0.14);
+  --border-accent: rgba(255, 255, 255, 0.06);
+
+  --text-main: #F5F2EB;
+  --text-muted: #B7ADA2;
+
+  --brand-primary: #E06D44;
+  --brand-primary-bright: #C85A32;
+  --brand-primary-deep: #F08A66;
+  --brand-secondary: #14B8A6;
+  --brand-secondary-bright: #5FC8B9;
+  --brand-primary-tint: rgba(224, 109, 68, 0.16);
+  --brand-secondary-tint: rgba(20, 184, 166, 0.14);
+
+  --shadow-subtle: 0 1px 3px 0 rgba(0, 0, 0, 0.3);
+  --shadow-elevated: 0 4px 14px 0 rgba(0, 0, 0, 0.36);
+  --shadow-card: 0 18px 40px rgba(0, 0, 0, 0.4);
+  --shadow-drawer: 0 20px 30px -5px rgba(0, 0, 0, 0.55);
+}
+
+html {
+  scroll-behavior: auto !important;
+}
+
+body {
+  background-color: var(--canvas-bg);
+  color: var(--text-main);
+  font-family: 'Plus Jakarta Sans', system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  overflow-x: hidden;
+}
+
+/* Accessible focus states use the secondary accent in both modes. */
+*:focus-visible {
+  outline: 2px solid var(--brand-secondary);
+  outline-offset: 2px;
+}
+
+/* Respect prefers-reduced-motion: disable all non-essential animation */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* Custom editorial scrollbar */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--border-soft);
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: var(--text-muted);
+}
+
+/* Typography treatments */
+.font-editorial {
+  font-family: 'Playfair Display', Georgia, Cambria, serif;
+  letter-spacing: -0.015em;
+}
+
+.text-balance {
+  text-wrap: balance;
+}
+
+/* Frosted glass cards with a subtle ambient glow in both themes. */
+.glass-card {
+  position: relative;
+  background: radial-gradient(circle at 100% 0%, var(--glass-glow), transparent 55%), var(--surface-raised);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid var(--glass-border);
+  box-shadow: var(--shadow-card);
+  border-radius: var(--radius-xl);
+}
+
+.glass-card::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  box-shadow: inset 0 1px 0 var(--glass-border);
+}
+
+/* Utility: input fill */
+.input-fill {
+  background-color: var(--surface-soft);
+  border: 1px solid var(--border-soft);
+}
+
+.input-fill:focus {
+  background-color: var(--surface-solid);
+  border-color: var(--brand-secondary);
+}
+
+/* Utility: no horizontal overflow */
+.no-overflow-x {
+  overflow-x: hidden;
+}
+
+/* Dark mode adapts the existing neutral utility classes globally so every
+   page (dashboard, forms, trip detail, profile, settings) stays in sync. */
+html.dark .bg-white,
+html.dark .bg-sand-25,
+html.dark .bg-sand-50,
+html.dark .bg-canvas {
+  background-color: var(--surface-solid);
+}
+
+html.dark .bg-sand-100,
+html.dark .bg-sand-200,
+html.dark .bg-ink-50,
+html.dark .bg-ink-100 {
+  background-color: var(--surface-soft);
+}
+
+html.dark .bg-terracotta-50,
+html.dark .bg-terracotta-100,
+html.dark .bg-amber-50,
+html.dark .bg-amber-100 {
+  background-color: var(--brand-primary-tint);
+}
+
+html.dark .bg-forest-50,
+html.dark .bg-forest-100,
+html.dark .bg-sage-50 {
+  background-color: var(--brand-secondary-tint);
+}
+
+html.dark .border-ink-100,
+html.dark .border-ink-200,
+html.dark .border-ink-300,
+html.dark .border-borderSoft,
+html.dark .border-border-subtle {
+  border-color: var(--border-subtle);
+}
+
+html.dark .divide-ink-100,
+html.dark .divide-ink-200 {
+  border-color: var(--border-subtle);
+}
+
+html.dark .text-ink-900,
+html.dark .text-ink-850,
+html.dark .text-ink-800,
+html.dark .text-ink-700,
+html.dark .text-ink-650 {
+  color: var(--text-main);
+}
+
+html.dark .text-ink-600,
+html.dark .text-ink-500,
+html.dark .text-ink-400 {
+  color: var(--text-muted);
+}
+
+html.dark .text-terracotta-500,
+html.dark .text-terracotta-600,
+html.dark .text-terracotta-700,
+html.dark .text-terracotta-800,
+html.dark .text-amber-700,
+html.dark .text-amber-800 {
+  color: var(--brand-primary-bright);
+}
+
+html.dark .text-forest-500,
+html.dark .text-forest-600,
+html.dark .text-forest-700,
+html.dark .text-forest-800 {
+  color: var(--brand-secondary-bright);
+}
+
+html.dark input:not([type='checkbox']):not([type='radio']),
+html.dark select,
+html.dark textarea {
+  color-scheme: dark;
+  background-color: var(--surface-solid);
+  border-color: var(--border-subtle);
+  color: var(--text-main);
+}
+
+html.dark input::placeholder,
+html.dark textarea::placeholder {
+  color: var(--text-muted);
+  opacity: 0.75;
+}
+
+html.dark .shadow-subtle,
+html.dark .shadow-elevated,
+html.dark .shadow-card {
+  box-shadow: var(--shadow-subtle);
+}
+
+html.dark .hover\:bg-white:hover,
+html.dark .hover\:bg-sand-100:hover,
+html.dark .hover\:bg-sand-200:hover {
+  background-color: var(--surface-soft);
+}

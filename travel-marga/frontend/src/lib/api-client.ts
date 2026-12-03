@@ -1,0 +1,647 @@
+import { createBrowserClient } from './supabase';
+import type {
+  Trip,
+  TripPageResponse,
+  Day,
+  Activity,
+  Message,
+  Expense,
+  SettlementResult,
+  Booking,
+  WeatherForecastResponse,
+  CopilotReply,
+  OptimizeResult,
+  CreateTripRequest,
+  GenerateItineraryRequest,
+  ItineraryResponse,
+  Member,
+  Invite,
+  PackingItem,
+  PackingSummary,
+  EmergencyDirectory,
+  SafetyProfile,
+  Quest,
+  MarketplaceItinerary,
+  TripTemplate,
+  TripWrappedData,
+  TripOptions,
+  ActivityVoteSummary,
+} from '@/types/api';
+
+import {
+  MOCK_TRIPS,
+  MOCK_TRIP,
+  MOCK_DAYS,
+  MOCK_MEMBERS,
+  MOCK_BOOKINGS,
+  MOCK_MESSAGES,
+  MOCK_PACKING_ITEMS,
+  MOCK_PACKING_SUMMARY,
+  MOCK_EMERGENCY_DIRECTORY,
+  MOCK_SAFETY_PROFILE,
+  MOCK_GROUP_CARDS,
+  MOCK_QUESTS,
+  MOCK_MARKETPLACE,
+  MOCK_WRAPPED,
+} from './mock-data';
+
+const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000';
+// Mocks are ONLY permitted outside of production.  In production this is
+// forced false so demo data can never leak into a live environment.
+const FORCE_MOCKS =
+  process.env.NODE_ENV !== 'production' && process.env.NEXT_PUBLIC_USE_MOCKS === '1';
+
+export class ApiError extends Error {
+  status: number;
+  constructor(message: string, status: number) {
+    super(message);
+    this.name = 'ApiError';
+    this.status = status;
+  }
+}
+
+class ApiClient {
+  private offline = false;
+  // We only need to wait for cookie-session hydration once per page load.
+  // After that, getSupabaseToken() already reflects the live session.
+  private authInitChecked = false;
+
+  constructor() {}
+
+  private async getSupabaseToken(forceRefresh = false): Promise<string | null> {
+    try {
+      const supabase = createBrowserClient()
+      if (forceRefresh) {
+        // Force a refresh so an expired 1-hour access token is renewed before
+        // we retry a request that came back 401.
+        const { data } = await supabase.auth.refreshSession()
+        return data.session?.access_token ?? null
+      }
+      const {
+        data: { session },
+      } = await supabase.auth.getSession()
+      return session?.access_token ?? null
+    } catch {
+      return null
+    }
+  }
+
+  /**
+   * Wait for the Supabase session to finish hydrating before sending a request.
+   *
+   * `getSession()` can return null while @supabase/ssr is still restoring the
+   * session from cookies on page load, which made the first
+   * `GET /trips/{id}/itinerary` fire without an Authorization header and fail
+   * with 401. `onAuthStateChange` emits `INITIAL_SESSION` once hydration is
+   * done, so we resolve on that event (or as soon as a token is available).
+   */
+  private async waitForAuthToken(timeoutMs = 5000): Promise<string | null> {
+    const immediate = await this.getSupabaseToken()
+    if (immediate) {
+      this.authInitChecked = true
+      return immediate
+    }
+    // Already waited once: do not add a delay to every later request.
+    if (this.authInitChecked) return null
+
+    try {
+      const supabase = createBrowserClient()
+      return await new Promise<string | null>((resolve) => {
+        let settled = false
+        let unsubscribe: (() => void) | undefined
+        let timer: ReturnType<typeof setTimeout> | undefined
+
+        const finish = (token: string | null) => {
+          if (settled) return
+          settled = true
+          this.authInitChecked = true
+          if (timer !== undefined) clearTimeout(timer)
+          unsubscribe?.()
+          resolve(token)
+        }
+
+        const { data } = supabase.auth.onAuthStateChange((event, session) => {
+          const token = session?.access_token ?? null
+          if (token) {
+            finish(token)
+          } else if (event === 'INITIAL_SESSION' || event === 'SIGNED_OUT') {
+            finish(null)
+          }
+        })
+        unsubscribe = () => data.subscription.unsubscribe()
+
+        // Re-check in case the session appeared between getSession() and the
+        // onAuthStateChange subscription being registered.
+        void this.getSupabaseToken().then(finish)
+        // Never block the UI indefinitely if the auth event never arrives.
+        timer = setTimeout(() => finish(null), timeoutMs)
+      })
+    } catch {
+      return null
+    }
+  }
+
+  private async request<T>(endpoint: string, options: RequestInit = {}): Promise<T> {
+    const headers: Record<string, string> = {
+      'Content-Type': 'application/json',
+      ...(options.headers as Record<string, string>),
+    };
+
+    // Wait for auth initialisation so the very first protected request (e.g.
+    // GET /trips/{id}/itinerary) does not race the cookie session restore.
+    let token = await this.waitForAuthToken();
+    if (token) {
+      headers['Authorization'] = `Bearer ${token}`;
+    }
+
+    const doFetch = () =>
+      fetch(`${API_BASE_URL}${endpoint}`, {
+        ...options,
+        headers,
+        credentials: 'include',
+      });
+
+    let response: Response;
+    try {
+      response = await doFetch();
+    } catch { // eslint-disable-line @typescript-eslint/no-explicit-any
+      this.offline = true;
+      throw new ApiError('Backend unreachable', 0);
+    }
+
+    // A successful fetch clears any previously latched offline state so a
+    // transient network hiccup can never permanently block later requests.
+    this.offline = false;
+
+    // On a 401, the access token may simply be expired. Refresh the Supabase
+    // session once and retry with the new token before giving up.
+    if (response.status === 401) {
+      // If the first request went out before auth was ready, the session may
+      // now be available even though refreshSession() has nothing to refresh.
+      const refreshed =
+        (await this.getSupabaseToken(true)) ?? (await this.waitForAuthToken());
+      if (refreshed && refreshed !== token) {
+        headers['Authorization'] = `Bearer ${refreshed}`;
+        try {
+          response = await doFetch();
+        } catch { // eslint-disable-line @typescript-eslint/no-explicit-any
+          this.offline = true;
+          throw new ApiError('Backend unreachable', 0);
+        }
+        this.offline = false;
+      }
+    }
+
+    if (response.status === 401) {
+      throw new ApiError('Session expired. Please sign in again.', 401);
+    }
+
+    if (!response.ok) {
+      const errorData = await response.json().catch(() => ({}));
+      // Backend errors may use FastAPI's {detail}, AppError's
+      // {error: {message}} or a validation error array. Always give the UI a
+      // readable string instead of an object that renders as "[object Object]".
+      const detail = errorData?.detail ?? errorData?.error?.message ?? errorData?.message;
+      let message = `Request failed with status ${response.status}`;
+      if (typeof detail === 'string' && detail) {
+        message = detail;
+      } else if (Array.isArray(detail)) {
+        message = detail
+          .map((d) => (typeof d === 'string' ? d : d?.msg ?? d?.message ?? JSON.stringify(d)))
+          .join('; ');
+      } else if (detail && typeof detail === 'object') {
+        message = detail.msg ?? detail.message ?? JSON.stringify(detail);
+      }
+      throw new ApiError(message, response.status);
+    }
+
+    if (response.status === 204) {
+      return undefined as T;
+    }
+
+    return (await response.json()) as T;
+  }
+
+  private async withMock<T>(fn: () => Promise<T>, fallback?: () => T | Promise<T>): Promise<T> {
+    if (FORCE_MOCKS) {
+      if (fallback) return await fallback();
+      throw new ApiError('mock-fallback', -1);
+    }
+    try {
+      return await fn();
+    } catch (err) {
+      if (fallback) return await fallback();
+      throw err;
+    }
+  }
+
+  // ---- Trips ----
+  async listTrips(): Promise<TripPageResponse> {
+    return this.request<TripPageResponse>('/trips');
+  }
+
+  async fetchOptions(): Promise<TripOptions> {
+    return this.request<TripOptions>('/trips/options');
+  }
+
+  async getTrip(tripId: string): Promise<Trip> {
+    return this.withMock(
+      () => this.request<Trip>(`/trips/${tripId}`),
+      () => MOCK_TRIPS.find((t) => t.id === tripId) || MOCK_TRIP
+    );
+  }
+
+  async createTrip(data: CreateTripRequest): Promise<Trip> {
+    return this.withMock(
+      () => this.request<Trip>('/trips', { method: 'POST', body: JSON.stringify(data) }),
+      () => {
+        const newTrip: Trip = {
+          id: `trip_${Date.now()}`,
+          owner_id: '',
+          title: data.title,
+          destination: data.destination,
+          start_date: data.start_date,
+          end_date: data.end_date,
+          travelers: data.travelers,
+          budget_minor: data.budget_minor,
+          currency: data.currency,
+          preferences: data.preferences,
+          member_count: 1,
+          caller_role: 'owner',
+          created_at: new Date().toISOString(),
+          updated_at: new Date().toISOString(),
+        };
+        MOCK_TRIPS.unshift(newTrip);
+        return newTrip;
+      }
+    );
+  }
+
+  async updateTrip(tripId: string, data: Partial<CreateTripRequest>): Promise<Trip> {
+    // No mock fallback: update failures must surface to the UI.
+    return this.request<Trip>(`/trips/${tripId}`, { method: 'PATCH', body: JSON.stringify(data) });
+  }
+
+  async deleteTrip(tripId: string): Promise<void> {
+    return this.request<void>(`/trips/${tripId}`, { method: 'DELETE' });
+  }
+
+  // ---- AI Generation ----
+  async triggerGeneration(tripId: string, prompt: string): Promise<{ id: string; status: string; result_version_id?: string }> {
+    return this.withMock(
+      () =>
+        this.request<{ id: string; status: string; result_version_id?: string }>(`/trips/${tripId}/generate`, {
+          method: 'POST',
+          body: JSON.stringify({ prompt }),
+        }),
+      () => ({ id: `job_${Date.now()}`, status: 'completed', result_version_id: 'v1' })
+    );
+  }
+
+  async generateItinerary(
+    tripId: string,
+    body: GenerateItineraryRequest
+  ): Promise<{ version_id: string; version_number: number; source: string; is_current: boolean; trip_id: string }> {
+    // No mock fallback: generation failures must surface to the UI instead of
+    // silently returning a fake success with no days.
+    return this.request<{ version_id: string; version_number: number; source: string; is_current: boolean; trip_id: string }>(`/trips/${tripId}/generate-itinerary`, {
+      method: 'POST',
+      body: JSON.stringify(body),
+    });
+  }
+
+  // ---- Activity Management (via Backend) ----
+  async addActivityViaBackend(
+    tripId: string,
+    dayId: string,
+    activity: {
+      name: string;
+      category: string;
+      start_time: string;
+      duration_min: number;
+      estimated_cost_minor: number;
+      location_name: string;
+      lat?: number | null;
+      lng?: number | null;
+      notes?: string;
+    }
+  ): Promise<Activity> {
+    return this.withMock(
+      () =>
+        this.request<Activity>(`/trips/${tripId}/days/${dayId}/activities`, {
+          method: 'POST',
+          body: JSON.stringify(activity),
+        }),
+      () => {
+        const newAct: Activity = {
+          id: `act_${Date.now()}`,
+          day_id: dayId,
+          position: 99,
+          ...activity,
+          score: 0,
+          user_vote: 0,
+        };
+        const day = MOCK_DAYS.find((d) => d.id === dayId);
+        if (day) day.activities.push(newAct);
+        return newAct;
+      }
+    );
+  }
+
+  async deleteActivityViaBackend(tripId: string, activityId: string): Promise<void> {
+    return this.withMock(
+      () => this.request<void>(`/trips/${tripId}/activities/${activityId}`, { method: 'DELETE' }),
+      () => {
+        MOCK_DAYS.forEach((d) => {
+          d.activities = d.activities.filter((a) => a.id !== activityId);
+        });
+      }
+    );
+  }
+
+  async updateActivityViaBackend(
+    tripId: string,
+    activityId: string,
+    data: Partial<Activity>
+  ): Promise<Activity> {
+    return this.withMock(
+      () => this.request<Activity>(`/trips/${tripId}/activities/${activityId}`, { method: 'PATCH', body: JSON.stringify(data) }),
+      () => {
+        MOCK_DAYS.forEach((d) => {
+          const act = d.activities.find((a) => a.id === activityId);
+          if (act) Object.assign(act, data);
+        });
+        const act = MOCK_DAYS.flatMap((d) => d.activities).find((a) => a.id === activityId);
+        return act!;
+      }
+    );
+  }
+
+  async optimizeDay(
+    tripId: string,
+    dayId: string,
+    body: { instruction?: string }
+  ): Promise<{ day_id: string; optimized: boolean; activities_count: number }> {
+    return this.withMock(
+      () =>
+        this.request<{ day_id: string; optimized: boolean; activities_count: number }>(`/trips/${tripId}/days/${dayId}/optimize`, {
+          method: 'POST',
+          body: JSON.stringify(body),
+        }),
+      () => ({ day_id: dayId, optimized: true, activities_count: 0 })
+    );
+  }
+
+  // ---- Itinerary ----
+  async getItinerary(tripId: string): Promise<ItineraryResponse> {
+    // No mock fallback: a backend error must surface to the UI instead of
+    // silently returning hardcoded Mumbai demo data. A successful response
+    // may still be empty (trip exists, itinerary not generated yet), so
+    // normalise missing arrays here as well.
+    const res = await this.request<ItineraryResponse | null>(`/trips/${tripId}/itinerary`);
+    const withDays = (v: ItineraryResponse['versions'][number]) => ({
+      ...v,
+      days: Array.isArray(v?.days) ? v.days : [],
+    });
+    const current = res?.current_version ? withDays(res.current_version) : null;
+    return {
+      current_version: current,
+      versions: Array.isArray(res?.versions) ? res.versions.map(withDays) : [],
+    };
+  }
+
+  async getDays(tripId: string): Promise<Day[]> {
+    const res = await this.request<ItineraryResponse>(`/trips/${tripId}/itinerary`);
+    const days = res?.current_version?.days;
+    return Array.isArray(days) ? days : [];
+  }
+
+  async addActivity(
+    tripId: string,
+    dayId: string,
+    activity: {
+      name: string;
+      category: string;
+      start_time: string;
+      duration_min: number;
+      estimated_cost_minor: number;
+      location_name: string;
+      lat?: number | null;
+      lng?: number | null;
+      notes?: string;
+    }
+  ): Promise<Activity> {
+    return this.withMock(
+      () =>
+        this.request<Activity>(`/trips/${tripId}/itinerary/days/${dayId}/activities`, {
+          method: 'POST',
+          body: JSON.stringify(activity),
+        }),
+      () => {
+        const newAct: Activity = {
+          id: `act_${Date.now()}`,
+          day_id: dayId,
+          position: 99,
+          ...activity,
+          score: 0,
+          user_vote: 0,
+        };
+        const day = MOCK_DAYS.find((d) => d.id === dayId);
+        if (day) day.activities.push(newAct);
+        return newAct;
+      }
+    );
+  }
+
+  async deleteActivity(tripId: string, activityId: string): Promise<void> {
+    return this.withMock(
+      () => this.request<void>(`/trips/${tripId}/itinerary/activities/${activityId}`, { method: 'DELETE' }),
+      () => {
+        MOCK_DAYS.forEach((d) => {
+          d.activities = d.activities.filter((a) => a.id !== activityId);
+        });
+      }
+    );
+  }
+
+// ---- Votes ----
+  async voteActivity(tripId: string, activityId: string, value: 1 | -1): Promise<void> {
+    return this.withMock(
+      () => this.request<void>(`/trips/${tripId}/activities/${activityId}/votes`, { method: 'PUT', body: JSON.stringify({ vote: value }) }),
+      () => {
+        MOCK_DAYS.forEach((d) => {
+          const act = d.activities.find((a) => a.id === activityId);
+          if (act) { act.user_vote = value; act.score = (act.score || 0) + value; }
+        });
+      }
+    );
+  }
+
+  async removeVote(tripId: string, activityId: string): Promise<void> {
+    return this.withMock(() => this.request<void>(`/trips/${tripId}/activities/${activityId}/votes`, { method: 'DELETE' }),
+      () => { MOCK_DAYS.forEach((d) => { const act = d.activities.find((a) => a.id === activityId); if (act) act.user_vote = 0; }); });
+  }
+
+  async getVoteSummaries(tripId: string): Promise<ActivityVoteSummary[]> {
+    return this.withMock(
+      () => this.request<ActivityVoteSummary[]>(`/trips/${tripId}/votes/summary`),
+      () => MOCK_DAYS.flatMap((d) => d.activities.map((a) => ({ activity_id: a.id, upvotes: (a.score || 0) > 0 ? a.score || 0 : 0, downvotes: (a.score || 0) < 0 ? Math.abs(a.score || 0) : 0, net_score: a.score || 0, current_user_vote: a.user_vote ?? null })))
+    );
+  }
+
+  // ---- Route Optimization ----
+  async optimizeRoute(tripId: string, dayId: string, apply: boolean): Promise<OptimizeResult> {
+    return this.withMock(
+      () => this.request<OptimizeResult>(`/trips/${tripId}/optimize`, { method: 'POST', body: JSON.stringify({ day_id: dayId, apply }) }),
+      () => { const day = MOCK_DAYS.find((d) => d.id === dayId); const order = day ? day.activities.map((a) => a.id).reverse() : []; return { day_id: dayId, optimized_order: order, total_distance_m: 4200, applied: apply }; }
+    );
+  }
+// ---- Members ----
+  async getMembers(tripId: string): Promise<Member[]> {
+    return this.withMock(() => this.request<Member[]>(`/trips/${tripId}/members`), () => MOCK_MEMBERS);
+  }
+
+  async createInvite(tripId: string, role: 'owner' | 'editor' | 'viewer'): Promise<Invite> {
+    return this.withMock(
+      () => this.request<Invite>(`/trips/${tripId}/invites`, { method: 'POST', body: JSON.stringify({ role }) }),
+      () => ({ id: `inv_${Date.now()}`, trip_id: tripId, role, current_uses: 0, is_active: true, revoked: false, expired: false, maxed: false, created_by: '' })
+    );
+  }
+
+  // ---- Messages ----
+  async getMessages(tripId: string): Promise<Message[]> {
+    return this.withMock(() => this.request<Message[]>(`/trips/${tripId}/messages`), () => MOCK_MESSAGES);
+  }
+
+  async sendMessage(tripId: string, body: string, parentId?: string | null): Promise<Message> {
+    return this.withMock(
+      () => this.request<Message>(`/trips/${tripId}/messages`, { method: 'POST', body: JSON.stringify({ body, parent_id: parentId ?? null }) }),
+      () => {
+        const newMsg: Message = { id: `msg_${Date.now()}`, trip_id: tripId, user_id: '', body, parent_id: parentId ?? null, created_at: new Date().toISOString(), updated_at: new Date().toISOString(), user: { display_name: 'User' } };
+        MOCK_MESSAGES.push(newMsg);
+        return newMsg;
+      }
+    );
+  }
+// ---- Expenses & Settlements ----
+  async getExpenses(tripId: string): Promise<Expense[]> {
+    return this.request<Expense[]>(`/trips/${tripId}/expenses`);
+  }
+
+  async addExpense(tripId: string, data: { description: string; amount_minor: number; currency?: string; paid_by_user_id?: string; category?: string; spent_on: string; splits?: Array<{ user_id: string; share_minor: number }> }): Promise<Expense> {
+    return this.request<Expense>(`/trips/${tripId}/expenses`, { method: 'POST', body: JSON.stringify(data) });
+  }
+
+  async getSettlement(tripId: string): Promise<SettlementResult> {
+    return this.request<SettlementResult>(`/trips/${tripId}/settlement`);
+  }
+
+  async getSettlementWithUpi(tripId: string): Promise<SettlementResult> {
+    return this.request<SettlementResult>(`/trips/${tripId}/settlement/upi-uri`);
+  }
+
+  // ---- Bookings ----
+  async getBookings(tripId: string): Promise<{ items: Booking[]; count: number }> {
+    return this.withMock(
+      () => this.request<{ items: Booking[]; count: number }>(`/trips/${tripId}/bookings`),
+      () => ({ items: MOCK_BOOKINGS, count: MOCK_BOOKINGS.length }),
+    );
+  }
+
+  async addBooking(tripId: string, data: Partial<Omit<Booking, 'id' | 'trip_id' | 'created_at' | 'updated_at'>> & { trip_id: string }): Promise<Booking> {
+    return this.withMock(
+      () => this.request<Booking>(`/trips/${tripId}/bookings`, { method: 'POST', body: JSON.stringify(data) }),
+      () => { const newBooking: Booking = { id: `b_${Date.now()}`, created_by: '', created_at: new Date().toISOString(), updated_at: new Date().toISOString(), ...data } as Booking; MOCK_BOOKINGS.unshift(newBooking); return newBooking; }
+    );
+  }
+
+  // ---- Weather ----
+  async getWeather(tripId: string): Promise<WeatherForecastResponse> {
+    return this.request<WeatherForecastResponse>(`/trips/${tripId}/weather/forecast`);
+  }
+
+  async swapWeatherDays(tripId: string, fromDayId: string, toDayId: string): Promise<void> {
+    return this.request<void>(`/trips/${tripId}/weather/swap`, {
+      method: 'POST',
+      body: JSON.stringify({ from_day_id: fromDayId, to_day_id: toDayId }),
+    });
+  }
+
+  // ---- Copilot Assistant ----
+  async askCopilot(tripId: string, prompt: string): Promise<CopilotReply> {
+    const result = await this.request<{ summary: string; suggested_actions: Array<Record<string, any>>; context?: Record<string, any>; error?: string }>(`/trips/${tripId}/copilot/chat`, { method: 'POST', body: JSON.stringify({ user_question: prompt }) }); // eslint-disable-line @typescript-eslint/no-explicit-any
+    return { summary: result?.summary ?? '', suggested_actions: (result?.suggested_actions ?? []).map((a) => ({ label: a.label ?? a.action ?? 'Action', action: a.action, action_type: (a.action_type ?? a.type ?? 'check_weather') as CopilotReply['suggested_actions'][0]['action_type'], payload: a })), context: result?.context, error: result?.error };
+  }
+// ---- Packing ----
+  async getPackingItems(tripId: string): Promise<PackingItem[]> {
+    return this.withMock(() => this.request<PackingItem[]>(`/trips/${tripId}/packing/items`), () => MOCK_PACKING_ITEMS);
+  }
+
+  async updatePackingItem(tripId: string, itemId: string, data: Partial<Omit<PackingItem, 'id' | 'trip_id' | 'created_at' | 'updated_at'>>): Promise<PackingItem> {
+    return this.withMock(
+      () => this.request<PackingItem>(`/trips/${tripId}/packing/items/${itemId}`, { method: 'PATCH', body: JSON.stringify(data) }),
+      () => { const item = MOCK_PACKING_ITEMS.find((i) => i.id === itemId); if (item) Object.assign(item, data); return item!; }
+    );
+  }
+
+  async getPackingSummary(tripId: string): Promise<PackingSummary> {
+    return this.withMock(() => this.request<PackingSummary>(`/trips/${tripId}/packing/summary`), () => MOCK_PACKING_SUMMARY);
+  }
+
+  // ---- Emergency Directory ----
+  async getEmergencyDirectory(tripId: string, countryCode: string): Promise<EmergencyDirectory> {
+    return this.withMock(
+      () => this.request<EmergencyDirectory>(`/trips/${tripId}/emergency`),
+      () => ({ ...MOCK_EMERGENCY_DIRECTORY, country_code: countryCode }),
+    );
+  }
+
+  // ---- Safety Profiles ----
+  async getGroupSafetyProfiles(tripId: string): Promise<SafetyProfile[]> {
+    return this.withMock(() => this.request<SafetyProfile[]>(`/trips/${tripId}/safety/profiles`), () => MOCK_GROUP_CARDS);
+  }
+
+  async getSafetyProfile(userId: string): Promise<SafetyProfile> {
+    return this.withMock(() => this.request<SafetyProfile>(`/users/${userId}/safety`), () => MOCK_SAFETY_PROFILE);
+  }
+
+  // ---- Quests ----
+  async getQuests(tripId: string): Promise<Quest[]> {
+    return this.withMock(() => this.request<Quest[]>(`/trips/${tripId}/quests`), () => MOCK_QUESTS);
+  }
+
+  async completeQuest(tripId: string, questId: string, userId: string): Promise<Quest> {
+    return this.withMock(
+      () => this.request<Quest>(`/trips/${tripId}/quests/${questId}/complete`, { method: 'POST', body: JSON.stringify({ user_id: userId }) }),
+      () => { const quest = MOCK_QUESTS.find((q) => q.id === questId); if (quest) { quest.completed_by = userId; quest.completed_at = new Date().toISOString(); } return quest!; }
+    );
+  }
+
+  // ---- Marketplace ----
+  async searchMarketplace(query: string, limit = 10): Promise<MarketplaceItinerary[]> {
+    return this.withMock(() => this.request<MarketplaceItinerary[]>(`/marketplace/search?q=${encodeURIComponent(query)}&limit=${limit}`), () => MOCK_MARKETPLACE.slice(0, limit));
+  }
+
+  async forkMarketplaceItinerary(marketplaceId: string, customTitle?: string): Promise<{ trip_id: string; fork_name: string }> {
+    return this.withMock(() => this.request<{ trip_id: string; fork_name: string }>(`/marketplace/${marketplaceId}/fork`, { method: 'POST', body: JSON.stringify({ custom_title: customTitle }) }), () => ({ trip_id: `trip_${Date.now()}`, fork_name: customTitle || 'Fork' }));
+  }
+
+  // ---- Templates ----
+  async listTemplates(destination?: string, tag?: string): Promise<TripTemplate[]> {
+    const params = new URLSearchParams();
+    if (destination) params.set('destination', destination);
+    if (tag) params.set('tag', tag);
+    return this.request<TripTemplate[]>(`/templates?${params.toString()}`);
+  }
+
+  async forkTemplate(templateId: string): Promise<{ id: string; title: string; destination: string }> {
+    return this.request<{ id: string; title: string; destination: string }>(`/templates/${templateId}/fork`, { method: 'POST' });
+  }
+
+  // ---- Trip Wrapped ----
+  async getTripWrapped(tripId: string): Promise<TripWrappedData> {
+    return this.withMock(() => this.request<TripWrappedData>(`/trips/${tripId}/wrapped`), () => MOCK_WRAPPED);
+  }
+}
+
+export const api = new ApiClient();

@@ -111,6 +111,10 @@ the PRD section it relates to.
 - **A22. Invite tokens use `secrets.token_urlsafe(32)`** (256 bits of entropy).
   Refresh tokens continue to use `token_urlsafe(48)`.
 
+## Invite Acceptance Semantics (Section 5.2, 8)
+
+- **A26. Duplicate invite acceptance returns 409 Conflict.** If a user attempts to accept an invite for a trip they are already a member of, the API returns `409 Conflict` with error code `ALREADY_MEMBER`. This is preferred over idempotent `200 OK` because membership implies active participation, and re-accepting might imply a change in role or intent that should be explicit. The exception is if the user is already an OWNER accepting an EDITOR/VIEWER invite — in that case, we return `200 OK` with their current owner profile to prevent accidental downgrade (see `MemberService.accept_invite`).
+
 ## Infrastructure (M2)
 
 - **A23. Local Postgres = 16, Redis = 7.** `docker-compose*.yml` and the CI

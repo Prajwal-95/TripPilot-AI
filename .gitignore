@@ -2,3 +2,52 @@
 # Download a Windows build from https://github.com/MicrosoftArchive/redis/releases
 # e.g. Redis-x64-6.0.6.zip and place redis-server.exe here.
 tests/_redis_bin/
+travel-marga/backend/tests/_redis_bin/
+travel-marga/backend/tests/_redis.zip
+
+# Environment files (keep secrets out of git)
+.env
+.env.local
+.env.*.local
+
+# Virtual environments
+venv/
+.venv/
+**/venv/
+**/.venv/
+
+# Python bytecode and caches
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+coverage.xml
+htmlcov/
+*.egg-info/
+
+# Node / Next.js build artifacts
+node_modules/
+.next/
+out/
+dist/
+build/
+*.tsbuildinfo
+
+# Playwright artifacts
+.playwright-cli/
+test-results/
+playwright-report/
+blob-report/
+
+# Editor / OS noise
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# Local UI captures and generated media kept out of source control
+shots/
+travel-marga/frontend/shots/
+travel-marga/frontend/public/videos/
