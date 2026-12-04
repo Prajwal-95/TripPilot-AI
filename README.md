@@ -24,6 +24,7 @@ TripPilot AI turns a rough idea ("5 days in Kyoto, ~$1500, easy pace") into an e
 - **Interactive Itinerary Editor** — Long-press cross-day drag-and-drop via `@dnd-kit`, inline custom notes, deletions, and single-activity or full-day AI **"Re-Roll"**.
 - **Offline Travel Exports** — RFC 5545 `.ics` calendar export and a clean Print-to-PDF layout.
 - **Real-Time Community Chat & Co-Traveler Matchmaking** — `/community` live chat (Supabase Realtime), rich Trip Invite Cards, **Safety Preferences** (Ladies Only / Gents Only / Both) with filtering and badges, an applicant review/approval workflow, and a members-only **Private Trip Group Chat** per trip.
+- **Splitwise-Style Expense Splitter & Budget Tracker** — members log shared expenses (equal or custom splits), see a live total-spend + category breakdown, per-member net balances, and a simplified **"Who Owes Whom"** settlement list with one-click *Mark Paid*; backed by a minimum-transactions debt-simplification engine and Supabase Realtime.
 
 ---
 
@@ -48,6 +49,7 @@ TripPilot AI turns a rough idea ("5 days in Kyoto, ~$1500, easy pace") into an e
 │   ├── schema.sql
 │   ├── patch_community_rls.sql
 │   └── patch_group_chat.sql      # Safety preferences + private group chat
+│   └── patch_expenses.sql        # Splitwise-style group expense splitter
 └── travel-marga/
     ├── backend/                  # FastAPI application
     │   ├── app/
@@ -86,6 +88,7 @@ Create a Supabase project, then run the SQL in order (Supabase SQL Editor or `ps
 1. `supabase/schema.sql`
 2. `supabase/patch_community_rls.sql`
 3. `supabase/patch_group_chat.sql` (adds `group_preference` + the private `trip_group_messages` table with RLS)
+4. `supabase/patch_expenses.sql` (adds `trip_expenses` + `trip_expense_splits` with members-only RLS and Realtime)
 
 ### 2. Backend
 ```bash

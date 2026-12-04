@@ -33,6 +33,10 @@ import type {
   GroupChatMessage,
   TripApplication,
   TripApplicationStatus,
+  TripExpenseSummary,
+  TripExpense,
+  TripExpenseCreate,
+  TripSettlementCreate,
 } from '@/types/api';
 
 import {
@@ -674,6 +678,29 @@ class ApiClient {
 
   async getSettlementWithUpi(tripId: string): Promise<SettlementResult> {
     return this.request<SettlementResult>(`/trips/${tripId}/settlement/upi-uri`);
+  }
+
+  // ---- Splitwise-style expense splitter (new /split subsystem) ----
+  async getTripExpenseSummary(tripId: string): Promise<TripExpenseSummary> {
+    return this.request<TripExpenseSummary>(`/trips/${tripId}/split`);
+  }
+
+  async addTripExpense(tripId: string, data: TripExpenseCreate): Promise<TripExpense> {
+    return this.request<TripExpense>(`/trips/${tripId}/split`, {
+      method: 'POST',
+      body: JSON.stringify(data),
+    });
+  }
+
+  async recordTripSettlement(tripId: string, data: TripSettlementCreate): Promise<TripExpense> {
+    return this.request<TripExpense>(`/trips/${tripId}/split/settle`, {
+      method: 'POST',
+      body: JSON.stringify(data),
+    });
+  }
+
+  async deleteTripExpense(tripId: string, expenseId: string): Promise<void> {
+    return this.request<void>(`/trips/${tripId}/split/${expenseId}`, { method: 'DELETE' });
   }
 
   // ---- Bookings ----

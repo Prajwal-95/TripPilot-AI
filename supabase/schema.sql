@@ -359,6 +359,103 @@ CREATE TABLE IF NOT EXISTS trip_group_messages (
 CREATE INDEX IF NOT EXISTS idx_trip_group_messages_trip_created ON trip_group_messages(trip_id, created_at);
 
 -- ---------------------------------------------------------------------------
+-- 17e. trip_expenses & trip_expense_splits (Splitwise-style group expense
+--      splitter & budget tracker). Members-only; see patch_expenses.sql.
+-- ---------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS trip_expenses (
+  id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+  trip_id UUID NOT NULL REFERENCES trips(id) ON DELETE CASCADE,
+  paid_by_id UUID NOT NULL,
+  paid_by_name TEXT NOT NULL,
+  title TEXT NOT NULL,
+  category TEXT NOT NULL DEFAULT 'other'
+    CHECK (category IN ('stay', 'food', 'transport', 'activities', 'other')),
+  amount NUMERIC(12, 2) NOT NULL CHECK (amount > 0),
+  currency TEXT NOT NULL DEFAULT 'INR',
+  split_type TEXT NOT NULL DEFAULT 'equal' CHECK (split_type IN ('equal', 'custom')),
+  is_settlement BOOLEAN NOT NULL DEFAULT FALSE,
+  notes TEXT,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE INDEX IF NOT EXISTS idx_trip_expenses_trip_created ON trip_expenses(trip_id, created_at);
+CREATE INDEX IF NOT EXISTS idx_trip_expenses_paid_by ON trip_expenses(paid_by_id);
+
+CREATE TABLE IF NOT EXISTS trip_expense_splits (
+  id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+  expense_id UUID NOT NULL REFERENCES trip_expenses(id) ON DELETE CASCADE,
+  user_id UUID NOT NULL,
+  user_name TEXT NOT NULL,
+  share_amount NUMERIC(12, 2) NOT NULL DEFAULT 0 CHECK (share_amount >= 0),
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE INDEX IF NOT EXISTS idx_trip_expense_splits_expense ON trip_expense_splits(expense_id);
+CREATE INDEX IF NOT EXISTS idx_trip_expense_splits_user ON trip_expense_splits(user_id);
+
+-- RLS: only verified trip members (role >= 'member') may read/write.
+ALTER TABLE trip_expenses ENABLE ROW LEVEL SECURITY;
+ALTER TABLE trip_expense_splits ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS "Trip members can view expenses" ON trip_expenses;
+CREATE POLICY "Trip members can view expenses" ON trip_expenses
+  FOR SELECT USING (is_trip_member(trip_id, auth.uid(), 'member'));
+
+DROP POLICY IF EXISTS "Trip members can insert expenses" ON trip_expenses;
+CREATE POLICY "Trip members can insert expenses" ON trip_expenses
+  FOR INSERT WITH CHECK (
+    auth.uid() = paid_by_id
+    AND is_trip_member(trip_id, auth.uid(), 'member')
+  );
+
+DROP POLICY IF EXISTS "Trip members can delete expenses" ON trip_expenses;
+CREATE POLICY "Trip members can delete expenses" ON trip_expenses
+  FOR DELETE USING (is_trip_member(trip_id, auth.uid(), 'member'));
+
+DROP POLICY IF EXISTS "Trip members can view expense splits" ON trip_expense_splits;
+CREATE POLICY "Trip members can view expense splits" ON trip_expense_splits
+  FOR SELECT USING (
+    is_trip_member(
+      (SELECT trip_id FROM trip_expenses WHERE id = expense_id),
+      auth.uid(),
+      'member'
+    )
+  );
+
+DROP POLICY IF EXISTS "Trip members can insert expense splits" ON trip_expense_splits;
+CREATE POLICY "Trip members can insert expense splits" ON trip_expense_splits
+  FOR INSERT WITH CHECK (
+    is_trip_member(
+      (SELECT trip_id FROM trip_expenses WHERE id = expense_id),
+      auth.uid(),
+      'member'
+    )
+  );
+
+DROP POLICY IF EXISTS "Trip members can delete expense splits" ON trip_expense_splits;
+CREATE POLICY "Trip members can delete expense splits" ON trip_expense_splits
+  FOR DELETE USING (
+    is_trip_member(
+      (SELECT trip_id FROM trip_expenses WHERE id = expense_id),
+      auth.uid(),
+      'member'
+    )
+  );
+
+-- Enable Supabase Realtime so co-travelers see new expenses live.
+DO $$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_publication_tables
+    WHERE pubname = 'supabase_realtime'
+      AND schemaname = 'public'
+      AND tablename = 'trip_expenses'
+  ) THEN
+    ALTER PUBLICATION supabase_realtime ADD TABLE trip_expenses;
+  END IF;
+END $$;
+
+-- ---------------------------------------------------------------------------
 -- 17c. trip_applications (join requests via community chat)
 -- ---------------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS trip_applications (

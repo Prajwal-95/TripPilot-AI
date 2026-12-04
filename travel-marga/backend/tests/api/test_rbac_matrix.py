@@ -396,6 +396,13 @@ _CHAT_CREATE = {
     "owner": 201, "editor": 201, "viewer": 403,
     "non_member": 404, "unauthenticated": 401,
 }
+# DELETE /split/{expense_id}: member+ AND (payer or owner). The matrix uses a
+# non-existent "_dummy_" id, so the handler returns 404 for members; viewers are
+# blocked earlier by require_role (403).
+_SPLIT_DELETE = {
+    "owner": 404, "editor": 404, "viewer": 403,
+    "non_member": 404, "unauthenticated": 401,
+}
 
 # Matrix configuration: (method, path_suffix, payload, min_role_expected_status_map)
 # Status map keys: "owner", "editor", "viewer", "non_member", "unauthenticated"
@@ -652,6 +659,14 @@ MATRIX = [
     ("GET", "/chat", None, _CHAT_READ),
     # 121. POST group chat message (requires MEMBER+; 201)
     ("POST", "/chat", {"content": "Hello group"}, _CHAT_CREATE),
+    # 122. GET expense summary (requires MEMBER+)
+    ("GET", "/split", None, _CHAT_READ),
+    # 123. POST log a shared expense (requires MEMBER+; 201)
+    ("POST", "/split", {"title": "Test", "amount": 100.0, "currency": "INR", "split_type": "equal"}, _CHAT_CREATE),
+    # 124. POST record a settlement (requires MEMBER+; 201)
+    ("POST", "/split/settle", {"from_user_id": "_dummy_from_", "to_user_id": "_dummy_to_", "amount": 50.0, "currency": "INR"}, _CHAT_CREATE),
+    # 125. DELETE an expense (MEMBER+ and payer/owner; _dummy_ id -> 404)
+    ("DELETE", "/split/_dummy_", None, _SPLIT_DELETE),
 ]
 
 
@@ -729,6 +744,10 @@ async def test_rbac_matrix(
             payload = {**payload, "to_day_id": rbac_setup["day2_id"]}
         if payload.get("option_id") == "opt_1":
             payload = {**payload, "option_id": poll_option_id}
+        if payload.get("from_user_id") == "_dummy_from_":
+            payload = {**payload, "from_user_id": rbac_setup["users"]["owner"].id}
+        if payload.get("to_user_id") == "_dummy_to_":
+            payload = {**payload, "to_user_id": rbac_setup["users"]["editor"].id}
         if payload.get("photo_id") == "photo_1":
             payload = {**payload, "photo_id": photo_id}
 

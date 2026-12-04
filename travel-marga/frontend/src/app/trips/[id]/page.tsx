@@ -12,6 +12,7 @@ import { useAuth } from '@/context/auth-context'
 import { HostReviewPanel } from '@/components/community/HostReviewPanel'
 import { GroupPreferenceSelector } from '@/components/community/GroupPreferenceSelector'
 import { TripGroupChat } from '@/components/workspace/TripGroupChat'
+import { TripExpenseSplitter } from '@/components/workspace/TripExpenseSplitter'
 import {
   ArrowLeft,
   MapPin,
@@ -1183,6 +1184,15 @@ export default function TripDetailPage() {
           {/* Private, members-only trip group chat (floating drawer) */}
           {trip && user && ['owner', 'host', 'editor', 'member'].includes(trip.caller_role ?? '') && (
             <TripGroupChat tripId={trip.id} isMember />
+          )}
+
+          {/* Splitwise-style group expense splitter & budget tracker (members only) */}
+          {trip && user && ['owner', 'host', 'editor', 'member'].includes(trip.caller_role ?? '') && (
+            <TripExpenseSplitter
+              tripId={trip.id}
+              currency={trip.currency}
+              currentUserId={user.id}
+            />
           )}
 
           {/* Save Status Indicator */}

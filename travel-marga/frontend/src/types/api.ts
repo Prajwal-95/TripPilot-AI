@@ -199,6 +199,79 @@ export interface SettlementResult {
   settled_at?: string;
 }
 
+// --- Splitwise-style group expense splitter (new /trips/{id}/split) ---
+export type TripExpenseCategory = 'stay' | 'food' | 'transport' | 'activities' | 'other';
+export type TripExpenseSplitType = 'equal' | 'custom';
+
+export interface TripExpenseSplit {
+  user_id: string;
+  user_name: string;
+  share_amount: number;
+}
+
+export interface TripExpense {
+  id: string;
+  trip_id: string;
+  paid_by_id: string;
+  paid_by_name: string;
+  title: string;
+  category: TripExpenseCategory | string;
+  amount: number;
+  currency: string;
+  split_type: TripExpenseSplitType | string;
+  is_settlement: boolean;
+  notes?: string | null;
+  created_at: string;
+  splits: TripExpenseSplit[];
+}
+
+export interface MemberBalance {
+  user_id: string;
+  user_name: string;
+  paid: number;
+  owed: number;
+  net: number;
+}
+
+export interface SettlementSuggestion {
+  from_user_id: string;
+  from_name: string;
+  to_user_id: string;
+  to_name: string;
+  amount: number;
+  currency: string;
+}
+
+export interface TripExpenseSummary {
+  trip_id: string;
+  currency: string;
+  total_spend: number;
+  category_breakdown: Record<string, number>;
+  member_balances: MemberBalance[];
+  settlements: SettlementSuggestion[];
+  expenses: TripExpense[];
+}
+
+export interface TripExpenseCreate {
+  title: string;
+  amount: number;
+  currency?: string;
+  category?: TripExpenseCategory | string;
+  paid_by_id?: string;
+  split_type?: TripExpenseSplitType | string;
+  participant_ids?: string[];
+  splits?: Array<{ user_id: string; share_amount: number }>;
+  notes?: string | null;
+}
+
+export interface TripSettlementCreate {
+  from_user_id: string;
+  to_user_id: string;
+  amount: number;
+  currency?: string;
+  notes?: string | null;
+}
+
 export interface Booking {
   id: string;
   trip_id: string;

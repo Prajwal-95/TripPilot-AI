@@ -41,6 +41,8 @@ from app.models.journal import JournalEntry  # noqa: F401
 from app.models.template import TripTemplate  # noqa: F401
 from app.models.notification_preference import NotificationPreference  # noqa: F401
 from app.models.password_reset_token import PasswordResetToken  # noqa: F401
+from app.models.trip_expenses import TripExpense  # noqa: F401
+from app.models.trip_expense_splits import TripExpenseSplit  # noqa: F401
 
 __all__ = [
     "Base",
@@ -90,4 +92,6 @@ __all__ = [
     "TripTemplate",
     "NotificationPreference",
     "PasswordResetToken",
+    "TripExpense",
+    "TripExpenseSplit",
 ]
