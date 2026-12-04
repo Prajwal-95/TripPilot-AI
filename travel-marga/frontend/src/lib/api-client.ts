@@ -37,6 +37,8 @@ import type {
   TripExpense,
   TripExpenseCreate,
   TripSettlementCreate,
+  GroupPoll,
+  ActivityVoteTally,
 } from '@/types/api';
 
 import {
@@ -701,6 +703,45 @@ class ApiClient {
 
   async deleteTripExpense(tripId: string, expenseId: string): Promise<void> {
     return this.request<void>(`/trips/${tripId}/split/${expenseId}`, { method: 'DELETE' });
+  }
+
+  // ---- Group Polls & Activity Voting (new /group-polls subsystem) ----
+  async getGroupPolls(tripId: string): Promise<GroupPoll[]> {
+    return this.request<GroupPoll[]>(`/trips/${tripId}/group-polls`);
+  }
+
+  async createGroupPoll(
+    tripId: string,
+    data: { question: string; options: string[]; allow_multiple?: boolean }
+  ): Promise<GroupPoll> {
+    return this.request<GroupPoll>(`/trips/${tripId}/group-polls`, {
+      method: 'POST',
+      body: JSON.stringify(data),
+    });
+  }
+
+  async voteGroupPoll(tripId: string, pollId: string, optionId: string): Promise<GroupPoll> {
+    return this.request<GroupPoll>(`/trips/${tripId}/group-polls/${pollId}/vote`, {
+      method: 'POST',
+      body: JSON.stringify({ option_id: optionId }),
+    });
+  }
+
+  async closeGroupPoll(tripId: string, pollId: string): Promise<GroupPoll> {
+    return this.request<GroupPoll>(`/trips/${tripId}/group-polls/${pollId}/close`, {
+      method: 'PATCH',
+    });
+  }
+
+  async getActivityVotes(tripId: string): Promise<ActivityVoteTally[]> {
+    return this.request<ActivityVoteTally[]>(`/trips/${tripId}/activity-votes`);
+  }
+
+  async setActivityVote(tripId: string, activityId: string, vote: number): Promise<ActivityVoteTally> {
+    return this.request<ActivityVoteTally>(`/trips/${tripId}/activities/${activityId}/vote`, {
+      method: 'POST',
+      body: JSON.stringify({ vote }),
+    });
   }
 
   // ---- Bookings ----

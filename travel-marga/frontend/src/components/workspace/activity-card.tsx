@@ -3,7 +3,7 @@
 import React, { useState, useRef, useEffect } from 'react';
 import type { Activity } from '@/types/api';
 import { getCategoryStyle, formatTime12h, formatDuration, formatINR } from '@/lib/category-styles';
-import { MapPin, Trash2, Clock, AlertTriangle, ExternalLink, RefreshCw, Sparkles, Pen, ChevronDown, GripVertical } from 'lucide-react';
+import { MapPin, Trash2, Clock, AlertTriangle, ExternalLink, RefreshCw, Sparkles, Pen, ChevronDown, GripVertical, ThumbsUp, ThumbsDown } from 'lucide-react';
 import { googleMapsUrl, hasCoordinates } from '@/lib/maps';
 import { ActivityReactions } from '@/components/workspace/activity-reactions';
 import { RatingStars } from '@/components/workspace/rating-stars';
@@ -30,6 +30,7 @@ interface ActivityCardProps {
   userRole?: string;
   isRerolling?: boolean;
   isDragging?: boolean;
+  tally?: { upvotes: number; downvotes: number; user_vote: number };
 }
 
 export const ActivityCard: React.FC<ActivityCardProps> = ({
@@ -49,6 +50,7 @@ export const ActivityCard: React.FC<ActivityCardProps> = ({
   userRole = 'owner',
   isRerolling = false,
   isDragging = false,
+  tally,
 }) => {
   const [voting, setVoting] = useState(false);
   const [showNotes, setShowNotes] = useState(false);
@@ -60,8 +62,9 @@ export const ActivityCard: React.FC<ActivityCardProps> = ({
   const menuRef = useRef<HTMLDivElement>(null);
   const rerollPopoverRef = useRef<HTMLDivElement>(null);
   const cat = getCategoryStyle(activity.category);
-  const userVote = activity.user_vote ?? 0;
-  const net = activity.score ?? 0;
+  const userVote = tally?.user_vote ?? activity.user_vote ?? 0;
+  const upvotes = tally?.upvotes ?? (activity.score && activity.score > 0 ? activity.score : 0);
+  const downvotes = tally?.downvotes ?? (activity.score && activity.score < 0 ? -activity.score : 0);
   const duration = formatDuration(activity.duration_min);
 
   const QUICK_FEEDBACK_OPTIONS = [
@@ -411,35 +414,33 @@ export const ActivityCard: React.FC<ActivityCardProps> = ({
           <p className="mt-1.5 text-[12.5px] text-ink-500 leading-relaxed line-clamp-2">{activity.notes}</p>
         )}
         
-        <div className="mt-2.5">
-          <div className={`inline-flex items-center gap-1 rounded-full border text-xs font-semibold tabular-nums select-none ${
-            userVote === 1
-              ? 'border-forest-100 bg-forest-50 text-forest-600'
-              : userVote === -1
-              ? 'border-terracotta-200 bg-terracotta-50 text-terracotta-700'
-              : 'border-ink-200 bg-sand-100 text-ink-700'
-          }`}>
+        <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
+          <div className="inline-flex items-center gap-1 rounded-full border border-ink-200 bg-sand-100 text-ink-700 text-xs font-semibold tabular-nums select-none overflow-hidden">
             <button
               onClick={(e) => { e.stopPropagation(); handleVote(1); }}
               title="Upvote"
-              className={`px-2 py-0.5 rounded-full transition-colors ${
+              aria-label="Upvote"
+              className={`inline-flex items-center gap-1 px-2 py-0.5 transition-colors ${
                 userVote === 1 ? 'text-forest-600 bg-forest-50' : 'hover:bg-white/70 hover:text-forest-600'
               }`}
             >
-              ▲
+              <ThumbsUp size={13} />
+              <span className="min-w-[1rem] text-center">{upvotes}</span>
             </button>
-            <span className="min-w-[1.75rem] text-center">{net}</span>
+            <span className="w-px self-stretch bg-ink-200" />
             <button
               onClick={(e) => { e.stopPropagation(); handleVote(-1); }}
               title="Downvote"
-              className={`px-2 py-0.5 rounded-full transition-colors ${
+              aria-label="Downvote"
+              className={`inline-flex items-center gap-1 px-2 py-0.5 transition-colors ${
                 userVote === -1 ? 'text-terracotta-700 bg-terracotta-100' : 'hover:bg-white/70 hover:text-terracotta-700'
               }`}
             >
-              ▼
+              <ThumbsDown size={13} />
+              <span className="min-w-[1rem] text-center">{downvotes}</span>
             </button>
           </div>
-          <span className="ml-2 text-[10.5px] uppercase tracking-wider text-ink-400 font-medium">group vote</span>
+          <span className="text-[10.5px] uppercase tracking-wider text-ink-400 font-medium">group vote</span>
         </div>
         <ActivityReactions activityId={activity.id} />
         <div className="mt-1 flex justify-end">

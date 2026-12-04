@@ -667,6 +667,18 @@ MATRIX = [
     ("POST", "/split/settle", {"from_user_id": "_dummy_from_", "to_user_id": "_dummy_to_", "amount": 50.0, "currency": "INR"}, _CHAT_CREATE),
     # 125. DELETE an expense (MEMBER+ and payer/owner; _dummy_ id -> 404)
     ("DELETE", "/split/_dummy_", None, _SPLIT_DELETE),
+    # 126. GET group polls (requires MEMBER+)
+    ("GET", "/group-polls", None, _CHAT_READ),
+    # 127. POST create a group poll (requires MEMBER+; 201)
+    ("POST", "/group-polls", {"question": "Q?", "options": ["A", "B"]}, _CHAT_CREATE),
+    # 128. POST vote on a poll (MEMBER+; _dummy_ poll id -> 404)
+    ("POST", "/group-polls/_dummy_/vote", {"option_id": "_dummy_"}, _SPLIT_DELETE),
+    # 129. PATCH close a poll (MEMBER+; _dummy_ poll id -> 404)
+    ("PATCH", "/group-polls/_dummy_/close", None, _SPLIT_DELETE),
+    # 130. GET activity votes (requires MEMBER+)
+    ("GET", "/activity-votes", None, _CHAT_READ),
+    # 131. POST activity vote (MEMBER+; real activity substituted -> 200)
+    ("POST", "/activities/_dummy_/vote", {"vote": 1}, _EDITOR_WRITE),
 ]
 
 

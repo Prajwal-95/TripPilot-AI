@@ -43,6 +43,9 @@ from app.models.notification_preference import NotificationPreference  # noqa: F
 from app.models.password_reset_token import PasswordResetToken  # noqa: F401
 from app.models.trip_expenses import TripExpense  # noqa: F401
 from app.models.trip_expense_splits import TripExpenseSplit  # noqa: F401
+from app.models.group_polls import GroupPoll  # noqa: F401
+from app.models.group_poll_options import GroupPollOption  # noqa: F401
+from app.models.group_poll_votes import GroupPollVote  # noqa: F401
 
 __all__ = [
     "Base",
@@ -94,4 +97,7 @@ __all__ = [
     "PasswordResetToken",
     "TripExpense",
     "TripExpenseSplit",
+    "GroupPoll",
+    "GroupPollOption",
+    "GroupPollVote",
 ]

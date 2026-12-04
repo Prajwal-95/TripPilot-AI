@@ -272,6 +272,39 @@ export interface TripSettlementCreate {
   notes?: string | null;
 }
 
+// --- Group Polls & Activity Voting (new /trips/{id}/group-polls) ---
+export interface GroupPollOption {
+  id: string;
+  option_text: string;
+  position: number;
+  vote_count: number;
+  percentage: number;
+  voter_names: string[];
+  voted_by_me: boolean;
+}
+
+export interface GroupPoll {
+  id: string;
+  trip_id: string;
+  created_by_id: string;
+  created_by_name: string;
+  question: string;
+  allow_multiple: boolean;
+  is_closed: boolean;
+  created_at: string;
+  total_votes: number;
+  current_user_option_ids: string[];
+  options: GroupPollOption[];
+}
+
+export interface ActivityVoteTally {
+  activity_id: string;
+  upvotes: number;
+  downvotes: number;
+  score: number;
+  user_vote: number;
+}
+
 export interface Booking {
   id: string;
   trip_id: string;

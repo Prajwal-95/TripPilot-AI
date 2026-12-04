@@ -1,9 +1,10 @@
 'use client'
 
-import React, { useCallback, useEffect, useRef, useState } from 'react'
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import Link from 'next/link'
 import { useParams } from 'next/navigation'
 import { api, ApiError } from '@/lib/api-client'
+import { createBrowserClient } from '@/lib/supabase'
 import type { Trip, Day, Activity, GroupPreference } from '@/types/api'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
@@ -159,6 +160,7 @@ interface DayContainerProps {
   isRerollingActivityId?: string
   isSaving?: boolean
   isDragging?: boolean
+  voteMap?: Record<string, { upvotes: number; downvotes: number; user_vote: number }>
 }
 
 function DayContainer({
@@ -180,6 +182,7 @@ function DayContainer({
   isRerollingActivityId,
   isSaving,
   isDragging = false,
+  voteMap,
 }: DayContainerProps) {
   const orderedActivities = activities.slice().sort((a, b) => a.position - b.position)
   const dayContainerId = `day-${day.id}`
@@ -385,6 +388,7 @@ function DayContainer({
               userRole={userRole}
               isRerolling={isRerollingActivityId === act.id}
               isDragging={isDragging}
+              tally={voteMap?.[act.id]}
             />
           ))}
           {orderedActivities.length === 0 && (
@@ -427,6 +431,7 @@ interface SortableActivityItemProps {
   isDragging?: boolean
   isLast?: boolean
   nextActivity?: Activity | null
+  tally?: { upvotes: number; downvotes: number; user_vote: number }
 }
 
 function SortableActivityItem({
@@ -445,6 +450,7 @@ function SortableActivityItem({
   isDragging = false,
   isLast = false,
   nextActivity = null,
+  tally,
 }: SortableActivityItemProps) {
   const { attributes, listeners, setNodeRef, transform, transition, isDragging: itemIsDragging } = useSortable({ id: activity.id })
   const style = {
@@ -474,6 +480,7 @@ function SortableActivityItem({
         userRole={userRole}
         isRerolling={isRerolling}
         isDragging={itemIsDragging}
+        tally={tally}
       />
       {!isLast && nextActivity && (
         <TransitConnector
@@ -566,6 +573,10 @@ export default function TripDetailPage() {
   const [invitePosted, setInvitePosted] = useState(false)
   const [groupPreference, setGroupPreference] = useState<GroupPreference>('both')
 
+  // Activity vote tallies (live) — keyed by activity id.
+  const [voteMap, setVoteMap] = useState<Record<string, { upvotes: number; downvotes: number; user_vote: number }>>({})
+  const supabase = useMemo(() => createBrowserClient(), [])
+
   // Mutation version for race condition protection
   const mutationVersionRef = useRef(0)
 
@@ -592,6 +603,33 @@ export default function TripDetailPage() {
       setDays([])
     }
   }, [tripId])
+
+  const loadVotes = useCallback(async () => {
+    if (!tripId) return
+    try {
+      const rows = await api.getActivityVotes(tripId)
+      const map: Record<string, { upvotes: number; downvotes: number; user_vote: number }> = {}
+      for (const r of rows) map[r.activity_id] = { upvotes: r.upvotes, downvotes: r.downvotes, user_vote: r.user_vote }
+      setVoteMap(map)
+    } catch {
+      /* non-critical */
+    }
+  }, [tripId])
+
+  // Live activity-vote updates via Supabase Realtime.
+  useEffect(() => {
+    if (!tripId) return
+    loadVotes()
+    const channel = supabase
+      .channel(`activity-votes-${tripId}`)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'activity_votes', filter: `trip_id=eq.${tripId}` }, () => {
+        loadVotes()
+      })
+      .subscribe()
+    return () => {
+      supabase.removeChannel(channel)
+    }
+  }, [tripId, supabase, loadVotes])
 
   const loadAll = useCallback(async () => {
     setLoading(true)
@@ -1183,7 +1221,7 @@ export default function TripDetailPage() {
 
           {/* Private, members-only trip group chat (floating drawer) */}
           {trip && user && ['owner', 'host', 'editor', 'member'].includes(trip.caller_role ?? '') && (
-            <TripGroupChat tripId={trip.id} isMember />
+            <TripGroupChat tripId={trip.id} isMember isOwner={(trip.caller_role ?? '') === 'owner'} />
           )}
 
           {/* Splitwise-style group expense splitter & budget tracker (members only) */}
@@ -1309,8 +1347,10 @@ export default function TripDetailPage() {
                     onActivitySelect={() => {}}
                     onVote={async (activityId, value) => {
                       try {
-                        await api.voteActivity(tripId, activityId, value)
-                        await loadItinerary()
+                        const current = voteMap[activityId]?.user_vote ?? 0
+                        const next = current === value ? 0 : value
+                        await api.setActivityVote(tripId, activityId, next)
+                        await loadVotes()
                       } catch (err) {
                         console.error('Vote failed:', err)
                       }
@@ -1328,6 +1368,7 @@ export default function TripDetailPage() {
                     isRerollingActivityId={rerollingActivityId || undefined}
                     isSaving={saveStatus === 'saving'}
                     isDragging={isDragging}
+                    voteMap={voteMap}
                   />
                 )
               })}

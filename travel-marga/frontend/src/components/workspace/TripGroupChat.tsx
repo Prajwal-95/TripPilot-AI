@@ -10,18 +10,22 @@ import {
   Lock,
   Crown,
   Users,
+  BarChart2,
 } from 'lucide-react';
 import { Avatar } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
 import { api } from '@/lib/api-client';
 import { createBrowserClient } from '@/lib/supabase';
 import { useAuth } from '@/context/auth-context';
+import { TripPollsPanel } from '@/components/workspace/TripPollsPanel';
 import type { GroupChatMember, GroupChatMessage } from '@/types/api';
 
 interface TripGroupChatProps {
   tripId: string;
   /** Viewer is a member (owner/host/editor/member) and may open the chat. */
   isMember: boolean;
+  /** Whether the current user is the trip owner (may close any poll). */
+  isOwner?: boolean;
 }
 
 const MEMBER_ROLE_LABEL: Record<string, string> = {
@@ -40,7 +44,7 @@ const MEMBER_ROLE_LABEL: Record<string, string> = {
  * filtered to this trip, and shows an unread badge when messages arrive while
  * the drawer is closed.
  */
-export function TripGroupChat({ tripId, isMember }: TripGroupChatProps) {
+export function TripGroupChat({ tripId, isMember, isOwner = false }: TripGroupChatProps) {
   const { user } = useAuth();
   const supabase = useMemo(() => createBrowserClient(), []);
   const channelRef = useRef<any>(null);
@@ -55,6 +59,7 @@ export function TripGroupChat({ tripId, isMember }: TripGroupChatProps) {
   const [draft, setDraft] = useState('');
   const [unread, setUnread] = useState(0);
   const [error, setError] = useState<string | null>(null);
+  const [pollFormOpen, setPollFormOpen] = useState(false);
 
   // ---- Initial load -------------------------------------------------------
   const load = useCallback(async () => {
@@ -215,6 +220,15 @@ export function TripGroupChat({ tripId, isMember }: TripGroupChatProps) {
               )}
             </div>
 
+            {/* Interactive group polls */}
+            <TripPollsPanel
+              tripId={tripId}
+              currentUserId={user?.id}
+              isOwner={isOwner}
+              formOpen={pollFormOpen}
+              onCloseForm={() => setPollFormOpen(false)}
+            />
+
             {/* Messages */}
             <div className="flex-1 overflow-y-auto px-4 py-3 space-y-3">
               {loading ? (
@@ -266,6 +280,19 @@ export function TripGroupChat({ tripId, isMember }: TripGroupChatProps) {
 
             {/* Composer */}
             <div className="border-t border-ink-100 p-3 flex items-end gap-2">
+              <button
+                type="button"
+                onClick={() => setPollFormOpen((v) => !v)}
+                aria-label="Create poll"
+                title="Create poll"
+                className={`shrink-0 p-2 rounded-xl border transition-colors ${
+                  pollFormOpen
+                    ? 'bg-terracotta-600 text-white border-terracotta-600'
+                    : 'bg-white text-ink-500 border-ink-200 hover:text-terracotta-600 hover:border-terracotta-300'
+                }`}
+              >
+                <BarChart2 size={18} />
+              </button>
               <textarea
                 value={draft}
                 onChange={(e) => setDraft(e.target.value)}

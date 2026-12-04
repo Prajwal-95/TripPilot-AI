@@ -86,6 +86,10 @@ router.include_router(group_chat_router, prefix="/trips", tags=["group-chat"])
 from app.api.v1.trip_expenses import router as trip_expenses_router
 router.include_router(trip_expenses_router, prefix="/trips", tags=["trip-expenses"])
 
+# Group Polls & Activity Voting (members only)
+from app.api.v1.group_polls import router as group_polls_router
+router.include_router(group_polls_router, prefix="/trips", tags=["group-polls"])
+
 # Phase A: Presence (mounted under /trips below)
 from app.api.v1 import presence
 
