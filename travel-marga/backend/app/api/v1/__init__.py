@@ -78,6 +78,10 @@ router.include_router(polls_router, prefix="/trips", tags=["polls"])
 router.include_router(subscriptions_router, tags=["subscriptions"])
 router.include_router(websocket_router, prefix="/ws", tags=["websocket"])
 
+# Private, members-only trip group chat
+from app.api.v1.group_chat import router as group_chat_router
+router.include_router(group_chat_router, prefix="/trips", tags=["group-chat"])
+
 # Phase A: Presence (mounted under /trips below)
 from app.api.v1 import presence
 

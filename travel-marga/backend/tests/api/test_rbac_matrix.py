@@ -387,6 +387,15 @@ _MSG_OWNER_OR_AUTHOR_DELETE = {
     "owner": 204, "editor": 403, "viewer": 403,
     "non_member": 404, "unauthenticated": 401,
 }
+# Private group chat requires MEMBER+ (viewer is excluded -> 403).
+_CHAT_READ = {
+    "owner": 200, "editor": 200, "viewer": 403,
+    "non_member": 404, "unauthenticated": 401,
+}
+_CHAT_CREATE = {
+    "owner": 201, "editor": 201, "viewer": 403,
+    "non_member": 404, "unauthenticated": 401,
+}
 
 # Matrix configuration: (method, path_suffix, payload, min_role_expected_status_map)
 # Status map keys: "owner", "editor", "viewer", "non_member", "unauthenticated"
@@ -639,6 +648,10 @@ MATRIX = [
     ("POST", "/test-budget-edit", None, _OWNER),
     # 119. DELETE test-delete-trip (debug route, requires OWNER; returns 200)
     ("DELETE", "/test-delete-trip", None, _OWNER),
+    # 120. GET private group chat (requires MEMBER+)
+    ("GET", "/chat", None, _CHAT_READ),
+    # 121. POST group chat message (requires MEMBER+; 201)
+    ("POST", "/chat", {"content": "Hello group"}, _CHAT_CREATE),
 ]
 
 

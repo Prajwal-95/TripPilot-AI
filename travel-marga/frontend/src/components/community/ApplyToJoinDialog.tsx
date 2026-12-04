@@ -3,18 +3,26 @@
 import React, { useCallback, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { api } from '@/lib/api-client';
-import type { TripApplication } from '@/types/api';
+import type { GroupPreference, TripApplication } from '@/types/api';
 import { useAuth } from '@/context/auth-context';
+import { GroupPreferenceBadge } from '@/components/community/TripInviteCard';
 import { X, Mail, UserPlus } from 'lucide-react';
 
 interface ApplyToJoinDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   tripId: string;
+  groupPreference?: GroupPreference;
   onSuccess?: (application: TripApplication) => void;
 }
 
-export function ApplyToJoinDialog({ open, onOpenChange, tripId, onSuccess }: ApplyToJoinDialogProps) {
+export function ApplyToJoinDialog({
+  open,
+  onOpenChange,
+  tripId,
+  groupPreference,
+  onSuccess,
+}: ApplyToJoinDialogProps) {
   const { user } = useAuth();
   const [introMessage, setIntroMessage] = useState('');
   const [submitting, setSubmitting] = useState(false);
@@ -55,6 +63,13 @@ export function ApplyToJoinDialog({ open, onOpenChange, tripId, onSuccess }: App
         <p className="text-sm text-ink-600 mb-4">
           Tell the host a little about yourself and why you'd like to join this trip. Your name and intro message will be shared with the trip host.
         </p>
+
+        {groupPreference && groupPreference !== 'both' && (
+          <div className="flex items-center gap-2 mb-4 px-3 py-2 rounded-lg border border-ink-100 bg-ink-50">
+            <span className="text-xs text-ink-600">This trip is restricted to:</span>
+            <GroupPreferenceBadge preference={groupPreference} />
+          </div>
+        )}
 
         <div className="space-y-3">
           <div className="space-y-2">

@@ -14,6 +14,7 @@ class CommunityMessageCreateRequest(BaseModel):
     content: str = Field(min_length=1, max_length=5000)
     message_type: Literal["text", "trip_invite"] = "text"
     trip_id: str | None = None  # Only set for trip_invite messages
+    group_preference: Literal["ladies_only", "gents_only", "both"] = "both"
 
 
 class CommunityMessageResponse(BaseModel):

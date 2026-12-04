@@ -2,11 +2,11 @@
 
 import React, { useCallback } from 'react';
 import Link from 'next/link';
-import { MapPin, Calendar, Users, Wallet, Sparkles, ExternalLink, CheckCircle2, Clock } from 'lucide-react';
+import { MapPin, Calendar, Users, Wallet, Sparkles, ExternalLink, CheckCircle2, Clock, ShieldCheck, UserCheck, UsersRound } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Avatar } from '@/components/ui/avatar';
-import type { CommunityMessage, CommunityTripInvite } from '@/types/api';
+import type { CommunityMessage, CommunityTripInvite, GroupPreference } from '@/types/api';
 import { useAuth } from '@/context/auth-context';
 import { api } from '@/lib/api-client';
 
@@ -25,6 +25,7 @@ function parseInviteSnapshot(message: CommunityMessage): CommunityTripInvite | n
       currency: parsed.currency ?? 'USD',
       owner_id: parsed.owner_id ?? '',
       owner_name: parsed.owner_name ?? message.sender_name,
+      group_preference: parsed.group_preference ?? 'both',
     } as CommunityTripInvite;
   } catch {
     return null;
@@ -50,7 +51,26 @@ function formatCost(minor: number, currency: string): string {
 interface TripInviteCardProps {
   message: CommunityMessage;
   userRole: 'host' | 'member' | 'visitor' | 'applicant' | 'accepted';
-  onApply?: (tripId: string) => void;
+  onApply?: (tripId: string, preference?: GroupPreference) => void;
+}
+
+const GROUP_PREFERENCE_META: Record<
+  string,
+  { label: string; variant: 'forest' | 'terracotta' | 'default' | 'neutral'; Icon: typeof ShieldCheck }
+> = {
+  ladies_only: { label: 'Ladies Only', variant: 'terracotta', Icon: ShieldCheck },
+  gents_only: { label: 'Gents Only', variant: 'forest', Icon: UserCheck },
+  both: { label: 'Both Allowed', variant: 'default', Icon: UsersRound },
+};
+
+export function GroupPreferenceBadge({ preference }: { preference?: string }) {
+  const meta = GROUP_PREFERENCE_META[preference ?? 'both'] ?? GROUP_PREFERENCE_META.both;
+  const { Icon } = meta;
+  return (
+    <Badge variant={meta.variant} size="sm">
+      <Icon size={12} className="shrink-0" /> {meta.label}
+    </Badge>
+  );
 }
 
 export function TripInviteCard({ message, userRole, onApply }: TripInviteCardProps) {
@@ -98,6 +118,7 @@ export function TripInviteCard({ message, userRole, onApply }: TripInviteCardPro
             ) : (
               <Badge variant="default" size="sm">Community invite</Badge>
             )}
+            <GroupPreferenceBadge preference={snapshot.group_preference} />
           </div>
           <p className="text-sm text-ink-600 mb-2">
             <MapPin size={14} className="text-terracotta-500 shrink-0" /> {snapshot.destination}
@@ -139,7 +160,7 @@ export function TripInviteCard({ message, userRole, onApply }: TripInviteCardPro
               <Button
                 variant="outline"
                 size="sm"
-                onClick={() => onApply(snapshot.trip_id)}
+                onClick={() => onApply(snapshot.trip_id, snapshot.group_preference)}
                 className="flex-shrink-0"
               >
                 <Sparkles size={14} className="shrink-0" /> Apply to Join
@@ -168,7 +189,7 @@ export function TripInviteCard({ message, userRole, onApply }: TripInviteCardPro
 interface CommunityMessageBubbleProps {
   message: CommunityMessage;
   userRole: 'host' | 'member' | 'visitor' | 'applicant' | 'accepted';
-  onApply?: (tripId: string) => void;
+  onApply?: (tripId: string, preference?: GroupPreference) => void;
 }
 
 export function CommunityMessageBubble({ message, userRole, onApply }: CommunityMessageBubbleProps) {

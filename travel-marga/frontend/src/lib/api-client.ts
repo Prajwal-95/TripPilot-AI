@@ -28,6 +28,9 @@ import type {
   ActivityVoteSummary,
   CommunityMessage,
   CommunityMessageType,
+  GroupPreference,
+  GroupChatResponse,
+  GroupChatMessage,
   TripApplication,
   TripApplicationStatus,
 } from '@/types/api';
@@ -249,10 +252,14 @@ class ApiClient {
   }
 
   async getTrip(tripId: string): Promise<Trip> {
-    return this.withMock(
-      () => this.request<Trip>(`/trips/${tripId}`),
-      () => MOCK_TRIPS.find((t) => t.id === tripId) || MOCK_TRIP
-    );
+    // Only fall back to mock data in offline dev mode. A live 404 (e.g. a
+    // non-member viewing a community invite) MUST surface so the caller can
+    // resolve the viewer as a "visitor" — swallowing it here previously made
+    // every non-member look like an accepted member and hid "Apply to Join".
+    if (FORCE_MOCKS) {
+      return MOCK_TRIPS.find((t) => t.id === tripId) || MOCK_TRIP;
+    }
+    return this.request<Trip>(`/trips/${tripId}`);
   }
 
   async createTrip(data: CreateTripRequest): Promise<Trip> {
@@ -781,10 +788,23 @@ class ApiClient {
     content: string;
     message_type: CommunityMessageType;
     trip_id?: string | null;
+    group_preference?: GroupPreference;
   }): Promise<CommunityMessage> {
     return this.request<CommunityMessage>('/community/messages', {
       method: 'POST',
       body: JSON.stringify(body),
+    });
+  }
+
+  // ---- Private Trip Group Chat (members only) ----
+  async getTripGroupChat(tripId: string): Promise<GroupChatResponse> {
+    return this.request<GroupChatResponse>(`/trips/${tripId}/chat`);
+  }
+
+  async postTripGroupChatMessage(tripId: string, content: string): Promise<GroupChatMessage> {
+    return this.request<GroupChatMessage>(`/trips/${tripId}/chat`, {
+      method: 'POST',
+      body: JSON.stringify({ content }),
     });
   }
 

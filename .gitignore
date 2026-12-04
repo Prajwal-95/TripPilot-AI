@@ -51,3 +51,7 @@ Thumbs.db
 shots/
 travel-marga/frontend/shots/
 travel-marga/frontend/public/videos/
+
+# Local test output logs
+full_pytest.txt
+*.pytest.log

@@ -435,6 +435,7 @@ export interface TripOptions {
 
 export type CommunityMessageType = "text" | "trip_invite";
 export type TripApplicationStatus = "pending" | "accepted" | "declined";
+export type GroupPreference = "ladies_only" | "gents_only" | "both";
 
 export interface CommunityMessage {
   id: string;
@@ -471,5 +472,30 @@ export interface CommunityTripInvite {
   currency: string;
   owner_id: string;
   owner_name?: string;
+  group_preference?: GroupPreference;
   custom_message?: string;
+}
+
+export interface GroupChatMessage {
+  id: string;
+  trip_id: string;
+  sender_id: string;
+  sender_name: string;
+  sender_avatar: string | null;
+  content: string;
+  created_at: string;
+}
+
+export interface GroupChatMember {
+  user_id: string;
+  role: string;
+  display_name: string;
+  avatar_url: string | null;
+}
+
+export interface GroupChatResponse {
+  trip_id: string;
+  member_count: number;
+  members: GroupChatMember[];
+  messages: GroupChatMessage[];
 }

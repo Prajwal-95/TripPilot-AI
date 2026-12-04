@@ -41,6 +41,7 @@ CREATE TABLE IF NOT EXISTS trips (
   preferences JSONB NOT NULL DEFAULT '{}'::jsonb,
   tags TEXT[] NOT NULL DEFAULT '{}',
   is_public BOOLEAN NOT NULL DEFAULT FALSE,
+  group_preference TEXT NOT NULL DEFAULT 'both' CHECK (group_preference IN ('ladies_only', 'gents_only', 'both')),
   forked_from_id UUID REFERENCES trips(id) ON DELETE SET NULL,
   fork_count INTEGER NOT NULL DEFAULT 0,
   deleted_at TIMESTAMPTZ,
@@ -341,6 +342,21 @@ CREATE TABLE IF NOT EXISTS community_messages (
 
 CREATE INDEX IF NOT EXISTS idx_community_messages_created_at ON community_messages(created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_community_messages_trip_id ON community_messages(trip_id);
+
+-- ---------------------------------------------------------------------------
+-- 17d. trip_group_messages (private, members-only trip group chat)
+-- ---------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS trip_group_messages (
+  id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+  trip_id UUID NOT NULL REFERENCES trips(id) ON DELETE CASCADE,
+  sender_id UUID NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
+  sender_name TEXT NOT NULL DEFAULT '',
+  sender_avatar TEXT,
+  content TEXT NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE INDEX IF NOT EXISTS idx_trip_group_messages_trip_created ON trip_group_messages(trip_id, created_at);
 
 -- ---------------------------------------------------------------------------
 -- 17c. trip_applications (join requests via community chat)
@@ -903,11 +919,30 @@ CREATE POLICY "Trip owners can update trip applications" ON trip_applications
     OR (SELECT trips.owner_id FROM trips WHERE trips.id = trip_applications.trip_id) = auth.uid()
   );
 
+-- ---------------------------------------------------------------------------
+-- trip_group_messages policies (private, members-only group chat)
+-- Only the host (owner) and accepted co-travelers (member/editor/host/owner)
+-- may read or post. Non-members get no rows and cannot insert.
+-- ---------------------------------------------------------------------------
+ALTER TABLE trip_group_messages ENABLE ROW LEVEL SECURITY;
+
+CREATE POLICY "Trip members can view group chat messages" ON trip_group_messages
+  FOR SELECT USING (
+    is_trip_member(trip_id, auth.uid(), 'member')
+  );
+
+CREATE POLICY "Trip members can insert group chat messages" ON trip_group_messages
+  FOR INSERT WITH CHECK (
+    auth.uid() = sender_id
+    AND is_trip_member(trip_id, auth.uid(), 'member')
+  );
+
 -- ============================================================================
 -- Supabase Realtime publication
 -- ============================================================================
 ALTER PUBLICATION supabase_realtime ADD TABLE community_messages;
 ALTER PUBLICATION supabase_realtime ADD TABLE trip_applications;
+ALTER PUBLICATION supabase_realtime ADD TABLE trip_group_messages;
 
 -- ============================================================================
 -- Auto-create profiles row on auth signup

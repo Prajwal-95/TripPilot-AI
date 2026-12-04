@@ -310,3 +310,62 @@ async def test_post_trip_invite_trip_not_found(client: AsyncClient, api_override
     )
     assert resp.status_code == 404, resp.text
     assert resp.json()["detail"] == "Trip not found"
+
+
+# ---------------------------------------------------------------------------
+# Tests: group_preference safety filter on trip invites
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.asyncio
+async def test_post_trip_invite_persists_group_preference(client: AsyncClient, api_overrides):
+    _, store, _ = api_overrides
+    resp = await client.post(
+        "/api/v1/community/messages",
+        json={
+            "content": "Ladies only trip!",
+            "message_type": "trip_invite",
+            "trip_id": TRIP_ID,
+            "group_preference": "ladies_only",
+        },
+    )
+    assert resp.status_code == 201, resp.text
+    snapshot = json.loads(resp.json()["content"])
+    assert snapshot["group_preference"] == "ladies_only"
+    # The preference is persisted on the trip itself.
+    assert store["trips"][0]["group_preference"] == "ladies_only"
+
+
+@pytest.mark.asyncio
+async def test_post_trip_invite_defaults_group_preference_to_both(
+    client: AsyncClient, api_overrides
+):
+    _, store, _ = api_overrides
+    resp = await client.post(
+        "/api/v1/community/messages",
+        json={
+            "content": "Everyone welcome!",
+            "message_type": "trip_invite",
+            "trip_id": TRIP_ID,
+        },
+    )
+    assert resp.status_code == 201, resp.text
+    snapshot = json.loads(resp.json()["content"])
+    assert snapshot["group_preference"] == "both"
+    assert store["trips"][0]["group_preference"] == "both"
+
+
+@pytest.mark.asyncio
+async def test_post_trip_invite_rejects_invalid_group_preference(
+    client: AsyncClient, api_overrides
+):
+    resp = await client.post(
+        "/api/v1/community/messages",
+        json={
+            "content": "bad pref",
+            "message_type": "trip_invite",
+            "trip_id": TRIP_ID,
+            "group_preference": "mixed_only",
+        },
+    )
+    assert resp.status_code == 422, resp.text

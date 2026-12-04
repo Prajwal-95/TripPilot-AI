@@ -5,12 +5,13 @@ import Link from 'next/link';
 import { api } from '@/lib/api-client';
 import { createBrowserClient } from '@/lib/supabase';
 import { useAuth } from '@/context/auth-context';
-import type { CommunityMessage, Trip, User } from '@/types/api';
+import type { CommunityMessage, GroupPreference, Trip, User } from '@/types/api';
 import {
   CommunityMessageBubble,
   TripInviteCard,
 } from '@/components/community/TripInviteCard';
 import { ApplyToJoinDialog } from '@/components/community/ApplyToJoinDialog';
+import { GroupPreferenceSelector } from '@/components/community/GroupPreferenceSelector';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Avatar } from '@/components/ui/avatar';
@@ -23,6 +24,10 @@ import {
   Users,
   Trash2,
   Edit,
+  ShieldCheck,
+  UserCheck,
+  UsersRound,
+  MessageCircle,
 } from 'lucide-react';
 
 type UserRole = 'host' | 'member' | 'visitor' | 'applicant' | 'accepted';
@@ -30,6 +35,24 @@ type UserRole = 'host' | 'member' | 'visitor' | 'applicant' | 'accepted';
 interface RoleCache {
   [tripId: string]: UserRole;
 }
+
+/** Extract the group_preference snapshot from a trip_invite message. */
+function getMessageGroupPreference(message: CommunityMessage): GroupPreference {
+  if (message.message_type !== 'trip_invite') return 'both';
+  try {
+    const parsed = JSON.parse(message.content) as { group_preference?: GroupPreference };
+    return parsed.group_preference ?? 'both';
+  } catch {
+    return 'both';
+  }
+}
+
+const FILTER_OPTIONS: { value: 'all' | GroupPreference; label: string; Icon: typeof Users }[] = [
+  { value: 'all', label: 'All', Icon: Users },
+  { value: 'ladies_only', label: 'Ladies', Icon: ShieldCheck },
+  { value: 'gents_only', label: 'Gents', Icon: UserCheck },
+  { value: 'both', label: 'Both', Icon: UsersRound },
+];
 
 export default function CommunityPage() {
   const { user, isAuthenticated, isReady } = useAuth();
@@ -48,26 +71,13 @@ export default function CommunityPage() {
   const [applyTripId, setApplyTripId] = useState<string | null>(null);
   const [roleCache, setRoleCache] = useState<RoleCache>({});
   const [submittingApplication, setSubmittingApplication] = useState(false);
+  const [groupPreference, setGroupPreference] = useState<GroupPreference>('both');
+  const [filter, setFilter] = useState<'all' | GroupPreference>('all');
+  const [applyGroupPreference, setApplyGroupPreference] = useState<GroupPreference>('both');
 
-  // ------------------------------------------------------------------
-  // Auth readiness
-  // ------------------------------------------------------------------
-  if (!isReady) {
-    return (
-      <div className="min-h-screen flex items-center justify-center bg-canvas">
-        <Loader2 className="w-8 h-8 animate-spin text-terracotta-500" />
-      </div>
-    );
-  }
-  if (!isAuthenticated || !user) {
-    return (
-      <div className="min-h-screen flex items-center justify-center bg-canvas text-ink-500">
-        Please <Link href="/login" className="text-terracotta-600 hover:underline font-medium">
-          sign in
-        </Link> to view the community chat.
-      </div>
-    );
-  }
+  // NOTE: The auth/readiness gate is rendered *after* every hook below so the
+  // Rules of Hooks are never violated (an early return here previously skipped
+  // the useCallback/useEffect hooks declared further down and crashed the page).
 
   // ------------------------------------------------------------------
   // Load trips owned by the user (for the "Share My Trip" picker)
@@ -201,6 +211,7 @@ export default function CommunityPage() {
           content: text,
           message_type: 'trip_invite',
           trip_id: selectedTripId,
+          group_preference: groupPreference,
         });
       } else if (text) {
         await api.postCommunityMessage({
@@ -216,14 +227,15 @@ export default function CommunityPage() {
     } finally {
       setPosting(false);
     }
-  }, [composerText, shareTripMode, selectedTripId]);
+  }, [composerText, shareTripMode, selectedTripId, groupPreference]);
 
   // ------------------------------------------------------------------
   // Apply to join a trip (from an invite card)
   // ------------------------------------------------------------------
   const handleApply = useCallback(
-    (tripId: string) => {
+    (tripId: string, preference?: GroupPreference) => {
       setApplyTripId(tripId);
+      setApplyGroupPreference(preference ?? 'both');
       setApplyOpen(true);
     },
     []
@@ -242,6 +254,7 @@ export default function CommunityPage() {
   // ------------------------------------------------------------------
   const renderMessage = useCallback(
     (msg: CommunityMessage) => {
+      if (!user) return null;
       if (msg.message_type !== 'trip_invite' || !msg.trip_id) {
         return (
           <CommunityMessageBubble
@@ -268,7 +281,31 @@ export default function CommunityPage() {
   // ------------------------------------------------------------------
   // Composer
   // ------------------------------------------------------------------
+  // ------------------------------------------------------------------
+  // Auth readiness gate — rendered only after every hook has run.
+  // ------------------------------------------------------------------
+  if (!isReady) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-canvas">
+        <Loader2 className="w-8 h-8 animate-spin text-terracotta-500" />
+      </div>
+    );
+  }
+  if (!isAuthenticated || !user) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-canvas text-ink-500">
+        Please <Link href="/login" className="text-terracotta-600 hover:underline font-medium">
+          sign in
+        </Link> to view the community chat.
+      </div>
+    );
+  }
+
   const selectedTrip = userTrips.find((t) => t.id === selectedTripId);
+  const filteredMessages =
+    filter === 'all'
+      ? messages
+      : messages.filter((m) => getMessageGroupPreference(m) === filter);
 
   return (
     <div className="min-h-screen bg-canvas">
@@ -285,6 +322,52 @@ export default function CommunityPage() {
       </header>
 
       <div className="max-w-3xl mx-auto px-6 py-8">
+        {/* My Trip Groups quick-switcher */}
+        {userTrips.length > 0 && (
+          <div className="mb-4">
+            <div className="flex items-center gap-2 mb-2">
+              <MessageCircle size={14} className="text-terracotta-600" />
+              <h2 className="text-[11px] font-semibold uppercase tracking-wider text-ink-500">
+                My Trip Groups
+              </h2>
+            </div>
+            <div className="flex gap-2 overflow-x-auto pb-1">
+              {userTrips.map((trip) => (
+                <Link
+                  key={trip.id}
+                  href={`/trips/${trip.id}`}
+                  className="flex items-center gap-1.5 shrink-0 px-3 py-1.5 rounded-lg border border-ink-200 bg-white text-xs text-ink-700 hover:border-terracotta-300 hover:text-terracotta-700 transition-colors"
+                >
+                  <MessageCircle size={12} className="text-terracotta-500 shrink-0" />
+                  {trip.title}
+                </Link>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {/* Safety / group-preference filter pills */}
+        <div className="flex flex-wrap items-center gap-1.5 mb-4">
+          {FILTER_OPTIONS.map(({ value, label, Icon }) => {
+            const active = filter === value;
+            return (
+              <button
+                key={value}
+                type="button"
+                onClick={() => setFilter(value)}
+                className={[
+                  'flex items-center gap-1 px-3 py-1.5 rounded-full text-xs font-medium border transition-colors',
+                  active
+                    ? 'bg-terracotta-600 text-white border-terracotta-600'
+                    : 'bg-white text-ink-600 border-ink-200 hover:border-terracotta-300 hover:text-terracotta-700',
+                ].join(' ')}
+              >
+                <Icon size={13} className="shrink-0" /> {label}
+              </button>
+            );
+          })}
+        </div>
+
         {loading ? (
           <div className="flex flex-col items-center justify-center h-64 text-ink-500">
             <Loader2 className="w-6 h-6 animate-spin mb-2" />
@@ -292,7 +375,14 @@ export default function CommunityPage() {
           </div>
         ) : (
           <div className="space-y-3 min-h-[70vh]">
-            {messages.map((msg) => renderMessage(msg))}
+            {filteredMessages.length === 0 ? (
+              <div className="flex flex-col items-center justify-center h-48 text-ink-400">
+                <Users size={28} className="mb-2 opacity-60" />
+                <p className="text-sm">No trips match this filter yet.</p>
+              </div>
+            ) : (
+              filteredMessages.map((msg) => renderMessage(msg))
+            )}
             <div ref={messagesEndRef} />
           </div>
         )}
@@ -362,6 +452,14 @@ export default function CommunityPage() {
               </div>
             )}
 
+            {shareTripMode && selectedTrip && (
+              <GroupPreferenceSelector
+                value={groupPreference}
+                onChange={setGroupPreference}
+                disabled={posting}
+              />
+            )}
+
             <textarea
               value={composerText}
               onChange={(e) => setComposerText(e.target.value)}
@@ -392,6 +490,7 @@ export default function CommunityPage() {
             if (!open) setApplyTripId(null);
           }}
           tripId={applyTripId}
+          groupPreference={applyGroupPreference}
           onSuccess={handleApplicationSuccess}
         />
       )}
@@ -412,7 +511,7 @@ function CommunityMessageRoleBubble({
   message: CommunityMessage;
   tripId: string;
   user: User;
-  onApply: (tripId: string) => void;
+  onApply: (tripId: string, preference?: GroupPreference) => void;
 }) {
   const [role, setRole] = useState<UserRole>('visitor');
 

@@ -176,7 +176,7 @@ def require_role(min_role: str) -> Callable[..., Any]:
     The return value is a :class:`CurrentUser` (a ``dict`` subclass) so both
     ``member["role"]`` and ``member.role`` styles work.
     """
-    hierarchy = {"viewer": 1, "editor": 2, "owner": 3}
+    hierarchy = {"viewer": 1, "member": 2, "editor": 3, "host": 4, "owner": 5}
     min_level = hierarchy[min_role]
 
     async def _check(

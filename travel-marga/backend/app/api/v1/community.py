@@ -82,7 +82,7 @@ async def post_community_message(
             )
         # Verify the sender is the trip owner
         trip_resp = await run_supabase(lambda: supabase.from_("trips").select(
-            "id, owner_id, title, destination, start_date, end_date, travelers, budget_minor, currency, preferences"
+            "id, owner_id, title, destination, start_date, end_date, travelers, budget_minor, currency, preferences, group_preference"
         ).eq("id", body.trip_id).maybe_single().execute())
         trip = trip_resp.data if trip_resp else None
         if not trip:
@@ -94,6 +94,17 @@ async def post_community_message(
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,
                 detail="Only the trip host can post a trip invite",
+            )
+
+        # Persist the chosen safety/group preference on the trip so every
+        # invite card (and the trip itself) reflects it consistently.
+        group_preference = body.group_preference or trip.get("group_preference") or "both"
+        if trip.get("group_preference") != group_preference:
+            await run_supabase(
+                lambda: supabase.from_("trips")
+                .update({"group_preference": group_preference})
+                .eq("id", body.trip_id)
+                .execute()
             )
 
         # Resolve host display name
@@ -113,6 +124,7 @@ async def post_community_message(
             "currency": trip.get("currency") or "USD",
             "owner_id": sender_id,
             "owner_name": host_name,
+            "group_preference": group_preference,
             "custom_message": body.content or "",
         }
         payload["trip_id"] = body.trip_id

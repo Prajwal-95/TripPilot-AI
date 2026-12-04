@@ -4,12 +4,14 @@ import React, { useCallback, useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
 import { useParams } from 'next/navigation'
 import { api, ApiError } from '@/lib/api-client'
-import type { Trip, Day, Activity } from '@/types/api'
+import type { Trip, Day, Activity, GroupPreference } from '@/types/api'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { RoleGate } from '@/components/workspace/role-gate'
 import { useAuth } from '@/context/auth-context'
 import { HostReviewPanel } from '@/components/community/HostReviewPanel'
+import { GroupPreferenceSelector } from '@/components/community/GroupPreferenceSelector'
+import { TripGroupChat } from '@/components/workspace/TripGroupChat'
 import {
   ArrowLeft,
   MapPin,
@@ -561,6 +563,7 @@ export default function TripDetailPage() {
   const { user } = useAuth()
   const [postingInvite, setPostingInvite] = useState(false)
   const [invitePosted, setInvitePosted] = useState(false)
+  const [groupPreference, setGroupPreference] = useState<GroupPreference>('both')
 
   // Mutation version for race condition protection
   const mutationVersionRef = useRef(0)
@@ -960,6 +963,7 @@ export default function TripDetailPage() {
         content: '',
         message_type: 'trip_invite',
         trip_id: trip.id,
+        group_preference: groupPreference,
       })
       setInvitePosted(true)
       setTimeout(() => setInvitePosted(false), 3000)
@@ -968,7 +972,7 @@ export default function TripDetailPage() {
     } finally {
       setPostingInvite(false)
     }
-  }, [trip])
+  }, [trip, groupPreference])
 
   if (loading) {
     return (
@@ -1158,6 +1162,13 @@ export default function TripDetailPage() {
                       )}
                     </Button>
                   )}
+                  {trip && user && trip.owner_id === user.id && !invitePosted && (
+                    <GroupPreferenceSelector
+                      value={groupPreference}
+                      onChange={setGroupPreference}
+                      disabled={postingInvite}
+                    />
+                  )}
                 </div>
               ) : null}
             </div>
@@ -1167,6 +1178,11 @@ export default function TripDetailPage() {
             <div className="mb-6">
               <HostReviewPanel tripId={trip.id} />
             </div>
+          )}
+
+          {/* Private, members-only trip group chat (floating drawer) */}
+          {trip && user && ['owner', 'host', 'editor', 'member'].includes(trip.caller_role ?? '') && (
+            <TripGroupChat tripId={trip.id} isMember />
           )}
 
           {/* Save Status Indicator */}

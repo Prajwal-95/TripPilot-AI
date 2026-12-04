@@ -1,120 +1,150 @@
-# Travel Marga
+# TripPilot AI
 
-AI-powered group trip planner. Plan trips, split expenses, chat with an AI copilot, and collaborate with friends — all in one place.
+**Plan group trips with AI, navigate with live maps, and keep everyone in sync — all in one place.**
+
+TripPilot AI is a collaborative trip-planning platform (the `travel-marga` monorepo). A host describes a trip in a sentence and gets a structured, day-by-day itinerary; the group then refines it together with maps, transit estimates, real-time chat, and safe, members-only coordination.
+
+---
+
+## Project Overview
+
+TripPilot AI turns a rough idea ("5 days in Kyoto, ~$1500, easy pace") into an editable itinerary and a shared workspace. It combines AI itinerary generation with zero-config maps, live transit estimates, an interactive drag-and-drop editor, offline exports, and a real-time community for finding co-travelers — including **Safety Preferences** (Ladies Only / Gents Only / Both) and a **private, members-only group chat** for each trip.
+
+- **Backend:** FastAPI + SQLAlchemy (async) + Alembic, with Supabase (PostgreSQL + Auth + Realtime) and Redis.
+- **Frontend:** Next.js (App Router) + React + TypeScript + Tailwind CSS.
+- **Testing:** pytest (API + RBAC matrix) and Playwright (E2E).
+
+---
+
+## Core Features Implemented
+
+- **AI Itinerary Generation** — Produces structured days with named places, categories, coordinates, time slots, and estimated costs, tailored to destination, budget, and travel preferences (pace, style, max places/day).
+- **Direct Google Maps Integration** — Zero-API-key, per-stop map pins plus dynamic multi-stop **"View Full Day Route"** links that open the day's route in Google Maps.
+- **Real-Time Transit Estimators** — Haversine distance and walk / transit / drive time badges rendered between consecutive stops.
+- **Interactive Itinerary Editor** — Long-press cross-day drag-and-drop via `@dnd-kit`, inline custom notes, deletions, and single-activity or full-day AI **"Re-Roll"**.
+- **Offline Travel Exports** — RFC 5545 `.ics` calendar export and a clean Print-to-PDF layout.
+- **Real-Time Community Chat & Co-Traveler Matchmaking** — `/community` live chat (Supabase Realtime), rich Trip Invite Cards, **Safety Preferences** (Ladies Only / Gents Only / Both) with filtering and badges, an applicant review/approval workflow, and a members-only **Private Trip Group Chat** per trip.
+
+---
 
 ## Tech Stack
 
-- **Backend**: FastAPI + SQLAlchemy (async) + asyncpg + PyJWT + argon2 + Anthropic + Redis + Alembic
-- **Frontend**: Next.js 15 + React 19 + TypeScript + Tailwind CSS 3 + Zustand + react-hook-form + recharts + lucide-react
-- **Infrastructure**: Docker Compose (PostgreSQL 16 + Redis 7)
+| Layer | Technology |
+|-------|------------|
+| Backend | FastAPI, SQLAlchemy (async) + asyncpg, Alembic, PyJWT, Argon2, Redis |
+| Frontend | Next.js 14+ (App Router), React, TypeScript, Tailwind CSS, `@dnd-kit`, Zustand |
+| Data / Auth / Realtime | Supabase (PostgreSQL + Auth + Realtime) |
+| Tests | pytest + pytest-asyncio (embedded Postgres), Playwright |
 
-## Project Structure
+---
+
+## Repository Structure
 
 ```
-travel-marga/
-├── backend/            # FastAPI application
-│   ├── app/
-│   │   ├── api/v1/    # 30 routers, 119 routes
-│   │   ├── cores/      # Config, security, database
-│   │   ├── models/     # SQLAlchemy models
-│   │   ├── services/   # Business logic
-│   │   └── utils/      # Helpers
-│   ├── alembic/        # Database migrations
-│   ├── scripts/        # Seed script
-│   └── tests/          # pytest + asyncio + embedded-postgres
-├── frontend/           # Next.js application
-│   ├── src/
-│   │   ├── app/        # Next.js App Router pages
-│   │   ├── components/ # Reusable UI components
-│   │   ├── lib/        # API clients, stores
-│   │   └── types/      # TypeScript types
-│   └── public/
+.
+├── README.md                     # This file
+├── docs/                         # Design notes (assumptions, decisions)
+├── supabase/                     # Database schema + idempotent patches
+│   ├── schema.sql
+│   ├── patch_community_rls.sql
+│   └── patch_group_chat.sql      # Safety preferences + private group chat
+└── travel-marga/
+    ├── backend/                  # FastAPI application
+    │   ├── app/
+    │   │   ├── api/v1/           # Routers (trips, community, group_chat, ...)
+    │   │   ├── core/             # Config, security, database, Supabase
+    │   │   ├── models/           # SQLAlchemy models
+    │   │   ├── schemas/          # Pydantic schemas
+    │   │   └── services/         # Business logic
+    │   ├── alembic/              # Migrations
+    │   ├── tests/                # pytest suite (API + RBAC matrix)
+    │   ├── .env.example
+    │   └── pyproject.toml
+    └── frontend/                 # Next.js application
+        ├── src/
+        │   ├── app/              # App Router pages (/community, /trips/[id], ...)
+        │   ├── components/       # UI + feature components
+        │   ├── lib/              # API client, Supabase client, stores
+        │   └── types/            # TypeScript types
+        ├── tests/                # Playwright E2E specs
+        ├── scripts/              # Manual QA helper
+        ├── .env.example
+        └── package.json
 ```
 
-## Quick Start
+---
+
+## Local Setup & Run
 
 ### Prerequisites
-- Python 3.12+
-- Node.js 18+
-- Docker & Docker Compose
+- **Python 3.11+**
+- **Node.js 18+**
+- A **Supabase project** (recommended) *or* a local **PostgreSQL + Redis** (the test suite uses an embedded Postgres and needs neither).
 
-### Backend
+### 1. Configure the database
+Create a Supabase project, then run the SQL in order (Supabase SQL Editor or `psql`):
+1. `supabase/schema.sql`
+2. `supabase/patch_community_rls.sql`
+3. `supabase/patch_group_chat.sql` (adds `group_preference` + the private `trip_group_messages` table with RLS)
 
+### 2. Backend
 ```bash
 cd travel-marga/backend
 python -m venv venv
-source venv/Scripts/activate     # Windows: venv\Scripts\activate
-pip install -r requirements.txt
-cp .env.example .env              # Edit .env with your settings
-docker compose up -d             # Start PostgreSQL + Redis
-alembic upgrade head             # Run migrations
-python scripts/seed.py           # Seed demo user + trip
-uvicorn app.main:app --reload    # Start backend (http://localhost:8000)
+venv\Scripts\activate           # macOS/Linux: source venv/bin/activate
+pip install -e ".[dev]"         # installs runtime + test/dev dependencies
+copy .env.example .env          # macOS/Linux: cp .env.example .env
+# Edit .env: set SUPABASE_URL, SUPABASE_ANON_KEY, SUPABASE_SERVICE_ROLE_KEY,
+#            SUPABASE_DB_URL, SECRET_KEY (and GROQ_API_KEY for AI generation)
+uvicorn app.main:app --reload --port 8000
 ```
 
-### Frontend
-
+### 3. Frontend
 ```bash
 cd travel-marga/frontend
 npm install
-cp .env.local.example .env.local
-npm run dev                     # Start frontend (http://localhost:3000)
+copy .env.example .env.local    # macOS/Linux: cp .env.example .env.local
+# Edit .env.local: NEXT_PUBLIC_API_URL, NEXT_PUBLIC_SUPABASE_URL,
+#                  NEXT_PUBLIC_SUPABASE_ANON_KEY
+npm run dev                     # http://localhost:3000
 ```
 
-## API Documentation
-
-- Swagger UI: http://localhost:8000/docs
-- ReDoc: http://localhost:8000/redoc
-
-## Features
-
-- Authentication (register, login, refresh, logout)
-- Trip management (create, invite, join, delete)
-- Itinerary timeline with drag-and-drop day ordering
-- Budget tracking with expense splitting and settlements
-- AI Copilot (Claude-powered trip assistant)
-- Emergency contacts & safety directory
-- Transit & transportation tracking
-- Group chat with real-time messages
-- Polls & voting for group decisions
-- Photo sharing
-- Comments on activities
-- Calendar integration
-- Packing lists
-- Quests & gamification
-- Marketplace (budget-friendly options)
-- Wrapped (trip year-in-review)
-- Invites & join requests
-- Vault (important documents)
-- Sync (offline-first)
-- Export (PDF, CSV, JSON)
-- Profile & Security Hub: avatar upload, contact privacy toggles, Dietary & Cultural Allergen Cards with localized waiter cards, Trusted Travel Circle with auto-broadcast, Emergency Medical ID, Encrypted Document Vault, and 2FA/Session Security (`/profile`, `/settings/security`)
-- Discord-Style Community Hub: World Chat, user-created travel groups/servers with text channels, rich Trip Card embeds published to the chat feed, and 1-click "Request to Join" with host Accept/Decline workflows (`/community`)
-
-## Testing
-
+### 4. Run the test suites
 ```bash
+# Backend (API + RBAC matrix; spins up embedded Postgres automatically)
 cd travel-marga/backend
-pytest
+pytest tests/api/test_group_chat.py tests/api/test_community.py \
+       tests/api/test_trip_applications.py tests/api/test_rbac_matrix.py -v
+
+# Frontend (E2E; expects the frontend dev server on :3000)
+cd travel-marga/frontend
+npx playwright test tests/group-chat-and-preferences.spec.ts
 ```
 
-## Profile & Security Hub (`/profile`, `/settings/security`)
+### API docs
+- Swagger UI: <http://localhost:8000/docs>
+- ReDoc: <http://localhost:8000/redoc>
 
-The profile page organizes identity and privacy into tabs:
+---
 
-- **Profile & Privacy**: avatar upload with preview/remove, full name, travel bio, trust badges, phone/email inputs with per-field privacy visibility (`Public` / `Trip Mates Only` / `Hidden`) and a live preview indicator.
-- **Dietary & Allergens**: multi-select restriction chips (Gluten-Free, Peanut/Nut, Shellfish, Lactose, Halal, Kosher, Vegan, Jain, Vegetarian) with severity (Lifestyle vs. Anaphylaxis) and a "Generate Local Waiter Card" button that produces a high-contrast translated card (Japanese, French, Thai, Spanish, Italian, Hindi) with a "Save as Image" action.
-- **Trusted Circle**: trusted contacts with auto-broadcast toggles (Flight Land, Hotel Check-in, SOS) and a quick-add modal.
-- **Medical ID & Vault**: blood type, emergency insurance hotline, conditions/medications, primary emergency contact, and an encrypted document locker (passport, visa, ID, loyalty) with amber warnings for documents expiring within 6 months.
+## Environment Variables
 
-The security page (`/settings/security`) provides TOTP 2FA with a simulated QR setup and backup recovery codes, passkey biometric registration (FaceID/TouchID/Windows Hello), an active-sessions device manager with "Revoke All Other Sessions," and a chronological security audit feed.
+Copy the templates and fill in placeholders — **never commit real secrets** (`.env` and `.env.local` are gitignored).
 
-## Community Hub (`/community`)
+- **Backend** — `travel-marga/backend/.env.example` → `.env`
+  Core (`ENVIRONMENT`, `SECRET_KEY`, `CORS_ORIGINS`), Supabase (`SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, `SUPABASE_DB_URL`), and `GROQ_API_KEY` / `LLM_MODEL` for AI generation.
+- **Frontend** — `travel-marga/frontend/.env.example` → `.env.local`
+  `NEXT_PUBLIC_APP_URL`, `NEXT_PUBLIC_API_URL`, `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`.
 
-A Discord-style, three-column real-time community hub:
+---
 
-- **Server Bar** (~72px): World Chat global lobby, joined travel groups, "+ Create New Travel Group" modal, and user settings.
-- **Channel Sidebar** (~240px): active group header with invite link, categorized channels (`#world-chat`, `#trip-drops`, `#gear-and-tips`, `#emergency-help`), and a bottom user control pill.
-- **Chat & Feed**: scrolling message stream with avatars, timestamps, and trust badges; a "Publish a Trip" composer that turns one of the user's trips into a rich `PublishedTripCard` embed (trip number, title, destination, dates, budget, spots remaining); a "Request to Join" button; and a Host Control Banner with live Accept/Decline that decrements spots and notifies the applicant.
+## Testing Summary
 
-All views are offline-first with complete mock data in `src/lib/` (`mock-profile-security.ts`, `mock-community-data.ts`) and type definitions in `src/types/` (`profile-security.ts`, `community.ts`). `npx tsc --noEmit` and `npm run build` pass with zero errors.
+- **Backend:** `pytest` — API behavior and a parametrized RBAC matrix covering owner / editor / viewer / non-member / unauthenticated across every trip-scoped route (non-members get `404`, viewers get `403` on writes, private group chat is members-only).
+- **Frontend:** `npx playwright test` — mocked, deterministic E2E for Safety Preferences (filter pills, `GroupPreferenceSelector`, invite-card + apply-dialog badges) and the Private Trip Group Chat drawer, on desktop and mobile viewports.
+
+---
+
+## License
+
+MIT.
