@@ -305,6 +305,36 @@ export interface ActivityVoteTally {
   user_vote: number;
 }
 
+// --- AI Smart Packing List & Shared Group Checklist (/trips/{id}/packing) ---
+export type PackingScope = 'personal' | 'group';
+export type PackingCategory =
+  | 'clothing'
+  | 'electronics'
+  | 'documents'
+  | 'toiletries'
+  | 'health'
+  | 'group_gear'
+  | 'essentials';
+
+export interface TripPackingItem {
+  id: string;
+  trip_id: string;
+  scope: PackingScope;
+  owner_user_id: string | null;
+  category: PackingCategory;
+  item_name: string;
+  quantity: number;
+  is_packed: boolean;
+  claimed_by_id: string | null;
+  claimed_by_name: string | null;
+  created_at: string;
+}
+
+export interface TripPackingList {
+  personal_items: TripPackingItem[];
+  group_items: TripPackingItem[];
+}
+
 export interface Booking {
   id: string;
   trip_id: string;

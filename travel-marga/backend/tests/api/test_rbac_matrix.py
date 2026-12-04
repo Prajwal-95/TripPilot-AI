@@ -679,6 +679,16 @@ MATRIX = [
     ("GET", "/activity-votes", None, _CHAT_READ),
     # 131. POST activity vote (MEMBER+; real activity substituted -> 200)
     ("POST", "/activities/_dummy_/vote", {"vote": 1}, _EDITOR_WRITE),
+    # 132. GET packing list (requires MEMBER+)
+    ("GET", "/packing", None, _CHAT_READ),
+    # 133. POST AI-generate packing list (MEMBER+; 201)
+    ("POST", "/packing/generate", None, _CHAT_CREATE),
+    # 134. POST add a custom packing item (MEMBER+; 201)
+    ("POST", "/packing", {"item_name": "Item", "category": "essentials", "scope": "personal"}, _CHAT_CREATE),
+    # 135. PATCH a packing item (MEMBER+; _dummy_ id -> 404)
+    ("PATCH", "/packing/_dummy_", {"is_packed": True}, _SPLIT_DELETE),
+    # 136. DELETE a packing item (MEMBER+; _dummy_ id -> 404)
+    ("DELETE", "/packing/_dummy_", None, _SPLIT_DELETE),
 ]
 
 

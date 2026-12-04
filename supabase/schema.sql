@@ -566,6 +566,66 @@ BEGIN
 END $$;
 
 -- ---------------------------------------------------------------------------
+-- 17g. trip_packing_items (AI Smart Packing List & Shared Group Checklist)
+--      Personal items are private to their owner; group items are shared.
+--      See patch_packing.sql.
+-- ---------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS trip_packing_items (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  trip_id UUID NOT NULL REFERENCES trips(id) ON DELETE CASCADE,
+  scope TEXT NOT NULL DEFAULT 'personal' CHECK (scope IN ('personal', 'group')),
+  owner_user_id UUID REFERENCES profiles(id) ON DELETE CASCADE,
+  created_by_id UUID NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
+  category TEXT NOT NULL DEFAULT 'essentials'
+    CHECK (category IN ('clothing', 'electronics', 'documents', 'toiletries', 'health', 'group_gear', 'essentials')),
+  item_name TEXT NOT NULL,
+  quantity INTEGER NOT NULL DEFAULT 1 CHECK (quantity >= 1),
+  is_packed BOOLEAN NOT NULL DEFAULT FALSE,
+  claimed_by_id UUID REFERENCES profiles(id) ON DELETE SET NULL,
+  claimed_by_name TEXT,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE INDEX IF NOT EXISTS idx_trip_packing_items_trip ON trip_packing_items(trip_id);
+CREATE INDEX IF NOT EXISTS idx_trip_packing_items_owner ON trip_packing_items(owner_user_id);
+
+-- RLS: members may read/write group items and their own personal items.
+ALTER TABLE trip_packing_items ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS "Trip members can view packing items" ON trip_packing_items;
+CREATE POLICY "Trip members can view packing items" ON trip_packing_items
+  FOR SELECT USING (
+    is_trip_member(trip_id, auth.uid(), 'member')
+    AND (scope = 'group' OR owner_user_id = auth.uid())
+  );
+DROP POLICY IF EXISTS "Trip members can insert packing items" ON trip_packing_items;
+CREATE POLICY "Trip members can insert packing items" ON trip_packing_items
+  FOR INSERT WITH CHECK (
+    is_trip_member(trip_id, auth.uid(), 'member')
+    AND (scope = 'group' OR owner_user_id = auth.uid())
+  );
+DROP POLICY IF EXISTS "Trip members can update packing items" ON trip_packing_items;
+CREATE POLICY "Trip members can update packing items" ON trip_packing_items
+  FOR UPDATE USING (
+    is_trip_member(trip_id, auth.uid(), 'member')
+    AND (scope = 'group' OR owner_user_id = auth.uid())
+  );
+DROP POLICY IF EXISTS "Trip members can delete packing items" ON trip_packing_items;
+CREATE POLICY "Trip members can delete packing items" ON trip_packing_items
+  FOR DELETE USING (
+    is_trip_member(trip_id, auth.uid(), 'member')
+    AND (scope = 'group' OR owner_user_id = auth.uid())
+  );
+
+-- Enable Supabase Realtime so group claims / check-offs sync live.
+DO $$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_publication_tables WHERE pubname = 'supabase_realtime' AND schemaname = 'public' AND tablename = 'trip_packing_items') THEN
+    ALTER PUBLICATION supabase_realtime ADD TABLE trip_packing_items;
+  END IF;
+END $$;
+
+-- ---------------------------------------------------------------------------
 -- 17c. trip_applications (join requests via community chat)
 -- ---------------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS trip_applications (

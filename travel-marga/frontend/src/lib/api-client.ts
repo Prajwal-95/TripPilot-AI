@@ -39,6 +39,10 @@ import type {
   TripSettlementCreate,
   GroupPoll,
   ActivityVoteTally,
+  TripPackingList,
+  TripPackingItem,
+  PackingScope,
+  PackingCategory,
 } from '@/types/api';
 
 import {
@@ -742,6 +746,42 @@ class ApiClient {
       method: 'POST',
       body: JSON.stringify({ vote }),
     });
+  }
+
+  // ---- AI Smart Packing List & Shared Group Checklist (/packing) ----
+  async getTripPackingList(tripId: string): Promise<TripPackingList> {
+    return this.request<TripPackingList>(`/trips/${tripId}/packing`);
+  }
+
+  async generateTripPackingList(tripId: string): Promise<TripPackingList> {
+    return this.request<TripPackingList>(`/trips/${tripId}/packing/generate`, {
+      method: 'POST',
+    });
+  }
+
+  async addTripPackingItem(
+    tripId: string,
+    data: { item_name: string; category: PackingCategory; quantity?: number; scope: PackingScope }
+  ): Promise<TripPackingItem> {
+    return this.request<TripPackingItem>(`/trips/${tripId}/packing`, {
+      method: 'POST',
+      body: JSON.stringify(data),
+    });
+  }
+
+  async updateTripPackingItem(
+    tripId: string,
+    itemId: string,
+    data: { is_packed?: boolean; quantity?: number; claim?: boolean }
+  ): Promise<TripPackingItem> {
+    return this.request<TripPackingItem>(`/trips/${tripId}/packing/${itemId}`, {
+      method: 'PATCH',
+      body: JSON.stringify(data),
+    });
+  }
+
+  async deleteTripPackingItem(tripId: string, itemId: string): Promise<void> {
+    return this.request<void>(`/trips/${tripId}/packing/${itemId}`, { method: 'DELETE' });
   }
 
   // ---- Bookings ----

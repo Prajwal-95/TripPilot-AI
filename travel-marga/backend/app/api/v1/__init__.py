@@ -90,6 +90,10 @@ router.include_router(trip_expenses_router, prefix="/trips", tags=["trip-expense
 from app.api.v1.group_polls import router as group_polls_router
 router.include_router(group_polls_router, prefix="/trips", tags=["group-polls"])
 
+# AI Smart Packing List & Shared Group Checklist (members only)
+from app.api.v1.packing_group import router as packing_group_router
+router.include_router(packing_group_router, prefix="/trips", tags=["packing-group"])
+
 # Phase A: Presence (mounted under /trips below)
 from app.api.v1 import presence
 
