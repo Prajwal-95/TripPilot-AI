@@ -16,6 +16,7 @@ import { TripGroupChat } from '@/components/workspace/TripGroupChat'
 import { TripExpenseSplitter } from '@/components/workspace/TripExpenseSplitter'
 import { TripPackingList } from '@/components/workspace/TripPackingList'
 import { LiveTripMode } from '@/components/workspace/LiveTripMode'
+import { SharedDriveCard } from '@/components/workspace/SharedDriveCard'
 import {
   ArrowLeft,
   MapPin,
@@ -1248,6 +1249,16 @@ export default function TripDetailPage() {
               tripId={trip.id}
               currency={trip.currency}
               currentUserId={user.id}
+            />
+          )}
+
+          {/* Shared Google Drive photo album (all approved members) */}
+          {trip && user && ['owner', 'host', 'editor', 'member'].includes(trip.caller_role ?? '') && (
+            <SharedDriveCard
+              trip={trip}
+              currentUserId={user.id}
+              canEdit={['owner', 'host', 'editor'].includes(trip.caller_role ?? '')}
+              onUpdated={(updated) => setTrip(updated)}
             />
           )}
 

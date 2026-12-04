@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useCallback } from 'react';
+import React, { useCallback, useState } from 'react';
 import Link from 'next/link';
 import { MapPin, Calendar, Users, Wallet, Sparkles, ExternalLink, CheckCircle2, Clock, ShieldCheck, UserCheck, UsersRound } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -9,6 +9,7 @@ import { Avatar } from '@/components/ui/avatar';
 import type { CommunityMessage, CommunityTripInvite, GroupPreference } from '@/types/api';
 import { useAuth } from '@/context/auth-context';
 import { api } from '@/lib/api-client';
+import { TravelerProfileModal } from '@/components/profile/TravelerProfileModal';
 
 function parseInviteSnapshot(message: CommunityMessage): CommunityTripInvite | null {
   if (message.message_type !== 'trip_invite') return null;
@@ -76,6 +77,7 @@ export function GroupPreferenceBadge({ preference }: { preference?: string }) {
 export function TripInviteCard({ message, userRole, onApply }: TripInviteCardProps) {
   const snapshot = parseInviteSnapshot(message);
   const { user } = useAuth();
+  const [profileUserId, setProfileUserId] = useState<string | null>(null);
 
   const isHost = userRole === 'host';
   const isMember = userRole === 'member' || userRole === 'accepted';
@@ -109,10 +111,26 @@ export function TripInviteCard({ message, userRole, onApply }: TripInviteCardPro
       )}
 
       <div className="flex items-start gap-3">
-        <Avatar name={snapshot.owner_name ?? message.sender_name} size="sm" className="shrink-0" />
+        <button
+          type="button"
+          onClick={() => snapshot.owner_id && setProfileUserId(snapshot.owner_id)}
+          className="shrink-0 rounded-full focus:outline-none focus:ring-2 focus:ring-terracotta-400"
+          aria-label="View host traveler profile"
+        >
+          <Avatar name={snapshot.owner_name ?? message.sender_name} size="sm" />
+        </button>
         <div className="flex-1 min-w-0">
-          <div className="flex items-center gap-2 mb-1">
+          <div className="flex items-center gap-2 mb-1 flex-wrap">
             <h3 className="font-semibold text-ink-900 text-sm">{snapshot.title}</h3>
+            {snapshot.owner_id && snapshot.owner_id !== user?.id && (
+              <button
+                type="button"
+                onClick={() => setProfileUserId(snapshot.owner_id)}
+                className="inline-flex items-center gap-0.5 text-[11px] font-medium text-terracotta-600 hover:underline"
+              >
+                <ShieldCheck size={11} /> {snapshot.owner_name ?? 'Host'}
+              </button>
+            )}
             {isHost ? (
               <Badge variant="terracotta" size="sm">Hosted by you</Badge>
             ) : (
@@ -182,6 +200,14 @@ export function TripInviteCard({ message, userRole, onApply }: TripInviteCardPro
 
       {/* Subtle accent border accent */}
       <div className="absolute inset-0 bg-gradient-to-r from-terracotta-50/40 to-transparent pointer-events-none" />
+
+      {profileUserId && (
+        <TravelerProfileModal
+          userId={profileUserId}
+          open={Boolean(profileUserId)}
+          onClose={() => setProfileUserId(null)}
+        />
+      )}
     </div>
   );
 }

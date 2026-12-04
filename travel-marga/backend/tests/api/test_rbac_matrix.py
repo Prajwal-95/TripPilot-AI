@@ -695,6 +695,8 @@ MATRIX = [
     ("POST", "/live/checkin", {"status": "reached_safely"}, _CHAT_CREATE),
     # 139. POST a cab-driver card (MEMBER+; 200)
     ("POST", "/live/cab-card", {"place_name": "Hotel"}, _EDITOR_WRITE),
+    # 140. PATCH the shared Drive album (EDITOR+; 200)
+    ("PATCH", "/drive-album", {"shared_drive_label": "Album"}, _EDITOR_WRITE),
 ]
 
 

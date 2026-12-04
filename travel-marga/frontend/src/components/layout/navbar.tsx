@@ -7,12 +7,14 @@ import { Compass, Plus, LayoutDashboard, User, Settings, LogOut, Menu, X, Sun, M
 import { useAuth } from '@/context/auth-context';
 import { useTheme } from '@/context/theme-context';
 import { BrandWordmark } from '@/components/travel-marga/brand-wordmark';
+import { TravelerProfileModal } from '@/components/profile/TravelerProfileModal';
 
 export function Navbar({ className = '' }: { className?: string }) {
-  const { isAuthenticated, logout } = useAuth();
+  const { isAuthenticated, user, logout } = useAuth();
   const { theme, toggleTheme } = useTheme();
   const router = useRouter();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [editProfileOpen, setEditProfileOpen] = useState(false);
 
   const handleLogout = () => {
     logout();
@@ -58,6 +60,15 @@ export function Navbar({ className = '' }: { className?: string }) {
                       {link.label}
                     </Link>
                   ))}
+                  {user && (
+                    <button
+                      type="button"
+                      onClick={() => setEditProfileOpen(true)}
+                      className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-sm font-medium text-ink-700 hover:bg-sand-100 hover:text-terracotta-600 transition-colors"
+                    >
+                      <User size={16} /> Traveler Profile
+                    </button>
+                  )}
                   <button
                     type="button"
                     onClick={toggleTheme}
@@ -149,6 +160,18 @@ export function Navbar({ className = '' }: { className?: string }) {
                     {link.label}
                   </Link>
                 ))}
+                {user && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMobileMenuOpen(false);
+                      setEditProfileOpen(true);
+                    }}
+                    className="flex w-full items-center gap-3 px-4 py-3 rounded-xl text-sm font-medium text-ink-700 hover:bg-terracotta-50 hover:text-terracotta-600 transition-colors"
+                  >
+                    <User size={16} /> Traveler Profile
+                  </button>
+                )}
                 <button
                   type="button"
                   onClick={toggleTheme}
@@ -188,6 +211,15 @@ export function Navbar({ className = '' }: { className?: string }) {
           </nav>
         </aside>
       </div>
+
+      {user && (
+        <TravelerProfileModal
+          userId={user.id}
+          open={editProfileOpen}
+          editable
+          onClose={() => setEditProfileOpen(false)}
+        />
+      )}
     </>
   );
 }

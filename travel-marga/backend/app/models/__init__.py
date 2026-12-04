@@ -48,6 +48,7 @@ from app.models.group_poll_options import GroupPollOption  # noqa: F401
 from app.models.group_poll_votes import GroupPollVote  # noqa: F401
 from app.models.trip_packing_items import TripPackingItem  # noqa: F401
 from app.models.trip_safety_checkins import TripSafetyCheckin  # noqa: F401
+from app.models.traveler_profiles import TravelerProfile  # noqa: F401
 
 __all__ = [
     "Base",
@@ -104,4 +105,5 @@ __all__ = [
     "GroupPollVote",
     "TripPackingItem",
     "TripSafetyCheckin",
+    "TravelerProfile",
 ]

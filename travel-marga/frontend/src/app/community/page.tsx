@@ -12,6 +12,7 @@ import {
 } from '@/components/community/TripInviteCard';
 import { ApplyToJoinDialog } from '@/components/community/ApplyToJoinDialog';
 import { GroupPreferenceSelector } from '@/components/community/GroupPreferenceSelector';
+import { TravelerProfileModal } from '@/components/profile/TravelerProfileModal';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Avatar } from '@/components/ui/avatar';
@@ -64,6 +65,7 @@ export default function CommunityPage() {
   const [loading, setLoading] = useState(true);
   const [composerText, setComposerText] = useState('');
   const [shareTripMode, setShareTripMode] = useState<boolean>(false);
+  const [editProfileOpen, setEditProfileOpen] = useState<boolean>(false);
   const [selectedTripId, setSelectedTripId] = useState<string | null>(null);
   const [posting, setPosting] = useState(false);
   const [userTrips, setUserTrips] = useState<Trip[]>([]);
@@ -311,15 +313,31 @@ export default function CommunityPage() {
     <div className="min-h-screen bg-canvas">
       <header className="sticky top-0 z-20 bg-canvas/90 backdrop-blur border-b border-ink-100 px-6 py-4">
         <div className="max-w-3xl mx-auto">
-          <div className="flex items-center gap-3">
-            <Users size={20} className="text-terracotta-600" />
-            <h1 className="font-serif text-2xl font-bold text-ink-900">Community Chat</h1>
+          <div className="flex items-center justify-between gap-3">
+            <div className="flex items-center gap-3 min-w-0">
+              <Users size={20} className="text-terracotta-600 shrink-0" />
+              <h1 className="font-serif text-2xl font-bold text-ink-900 truncate">Community Chat</h1>
+            </div>
+            {user && (
+              <Button variant="secondary" size="sm" onClick={() => setEditProfileOpen(true)} className="shrink-0">
+                <ShieldCheck size={14} /> <span className="hidden sm:inline">Edit Traveler Profile</span><span className="sm:hidden">Profile</span>
+              </Button>
+            )}
           </div>
           <p className="text-sm text-ink-500 mt-1">
             Public travel lobby. Share trip invites, find co-travelers, and join trips.
           </p>
         </div>
       </header>
+
+      {user && (
+        <TravelerProfileModal
+          userId={user.id}
+          open={editProfileOpen}
+          editable
+          onClose={() => setEditProfileOpen(false)}
+        />
+      )}
 
       <div className="max-w-3xl mx-auto px-6 py-8">
         {/* My Trip Groups quick-switcher */}

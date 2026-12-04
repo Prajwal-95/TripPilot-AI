@@ -44,6 +44,8 @@ CREATE TABLE IF NOT EXISTS trips (
   group_preference TEXT NOT NULL DEFAULT 'both' CHECK (group_preference IN ('ladies_only', 'gents_only', 'both')),
   forked_from_id UUID REFERENCES trips(id) ON DELETE SET NULL,
   fork_count INTEGER NOT NULL DEFAULT 0,
+  shared_drive_url TEXT,
+  shared_drive_label TEXT,
   deleted_at TIMESTAMPTZ,
   created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
   updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
@@ -660,6 +662,38 @@ BEGIN
     ALTER PUBLICATION supabase_realtime ADD TABLE trip_safety_checkins;
   END IF;
 END $$;
+
+-- ---------------------------------------------------------------------------
+-- 17i. traveler_profiles (verified traveler cards & trust badges)
+--       Public-readable; only the owner may edit their row.
+-- ---------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS traveler_profiles (
+  user_id UUID PRIMARY KEY REFERENCES profiles(id) ON DELETE CASCADE,
+  display_name TEXT NOT NULL,
+  avatar_url TEXT,
+  bio TEXT,
+  home_city TEXT,
+  gender TEXT CHECK (gender IN ('female', 'male', 'non_binary', 'prefer_not_to_say')),
+  travel_styles TEXT[] NOT NULL DEFAULT '{}',
+  languages TEXT[] NOT NULL DEFAULT '{}',
+  is_email_verified BOOLEAN NOT NULL DEFAULT TRUE,
+  is_phone_verified BOOLEAN NOT NULL DEFAULT FALSE,
+  is_id_verified BOOLEAN NOT NULL DEFAULT FALSE,
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+-- RLS: any authenticated user can read cards; only the owner edits their row.
+ALTER TABLE traveler_profiles ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS "Authenticated users can view traveler profiles" ON traveler_profiles;
+CREATE POLICY "Authenticated users can view traveler profiles" ON traveler_profiles
+  FOR SELECT USING (auth.uid() IS NOT NULL);
+DROP POLICY IF EXISTS "Users can insert their own traveler profile" ON traveler_profiles;
+CREATE POLICY "Users can insert their own traveler profile" ON traveler_profiles
+  FOR INSERT WITH CHECK (auth.uid() = user_id);
+DROP POLICY IF EXISTS "Users can update their own traveler profile" ON traveler_profiles;
+CREATE POLICY "Users can update their own traveler profile" ON traveler_profiles
+  FOR UPDATE USING (auth.uid() = user_id);
 
 -- ---------------------------------------------------------------------------
 -- 17c. trip_applications (join requests via community chat)

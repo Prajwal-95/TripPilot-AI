@@ -25,6 +25,7 @@ from app.core.logging import get_logger
 from app.core.supabase import run_supabase, supabase_json_error
 from app.integrations.llm import LLMResponseError, get_llm_provider
 from app.models.members import MemberRole, TripMember
+from app.models.trips import Trip
 from app.schemas.community import (
     TripApplicationActionRequest,
     TripApplicationCreateRequest,
@@ -70,6 +71,8 @@ def _format_trip(t: Any, member_count: int = 0, caller_role: str | None = None) 
         "preferences": _field(t, "preferences", {}) or {},
         "member_count": member_count,
         "caller_role": caller_role,
+        "shared_drive_url": _field(t, "shared_drive_url", None),
+        "shared_drive_label": _field(t, "shared_drive_label", None),
         "created_at": _iso(_field(t, "created_at", "")),
         "updated_at": _iso(_field(t, "updated_at", "")),
     }
@@ -270,6 +273,67 @@ async def update_trip(
     await db.commit()
     member_count = await svc.get_member_count(trip_id)
     return _format_trip(updated, member_count=member_count)
+
+
+def _validate_drive_url(url: str) -> str:
+    """Validate a shared Google Drive / Photos album URL (https only)."""
+    from urllib.parse import urlparse
+
+    parsed = urlparse(url)
+    if parsed.scheme != "https":
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="Album URL must start with https://",
+        )
+    host = (parsed.netloc or "").lower()
+    if not (host == "drive.google.com" or host.endswith(".drive.google.com")
+            or host == "photos.google.com" or host.endswith(".photos.google.com")):
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="Album URL must be a drive.google.com or photos.google.com link",
+        )
+    return url.strip()
+
+
+@router.patch(
+    "/{trip_id}/drive-album",
+    response_model=dict[str, Any],
+    summary="Set or remove the shared Google Drive photo album (editor+)",
+)
+async def update_drive_album(
+    trip_id: str,
+    body: dict[str, Any],
+    member: dict = Depends(require_role("editor")),
+    db=Depends(get_db),
+) -> Any:
+    """Persist the shared Drive album link/label. Editors and above only."""
+    svc = TripService(db)
+    try:
+        trip = await svc.get(trip_id)
+    except NotFoundError:
+        raise HTTPException(status_code=404, detail="Trip not found")
+
+    raw_url = body.get("shared_drive_url")
+    if raw_url is None or (isinstance(raw_url, str) and raw_url.strip() == ""):
+        shared_url = None
+    else:
+        if not isinstance(raw_url, str):
+            raise HTTPException(status_code=422, detail="shared_drive_url must be a string")
+        shared_url = _validate_drive_url(raw_url)
+
+    label = body.get("shared_drive_label")
+    if label is not None and not isinstance(label, str):
+        raise HTTPException(status_code=422, detail="shared_drive_label must be a string")
+
+    # Set directly (TripService.update skips None, but we must allow clearing).
+    trip.shared_drive_url = shared_url
+    trip.shared_drive_label = (label.strip() or None) if isinstance(label, str) else None
+    trip.updated_at = datetime.now(UTC)
+    await db.flush()
+    await db.refresh(trip)
+    await db.commit()
+    member_count = await svc.get_member_count(trip_id)
+    return _format_trip(trip, member_count=member_count, caller_role=member.get("role"))
 
 
 @router.delete("/{trip_id}", status_code=204, response_model=None, summary="Soft-delete trip")
@@ -1865,6 +1929,7 @@ async def list_trip_applications_route(
     trip_id: str,
     user: dict[str, Any] = Depends(get_current_user),
     supabase=Depends(get_supabase_service_client_dep),
+    db=Depends(get_db),
 ) -> Any:
     """Return all applications for a trip. Only the trip host may view them."""
     trip_resp = await run_supabase(
@@ -1880,7 +1945,53 @@ async def list_trip_applications_route(
         lambda: supabase.from_("trip_applications").select("*").eq("trip_id", trip_id).order("created_at", desc=True).execute()
     )
     rows = resp.data or []
-    return [TripApplicationResponse(**r) for r in rows]
+
+    # Enrich each application with a summary traveler profile card.
+    applicant_ids = list({r.get("applicant_id") for r in rows if r.get("applicant_id")})
+    profile_map: dict[str, dict[str, Any]] = {}
+    if applicant_ids:
+        from app.models.traveler_profiles import TravelerProfile
+        from app.models.members import TripMember
+        from sqlalchemy import func, select
+
+        prof_rows = (
+            await db.execute(
+                select(TravelerProfile).where(TravelerProfile.user_id.in_(applicant_ids))
+            )
+        ).scalars().all()
+        for p in prof_rows:
+            hosted = (
+                await db.execute(
+                    select(func.count(Trip.id)).where(
+                        Trip.owner_id == p.user_id, Trip.deleted_at.is_(None)
+                    )
+                )
+            ).scalar() or 0
+            joined = (
+                await db.execute(
+                    select(func.count(func.distinct(TripMember.trip_id))).where(
+                        TripMember.user_id == p.user_id
+                    )
+                )
+            ).scalar() or 0
+            profile_map[p.user_id] = {
+                "home_city": p.home_city,
+                "bio": p.bio,
+                "travel_styles": list(p.travel_styles or []),
+                "languages": list(p.languages or []),
+                "trust_badges": {
+                    "email_verified": bool(p.is_email_verified),
+                    "phone_verified": bool(p.is_phone_verified),
+                    "id_verified": bool(p.is_id_verified),
+                },
+                "completed_trips_count": int(hosted) + int(joined),
+            }
+
+    out: list[TripApplicationResponse] = []
+    for r in rows:
+        summary = profile_map.get(r.get("applicant_id"))
+        out.append(TripApplicationResponse(**r, applicant_profile=summary))
+    return out
 
 
 @router.patch(

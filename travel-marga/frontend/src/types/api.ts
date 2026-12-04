@@ -83,6 +83,8 @@ export interface Trip {
   preferences?: TripPreferences | Record<string, any>;
   member_count?: number;
   caller_role?: MemberRole;
+  shared_drive_url?: string | null;
+  shared_drive_label?: string | null;
   created_at: string;
   updated_at: string;
 }
@@ -629,6 +631,36 @@ export interface TripApplication {
   status: TripApplicationStatus;
   created_at: string;
   updated_at: string;
+  applicant_profile?: ApplicantProfileSummary | null;
+}
+
+export interface ApplicantProfileSummary {
+  home_city?: string | null;
+  bio?: string | null;
+  travel_styles?: string[];
+  languages?: string[];
+  trust_badges?: TrustBadges;
+  completed_trips_count?: number;
+}
+
+export interface TrustBadges {
+  email_verified: boolean;
+  phone_verified: boolean;
+  id_verified: boolean;
+}
+
+export interface TravelerProfile {
+  user_id: string;
+  display_name: string;
+  avatar_url?: string | null;
+  bio?: string | null;
+  home_city?: string | null;
+  gender?: string | null;
+  travel_styles: string[];
+  languages: string[];
+  trust_badges: TrustBadges;
+  completed_trips_count: number;
+  hosted_trips_count: number;
 }
 
 export interface CommunityTripInvite {

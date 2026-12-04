@@ -49,6 +49,7 @@ class TripApplicationResponse(BaseModel):
     status: str
     created_at: str
     updated_at: str
+    applicant_profile: dict[str, Any] | None = None
 
 
 class TripApplicationActionRequest(BaseModel):

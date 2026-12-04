@@ -46,6 +46,7 @@ import type {
   LiveStatusResponse,
   CabCard,
   SafetyStatus,
+  TravelerProfile,
 } from '@/types/api';
 
 import {
@@ -810,6 +811,43 @@ class ApiClient {
       method: 'POST',
       body: JSON.stringify(data),
     });
+  }
+
+  // ---- Shared Google Drive album + verified traveler profiles ----
+  async updateDriveAlbum(
+    tripId: string,
+    data: { shared_drive_url?: string | null; shared_drive_label?: string | null }
+  ): Promise<Trip> {
+    return this.request<Trip>(`/trips/${tripId}/drive-album`, {
+      method: 'PATCH',
+      body: JSON.stringify(data),
+    });
+  }
+
+  async getMyTravelerProfile(): Promise<TravelerProfile> {
+    return this.request<TravelerProfile>(`/profiles/me`);
+  }
+
+  async updateMyTravelerProfile(data: {
+    display_name?: string;
+    bio?: string | null;
+    home_city?: string | null;
+    gender?: string | null;
+    travel_styles?: string[];
+    languages?: string[];
+  }): Promise<TravelerProfile> {
+    return this.request<TravelerProfile>(`/profiles/me`, {
+      method: 'PUT',
+      body: JSON.stringify(data),
+    });
+  }
+
+  async verifyTravelerPhone(): Promise<TravelerProfile> {
+    return this.request<TravelerProfile>(`/profiles/me/verify-phone`, { method: 'POST' });
+  }
+
+  async getTravelerProfile(userId: string): Promise<TravelerProfile> {
+    return this.request<TravelerProfile>(`/profiles/${userId}`);
   }
 
   // ---- Bookings ----

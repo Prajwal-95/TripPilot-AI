@@ -28,6 +28,8 @@ TripPilot AI turns a rough idea ("5 days in Kyoto, ~$1500, easy pace") into an e
 - **Group Polls & Activity Voting** — members create quick polls (2–8 options, single or multiple choice) right inside the private group chat, vote with one click, and watch live percentage bars (winner highlighted when closed); each itinerary activity also carries 👍/👎 group votes with live up/down tallies. Creator or trip owner can close a poll; all backed by members-only RLS and Supabase Realtime.
 - **AI Smart Packing List & Shared Group Checklist** — a one-click **✨ AI Auto-Generate** builds a tailored 15–22 item personal packing list (destination / season / duration / planned activities) across Clothing, Electronics, Documents, Health & Toiletries and Essentials; a separate **Shared Group Gear** tab lets any member add, **claim ("I'll Bring This")**, and check off communal items (first-aid kit, multi-port charger, board games, booking printouts). Personal items stay private to each traveler, group items sync live via Supabase Realtime, with an "X/Y Packed" progress pill.
 - **Live Trip Mode & One-Tap Safety Check-Ins** — a mobile-first on-the-ground companion: one-tap **Reached Safely / Heading to Next / Need Help (SOS)** check-ins (with confirmation) that broadcast into the Private Trip Group Chat and a live member status strip (Supabase Realtime); today's focused itinerary timeline with per-stop Google Maps + a high-contrast full-screen **"Show Cab Driver"** card (local script + phonetic pronunciation, LLM-assisted with offline fallback); and a destination-aware **Emergency & Helplines** card (Police / Ambulance / Women's / Tourist) with tap-to-call.
+- **Shared Google Drive Photo Album** — every trip workspace has a shared album card so co-travelers upload and view **full-resolution photos in one Google Drive / Google Photos folder** (no app storage quota used). Editors+ can link, edit, or remove the album (validated to `drive.google.com` / `photos.google.com` HTTPS URLs); members get a one-click **"Open & Upload Photos in Google Drive"** button plus **Copy Link** with "Copied!" feedback.
+- **Verified Traveler Profiles & Trust Badges** — each user maintains a public traveler card (bio, home city, travel-style chips, languages spoken) with **Email / Phone / ID Verified** trust badges and computed **Trips Joined / Hosted** stats. Hosts see inline trust badges + travel-style pills on each applicant in the **Host Review Panel** and can click any applicant or community host name to open the full **Traveler Profile** modal before accepting; editable via the Navbar user menu and `/community`.
 
 ---
 
@@ -56,6 +58,7 @@ TripPilot AI turns a rough idea ("5 days in Kyoto, ~$1500, easy pace") into an e
 │   └── patch_polls.sql           # Group polls + activity voting (members-only)
 │   └── patch_packing.sql         # AI packing list + shared group checklist
 │   └── patch_live_safety.sql     # Live Trip Mode + one-tap safety check-ins
+│   └── patch_drive_and_profiles.sql  # Shared Drive album + verified traveler profiles
 └── travel-marga/
     ├── backend/                  # FastAPI application
     │   ├── app/
@@ -98,6 +101,7 @@ Create a Supabase project, then run the SQL in order (Supabase SQL Editor or `ps
 5. `supabase/patch_polls.sql` (adds `group_polls`, `group_poll_options`, `group_poll_votes`, `activity_votes` with members-only RLS and Realtime)
 6. `supabase/patch_packing.sql` (adds `trip_packing_items` — personal + shared group packing items with members-only RLS and Realtime)
 7. `supabase/patch_live_safety.sql` (adds `trip_safety_checkins` — one-tap safety check-ins with members-only RLS and Realtime)
+8. `supabase/patch_drive_and_profiles.sql` (adds `shared_drive_url` / `shared_drive_label` on `trips` and the public-readable `traveler_profiles` table with owner-only edit RLS)
 
 ### 2. Backend
 ```bash

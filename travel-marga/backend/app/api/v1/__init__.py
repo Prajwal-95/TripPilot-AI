@@ -98,6 +98,10 @@ router.include_router(packing_group_router, prefix="/trips", tags=["packing-grou
 from app.api.v1.live_safety import router as live_safety_router
 router.include_router(live_safety_router, prefix="/trips", tags=["live-safety"])
 
+# Verified traveler profiles & trust badges
+from app.api.v1.profiles import router as profiles_router
+router.include_router(profiles_router, prefix="/profiles", tags=["profiles"])
+
 # Phase A: Presence (mounted under /trips below)
 from app.api.v1 import presence
 

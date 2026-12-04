@@ -7,7 +7,8 @@ import { Avatar } from '@/components/ui/avatar';
 import { api } from '@/lib/api-client';
 import type { TripApplication } from '@/types/api';
 import { useAuth } from '@/context/auth-context';
-import { Clock, CheckCircle2, X, Loader2, Mail } from 'lucide-react';
+import { TravelerProfileModal } from '@/components/profile/TravelerProfileModal';
+import { Clock, CheckCircle2, X, Loader2, Mail, ShieldCheck, MapPin } from 'lucide-react';
 
 interface HostReviewPanelProps {
   tripId: string;
@@ -19,6 +20,7 @@ export function HostReviewPanel({ tripId, onApplicationChange }: HostReviewPanel
   const [applications, setApplications] = useState<TripApplication[]>([]);
   const [loading, setLoading] = useState(false);
   const [actingOn, setActingOn] = useState<string | null>(null); // application id being acted on
+  const [profileUserId, setProfileUserId] = useState<string | null>(null);
 
   const loadApplications = useCallback(async () => {
     if (!user) return;
@@ -99,16 +101,64 @@ export function HostReviewPanel({ tripId, onApplicationChange }: HostReviewPanel
           {pending.map((app) => (
             <div
               key={app.id}
-              className="flex items-center gap-3 p-3 rounded-lg border border-ink-100 bg-ink-50"
+              className="flex items-start gap-3 p-3 rounded-lg border border-ink-100 bg-ink-50"
             >
-              <Avatar name={app.applicant_name} size="sm" className="shrink-0" />
+              <button
+                type="button"
+                onClick={() => setProfileUserId(app.applicant_id)}
+                className="shrink-0 rounded-full focus:outline-none focus:ring-2 focus:ring-terracotta-400"
+                aria-label={`View ${app.applicant_name}'s traveler profile`}
+              >
+                <Avatar name={app.applicant_name} size="sm" />
+              </button>
               <div className="flex-1 min-w-0">
-                <div className="flex items-center justify-between mb-1">
-                  <span className="text-sm font-semibold text-ink-900">{app.applicant_name}</span>
+                <div className="flex items-center justify-between gap-2 mb-1">
+                  <button
+                    type="button"
+                    onClick={() => setProfileUserId(app.applicant_id)}
+                    className="text-sm font-semibold text-ink-900 hover:text-terracotta-600 hover:underline truncate text-left"
+                  >
+                    {app.applicant_name}
+                  </button>
                   <Badge variant="amber" size="sm">
                     <Clock size={12} className="shrink-0" /> Pending
                   </Badge>
                 </div>
+                {app.applicant_profile && (
+                  <div className="mb-1.5 space-y-1">
+                    <div className="flex flex-wrap items-center gap-1">
+                      {app.applicant_profile.home_city && (
+                        <span className="inline-flex items-center gap-0.5 text-[11px] text-ink-500">
+                          <MapPin size={11} className="shrink-0" /> {app.applicant_profile.home_city}
+                        </span>
+                      )}
+                      {app.applicant_profile.trust_badges?.email_verified && (
+                        <span className="inline-flex items-center gap-0.5 text-[10.5px] font-semibold px-1.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
+                          <ShieldCheck size={10} /> Email
+                        </span>
+                      )}
+                      {app.applicant_profile.trust_badges?.phone_verified && (
+                        <span className="inline-flex items-center gap-0.5 text-[10.5px] font-semibold px-1.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
+                          <ShieldCheck size={10} /> Phone
+                        </span>
+                      )}
+                      {app.applicant_profile.trust_badges?.id_verified && (
+                        <span className="inline-flex items-center gap-0.5 text-[10.5px] font-semibold px-1.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
+                          <ShieldCheck size={10} /> ID
+                        </span>
+                      )}
+                    </div>
+                    {app.applicant_profile.travel_styles?.length ? (
+                      <div className="flex flex-wrap gap-1">
+                        {app.applicant_profile.travel_styles.slice(0, 4).map((s) => (
+                          <span key={s} className="text-[10.5px] font-medium px-1.5 py-0.5 rounded-full bg-terracotta-50 text-terracotta-700 border border-terracotta-200">
+                            {s}
+                          </span>
+                        ))}
+                      </div>
+                    ) : null}
+                  </div>
+                )}
                 {app.intro_message && (
                   <p className="text-sm text-ink-600 line-clamp-2">{app.intro_message}</p>
                 )}
@@ -116,7 +166,7 @@ export function HostReviewPanel({ tripId, onApplicationChange }: HostReviewPanel
                   {app.applicant_email} • {new Date(app.created_at).toLocaleDateString()}
                 </p>
               </div>
-              <div className="flex gap-2">
+              <div className="flex gap-2 shrink-0">
                 <Button
                   variant="outline"
                   size="sm"
@@ -180,6 +230,14 @@ export function HostReviewPanel({ tripId, onApplicationChange }: HostReviewPanel
             </div>
           ))}
         </div>
+      )}
+
+      {profileUserId && (
+        <TravelerProfileModal
+          userId={profileUserId}
+          open={Boolean(profileUserId)}
+          onClose={() => setProfileUserId(null)}
+        />
       )}
     </div>
   );

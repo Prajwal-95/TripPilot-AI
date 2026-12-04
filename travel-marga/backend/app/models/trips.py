@@ -38,6 +38,8 @@ class Trip(Base):
         String(36), ForeignKey("trips.id", ondelete="SET NULL"), nullable=True, index=True
     )
     fork_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    shared_drive_url: Mapped[str | None] = mapped_column(String(1000), nullable=True)
+    shared_drive_label: Mapped[str | None] = mapped_column(String(255), nullable=True)
     deleted_at: Mapped[datetime | None] = ts_nullable_column()
     created_at = created_at_column()
     updated_at = updated_at_column()
