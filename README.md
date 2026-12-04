@@ -93,7 +93,7 @@ TripPilot AI turns a rough idea ("5 days in Kyoto, ~$1500, easy pace") into an e
 - A **Supabase project** (recommended) *or* a local **PostgreSQL + Redis** (the test suite uses an embedded Postgres and needs neither).
 
 ### 1. Configure the database
-Create a Supabase project, then run the SQL in order (Supabase SQL Editor or `psql`):
+Create a Supabase project, then run the SQL in order (Supabase SQL Editor or `psql`). A **fresh database can run `supabase/schema.sql` directly** — it already contains every table, RLS policy, and Realtime publication for all features below. The `patch_*.sql` files are idempotent and exist to **upgrade an existing database** that predates a feature; on a brand-new project they are safe to run (they no-op) but not required.
 1. `supabase/schema.sql`
 2. `supabase/patch_community_rls.sql`
 3. `supabase/patch_group_chat.sql` (adds `group_preference` + the private `trip_group_messages` table with RLS)

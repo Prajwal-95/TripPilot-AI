@@ -24,6 +24,20 @@ This creates:
 - `trip-photos` Storage bucket
 - Updated-at triggers on all tables
 
+> **Fresh database?** `supabase/schema.sql` already contains every table, RLS policy, and Realtime publication for all features — you can run it directly and skip the patches. The patches below are **idempotent** and only needed to **upgrade an existing database** that predates a feature.
+
+### 2b. Optional — Incremental Feature Patches (existing/upgraded databases)
+
+If you are upgrading an older database rather than starting fresh, apply these **in this exact order** (each is idempotent / safe to re-run):
+
+1. `supabase/patch_community_rls.sql` — community RLS hardening
+2. `supabase/patch_group_chat.sql` — `group_preference` + private `trip_group_messages` (members-only)
+3. `supabase/patch_expenses.sql` — `trip_expenses` + `trip_expense_splits` (Splitwise-style splitter)
+4. `supabase/patch_polls.sql` — `group_polls`, `group_poll_options`, `group_poll_votes`, `activity_votes`
+5. `supabase/patch_packing.sql` — `trip_packing_items` (AI packing + shared group checklist)
+6. `supabase/patch_live_safety.sql` — `trip_safety_checkins` (Live Trip Mode + one-tap check-ins)
+7. `supabase/patch_drive_and_profiles.sql` — `shared_drive_url` / `shared_drive_label` on `trips` + `traveler_profiles`
+
 ## 3. Environment Variables
 
 ### `travel-marga/frontend/.env.local`
