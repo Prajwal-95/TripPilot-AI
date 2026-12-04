@@ -82,6 +82,13 @@ from app.schemas.comment import (  # noqa: F401
     ReactionToggleRequest,
     ReactionToggleResponse,
 )
+from app.schemas.community import (  # noqa: F401
+    CommunityMessageCreateRequest,
+    CommunityMessageResponse,
+    TripApplicationActionRequest,
+    TripApplicationCreateRequest,
+    TripApplicationResponse,
+)
 from app.schemas.vote import (  # noqa: F401
     VoteLeaderboardItem,
     VoteLeaderboardResponse,

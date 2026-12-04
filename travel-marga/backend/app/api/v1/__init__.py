@@ -9,6 +9,7 @@ from app.api.v1.bookings import router as bookings_router
 from app.api.v1.budget import router as budget_router
 from app.api.v1.calendar import router as calendar_router
 from app.api.v1.calendar import calendar_feed_router as calendar_feed_router
+from app.api.v1.community import router as community_router
 from app.api.v1.comments import router as comments_router
 from app.api.v1.copilot import router as copilot_router
 from app.api.v1.export import router as export_router
@@ -51,6 +52,7 @@ router.include_router(calendar_feed_router, tags=["calendar-feed"])
 router.include_router(expenses_router, prefix="/trips", tags=["expenses"])
 router.include_router(budget_router, prefix="/trips", tags=["budget"])
 router.include_router(comments_router, prefix="/trips", tags=["comments"])
+router.include_router(community_router, tags=["community"])
 router.include_router(votes_router, prefix="/trips", tags=["votes"])
 router.include_router(packing_router, prefix="/trips", tags=["packing"])
 router.include_router(emergency_router, prefix="/trips", tags=["emergency"])
@@ -76,22 +78,21 @@ router.include_router(polls_router, prefix="/trips", tags=["polls"])
 router.include_router(subscriptions_router, tags=["subscriptions"])
 router.include_router(websocket_router, prefix="/ws", tags=["websocket"])
 
-# Phase A: Presence
+# Phase A: Presence (mounted under /trips below)
 from app.api.v1 import presence
-router.include_router(presence.router, tags=['presence'])
 
 # Phase A: Reactions
 from app.api.v1 import reactions
 router.include_router(reactions.router, tags=['reactions'])
 
-# Phase A: Journal
+# Phase A: Journal (trip routes carry their own /trips prefix; entry routes are
+# root-level /journal/{entry_id})
 from app.api.v1 import journal
 router.include_router(journal.router, tags=['journal'])
 router.include_router(journal.router_public, tags=['stories'])
 
-# Phase A: Audit
+# Phase A: Audit (mounted under /trips below)
 from app.api.v1 import audit
-router.include_router(audit.router, tags=['audit'])
 
 # Phase C: Templates
 from app.api.v1 import templates
@@ -121,40 +122,19 @@ router.include_router(destination_compare.router, tags=['destination-compare'])
 from app.api.v1 import role_permissions_test
 router.include_router(role_permissions_test.router, prefix='/trips', tags=['role-tests'])
 
-# Fix presence mounting to /trips prefix style if needed
-
+# Presence under /trips prefix
 try:
     from app.api.v1 import presence as _presence
     router.include_router(_presence.router, prefix="/trips", tags=["presence"])
 except Exception:
     pass
 
-try:
-    from app.api.v1 import presence as _presence
-    router.include_router(_presence.router, prefix='/trips', tags=['presence'])
-except Exception:
-    pass
+# Reactions are mounted at the app root (so ``/activities/{id}/reactions`` and
+# ``/trips/{trip_id}/highlights`` resolve correctly).  Mounting them again under
+# the ``/trips`` prefix produced a bogus ``/trips/trips/{trip_id}/highlights``
+# route, so only the single root mount above is kept.
 
-# Ensure reactions under trips prefix too
-try:
-    from app.api.v1 import reactions as _reactions
-    router.include_router(_reactions.router, prefix='/trips', tags=['reactions'])
-except Exception:
-    pass
-
-try:
-    from app.api.v1 import reactions as _reactions
-    router.include_router(_reactions.router, tags=['reactions2'])
-except Exception:
-    pass
-
-# Ensure journal under trips prefix
-try:
-    from app.api.v1 import journal as _journal
-    router.include_router(_journal.router, prefix='/trips', tags=['journal'])
-    router.include_router(_journal.router_public, tags=['stories'])
-except Exception:
-    pass
+# Journal is mounted once at the root above (its trip routes include /trips).
 
 # Ensure audit under trips prefix
 try:

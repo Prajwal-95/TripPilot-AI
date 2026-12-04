@@ -58,6 +58,156 @@ def _clamp_max_places(value: Any) -> int:
     return max(1, min(8, parsed))
 
 
+import re
+
+# ... (keep existing imports and _clamp_max_places)
+
+
+def _sanitize_feedback(feedback: str | None, max_len: int = 200) -> str:
+    """Sanitize user feedback for safe prompt inclusion."""
+    if not feedback:
+        return ""
+    # Strip control characters, newlines, excessive whitespace
+    cleaned = re.sub(r"[\x00-\x1f\x7f-\x9f]", "", feedback)
+    cleaned = re.sub(r"\s+", " ", cleaned).strip()
+    return cleaned[:max_len]
+
+
+def _build_replacement_prompt(
+    destination: str,
+    trip_preferences: dict[str, Any],
+    existing_places: list[str],
+    target_type: str,
+    current_item: dict[str, Any] | list[dict[str, Any]],
+    user_feedback: str | None,
+    max_places_per_day: int,
+) -> str:
+    """Build a safe, structured prompt for single-item/day replacement."""
+    existing_str = ", ".join(existing_places) if existing_places else "None"
+    
+    if target_type == "activity":
+        current_ctx = (
+            f"Current activity being replaced: "
+            f"{current_item.get('name', '')} ({current_item.get('category', '')}) "
+            f"at {current_item.get('start_time', '')}"
+        )
+        output_schema = (
+            '{"activity": {"name": "...", "category": "...", "start_time": "HH:MM", '
+            '"duration_min": 60, "estimated_cost_minor": 0, '
+            '"location_name": "Venue, Street, Neighborhood, City", '
+            '"lat": 12.345, "lng": 78.901, "notes": "..."}}'
+        )
+    else:
+        names = [a.get("name", "") for a in current_item if isinstance(a, dict)]
+        current_ctx = f"Current day activities: {', '.join(names)}"
+        output_schema = '{"activities": [{"...": "..."}]}'
+
+    feedback_clean = _sanitize_feedback(user_feedback)
+    feedback_ctx = f"\nUser feedback: {feedback_clean}" if feedback_clean else ""
+
+    return f"""You are an expert travel planner. Replace ONE activity or a FULL day with fresh suggestions.
+
+Destination: {destination}
+Trip style: {trip_preferences.get("trip_style", "comfortable")}
+Budget level: {trip_preferences.get("budget_level", "moderate")}
+Pace: {trip_preferences.get("pace", "moderate")}
+Max places per day: {max_places_per_day}
+
+Already scheduled places (DO NOT REPEAT): {existing_str}
+{current_ctx}{feedback_ctx}
+
+Output ONLY valid JSON:
+- For single activity: {output_schema}
+- For full day (return {max_places_per_day} activities): {output_schema}
+
+Rules:
+- Return ONE activity object (if target_type=activity) or ACTIVITIES array of exactly {max_places_per_day} items (if target_type=day)
+- Use REAL, specific venue names, never generic
+- location_name must be complete street/neighborhood/city address
+- Include accurate numeric lat/lng
+- duration_min 15-480; estimated_cost_minor >= 0
+- Notes: one short sentence (max 120 chars)
+- Start times 08:00-21:00
+- NO markdown fences, no commentary
+"""
+
+
+async def generate_single_replacement(
+    destination: str,
+    trip_preferences: dict[str, Any],
+    existing_places: list[str],
+    target_type: str,  # "activity" or "day"
+    current_item: dict[str, Any] | list[dict[str, Any]],
+    user_feedback: str | None = None,
+    max_places_per_day: int = 4,
+) -> dict[str, Any] | list[dict[str, Any]]:
+    """
+    Generate a single replacement activity or a full day of activities.
+    
+    Args:
+        destination: Trip destination city/region
+        trip_preferences: Budget, style, pace, etc.
+        existing_places: List of place names already scheduled (to avoid duplicates)
+        target_type: "activity" for single activity, "day" for full day
+        current_item: The activity being replaced, or list of activities in the day
+        user_feedback: Optional guidance like "cheaper", "indoor", "less crowded"
+        max_places_per_day: Max activities per day
+        
+    Returns:
+        For "activity": single activity dict
+        For "day": list of activity dicts
+        
+    Raises:
+        ValueError: If LLM returns malformed/unparsable response
+        LLMResponseError: If AI provider fails
+    """
+    if target_type not in ("activity", "day"):
+        raise ValueError(f"target_type must be 'activity' or 'day', got '{target_type}'")
+    
+    max_places = _clamp_max_places(max_places_per_day)
+    provider = get_llm_provider()
+    
+    prompt = _build_replacement_prompt(
+        destination=destination,
+        trip_preferences=trip_preferences,
+        existing_places=existing_places,
+        target_type=target_type,
+        current_item=current_item,
+        user_feedback=user_feedback,
+        max_places_per_day=max_places,
+    )
+    
+    user_payload = f"Generate replacement for {destination}"
+    result = await provider.generate(prompt, user_payload)
+    
+    # Validate LLM response structure
+    if not isinstance(result, dict):
+        raise ValueError("LLM did not return a JSON object")
+    
+    if target_type == "activity":
+        activity = result.get("activity")
+        if not isinstance(activity, dict) or not activity.get("name"):
+            raise ValueError("LLM response missing valid 'activity' object")
+        return activity
+    else:
+        activities = result.get("activities")
+        if not isinstance(activities, list):
+            raise ValueError("LLM response missing 'activities' array")
+        if len(activities) == 0:
+            raise ValueError("LLM returned empty activities list")
+        if len(activities) > max_places:
+            logger.warning(
+                "generate_single_replacement: LLM returned %d activities, truncating to %d",
+                len(activities), max_places
+            )
+            activities = activities[:max_places]
+        # Validate each activity has required fields
+        for i, act in enumerate(activities):
+            if not isinstance(act, dict) or not act.get("name"):
+                raise ValueError(f"Activity at index {i} missing required 'name' field")
+        return activities
+
+
 class GenerationService:
     def __init__(self, session: AsyncSession) -> None:
         self.session = session

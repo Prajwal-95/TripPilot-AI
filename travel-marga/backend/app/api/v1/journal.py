@@ -36,7 +36,7 @@ def _format_entry(e: Any) -> dict[str, Any]:
 
 
 @router.get(
-    "/{trip_id}/journal",
+    "/trips/{trip_id}/journal",
     dependencies=[Depends(require_role(MemberRole.VIEWER))],
 )
 async def list_journal(
@@ -51,7 +51,7 @@ async def list_journal(
 
 
 @router.post(
-    "/{trip_id}/journal",
+    "/trips/{trip_id}/journal",
     status_code=201,
     dependencies=[Depends(require_role(MemberRole.VIEWER))],
 )
@@ -108,7 +108,10 @@ async def delete_journal(
     return None
 
 
-@router.post("/{trip_id}/journal/publish-story")
+@router.post(
+    "/trips/{trip_id}/journal/publish-story",
+    dependencies=[Depends(require_role(MemberRole.VIEWER))],
+)
 async def publish_story(
     trip_id: str,
     user: User = Depends(get_current_user),

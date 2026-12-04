@@ -26,6 +26,10 @@ import type {
   TripWrappedData,
   TripOptions,
   ActivityVoteSummary,
+  CommunityMessage,
+  CommunityMessageType,
+  TripApplication,
+  TripApplicationStatus,
 } from '@/types/api';
 
 import {
@@ -392,6 +396,131 @@ class ApiClient {
     );
   }
 
+  async rerollItem(
+    tripId: string,
+    body: {
+      destination: string;
+      day_number: number;
+      target_type: 'activity' | 'day';
+      current_item: Record<string, any> | Record<string, any>[];
+      existing_trip_places?: string[];
+      user_feedback?: string;
+      max_places_per_day?: number;
+    }
+  ): Promise<{ activity?: Activity; activities?: Activity[] }> {
+    return this.withMock(
+      () => this.request<{ activity?: Activity; activities?: Activity[] }>(`/trips/${tripId}/reroll`, {
+        method: 'POST',
+        body: JSON.stringify(body),
+      }),
+      () => {
+        // Mock fallback for development
+        if (body.target_type === 'activity') {
+          return {
+            activity: {
+              id: `act_${Date.now()}`,
+              day_id: '',
+              position: 0,
+              name: 'New Activity (Mock)',
+              category: 'sightseeing',
+              start_time: '10:00',
+              duration_min: 60,
+              estimated_cost_minor: 0,
+              location_name: '',
+              notes: '',
+              score: 0,
+              user_vote: 0,
+            } as Activity,
+          };
+        } else {
+          return {
+            activities: [
+              {
+                id: `act_${Date.now()}_1`,
+                day_id: '',
+                position: 0,
+                name: 'Mock Activity 1',
+                category: 'sightseeing',
+                start_time: '09:00',
+                duration_min: 90,
+                estimated_cost_minor: 0,
+                location_name: '',
+                notes: '',
+                score: 0,
+                user_vote: 0,
+              } as Activity,
+              {
+                id: `act_${Date.now()}_2`,
+                day_id: '',
+                position: 1000,
+                name: 'Mock Activity 2',
+                category: 'food',
+                start_time: '12:00',
+                duration_min: 60,
+                estimated_cost_minor: 0,
+                location_name: '',
+                notes: '',
+                score: 0,
+                user_vote: 0,
+              } as Activity,
+            ],
+          };
+        }
+      }
+    );
+  }
+
+  async moveActivity(
+    tripId: string,
+    activityId: string,
+    targetDayId: string
+  ): Promise<void> {
+    return this.withMock(
+      () => this.request<void>(`/itinerary/activities/${activityId}/move`, {
+        method: 'POST',
+        body: JSON.stringify({ target_day_id: targetDayId }),
+      }),
+      () => {
+        // Mock: move activity to target day
+        MOCK_DAYS.forEach((d) => {
+          const actIndex = d.activities.findIndex((a) => a.id === activityId);
+          if (actIndex !== -1) {
+            const [act] = d.activities.splice(actIndex, 1);
+            const targetDay = MOCK_DAYS.find((td) => td.id === targetDayId);
+            if (targetDay) {
+              act.day_id = targetDayId;
+              act.position = targetDay.activities.length * 1000;
+              targetDay.activities.push(act);
+            }
+          }
+        });
+      }
+    );
+  }
+
+  async reorderActivities(
+    tripId: string,
+    dayId: string,
+    activityIds: string[]
+  ): Promise<void> {
+    return this.withMock(
+      () => this.request<void>(`/itinerary/days/${dayId}/reorder`, {
+        method: 'POST',
+        body: JSON.stringify({ activity_ids: activityIds }),
+      }),
+      () => {
+        // Mock: update positions
+        const day = MOCK_DAYS.find((d) => d.id === dayId);
+        if (day) {
+          activityIds.forEach((id, index) => {
+            const act = day.activities.find((a) => a.id === id);
+            if (act) act.position = index * 1000;
+          });
+        }
+      }
+    );
+  }
+
   // ---- Itinerary ----
   async getItinerary(tripId: string): Promise<ItineraryResponse> {
     // No mock fallback: a backend error must surface to the UI instead of
@@ -641,6 +770,41 @@ class ApiClient {
   // ---- Trip Wrapped ----
   async getTripWrapped(tripId: string): Promise<TripWrappedData> {
     return this.withMock(() => this.request<TripWrappedData>(`/trips/${tripId}/wrapped`), () => MOCK_WRAPPED);
+  }
+
+  // ---- Community Chat ----
+  async getCommunityMessages(limit = 100): Promise<CommunityMessage[]> {
+    return this.request<CommunityMessage[]>(`/community/messages?limit=${limit}`);
+  }
+
+  async postCommunityMessage(body: {
+    content: string;
+    message_type: CommunityMessageType;
+    trip_id?: string | null;
+  }): Promise<CommunityMessage> {
+    return this.request<CommunityMessage>('/community/messages', {
+      method: 'POST',
+      body: JSON.stringify(body),
+    });
+  }
+
+  // ---- Trip Applications ----
+  async applyToTrip(tripId: string, introMessage: string): Promise<TripApplication> {
+    return this.request<TripApplication>(`/trips/${tripId}/apply`, {
+      method: 'POST',
+      body: JSON.stringify({ intro_message: introMessage }),
+    });
+  }
+
+  async getTripApplications(tripId: string): Promise<TripApplication[]> {
+    return this.request<TripApplication[]>(`/trips/${tripId}/applications`);
+  }
+
+  async actOnTripApplication(tripId: string, applicationId: string, status: TripApplicationStatus): Promise<TripApplication> {
+    return this.request<TripApplication>(`/trips/${tripId}/applications/${applicationId}`, {
+      method: 'PATCH',
+      body: JSON.stringify({ status }),
+    });
   }
 }
 

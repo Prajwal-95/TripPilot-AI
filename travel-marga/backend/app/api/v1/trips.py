@@ -12,158 +12,134 @@ import re
 import traceback
 import uuid
 from datetime import UTC, date, datetime, timedelta
-from typing import Any
+from typing import Any, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response, status
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from app.api.deps import get_current_user, get_supabase_service_client_dep, require_role
 from app.core.config import settings
+from app.core.database import get_db
+from app.core.errors import NotFoundError
 from app.core.logging import get_logger
 from app.core.supabase import run_supabase, supabase_json_error
 from app.integrations.llm import LLMResponseError, get_llm_provider
-from app.models.members import MemberRole
+from app.models.members import MemberRole, TripMember
+from app.schemas.community import (
+    TripApplicationActionRequest,
+    TripApplicationCreateRequest,
+    TripApplicationResponse,
+)
+from app.schemas.trip import CreateTripRequest
 from app.services.geo_enrichment import enrich_activity_locations
+from app.services.member_service import MemberService
+from app.services.trip_service import TripService
 
 logger = get_logger(__name__)
 
 router = APIRouter()
 
 
-def _format_trip(t: dict[str, Any], member_count: int = 0, caller_role: str | None = None) -> dict[str, Any]:
+def _field(obj: Any, key: str, default: Any = None) -> Any:
+    """Read ``key`` from a dict or an ORM object (attribute)."""
+    if isinstance(obj, dict):
+        return obj.get(key, default)
+    return getattr(obj, key, default)
+
+
+def _iso(value: Any, default: str = "") -> str:
+    """Render a date/datetime/str value as an ISO string ("" when missing)."""
+    if value is None:
+        return default
+    if isinstance(value, (datetime, date)):
+        return value.isoformat()
+    return str(value)
+
+
+def _format_trip(t: Any, member_count: int = 0, caller_role: str | None = None) -> dict[str, Any]:
     return {
-        "id": t["id"],
-        "owner_id": t["owner_id"],
-        "title": t["title"],
-        "destination": t["destination"],
-        "start_date": t["start_date"],
-        "end_date": t["end_date"],
-        "travelers": t["travelers"],
-        "budget_minor": t["budget_minor"],
-        "currency": t["currency"],
-        "preferences": t.get("preferences", {}),
+        "id": _field(t, "id"),
+        "owner_id": _field(t, "owner_id"),
+        "title": _field(t, "title"),
+        "destination": _field(t, "destination"),
+        "start_date": _field(t, "start_date"),
+        "end_date": _field(t, "end_date"),
+        "travelers": _field(t, "travelers"),
+        "budget_minor": _field(t, "budget_minor"),
+        "currency": _field(t, "currency"),
+        "preferences": _field(t, "preferences", {}) or {},
         "member_count": member_count,
         "caller_role": caller_role,
-        "created_at": t.get("created_at", ""),
-        "updated_at": t.get("updated_at", ""),
+        "created_at": _iso(_field(t, "created_at", "")),
+        "updated_at": _iso(_field(t, "updated_at", "")),
     }
 
 
 @router.post("", response_model=dict[str, Any], status_code=201, summary="Create a new trip")
 async def create_trip(
-    body: dict[str, Any],
+    body: CreateTripRequest,
     user: dict = Depends(get_current_user),
-    supabase=Depends(get_supabase_service_client_dep),
+    db=Depends(get_db),
 ) -> Any:
     # Pacing lives inside preferences (there is no dedicated DB column), so
     # normalise it here as well as at generation time.
-    preferences = _preferences_dict(body.get("preferences", {}))
-    preferences["max_places_per_day"] = _max_places_per_day(preferences, body)
+    body_dict = body.model_dump()
+    preferences = _preferences_dict(body.preferences.model_dump())
+    preferences["max_places_per_day"] = _max_places_per_day(preferences, body_dict)
     payload = {
-        "owner_id": user["id"],
-        "title": body.get("title", ""),
-        "destination": body.get("destination", ""),
-        "start_date": body.get("start_date", ""),
-        "end_date": body.get("end_date", ""),
-        "travelers": body.get("travelers", 1),
-        "budget_minor": body.get("budget_minor", 0),
-        "currency": body.get("currency", "USD"),
+        "title": body.title,
+        "destination": body.destination,
+        "start_date": body.start_date,
+        "end_date": body.end_date,
+        "travelers": body.travelers,
+        "budget_minor": body.budget_minor,
+        "currency": body.currency,
         "preferences": _json_safe(preferences),
-        "tags": body.get("tags", []),
-        "is_public": body.get("is_public", False),
     }
 
-    trip_resp = _ensure_supabase(
-        await run_supabase(lambda: supabase.from_("trips").insert(payload).select().single().execute()),
-        "Failed to create trip",
-    )
-    if not trip_resp.data:
-        raise HTTPException(status_code=502, detail="Failed to create trip")
+    svc = TripService(db)
+    trip = await svc.create(user["id"], payload)
+    # Bootstrap owner membership via MemberService so a failure here rolls the
+    # whole creation back (no orphan trip). Commit only after it succeeds.
+    member_svc = MemberService(db)
+    await member_svc.add_member(trip.id, user["id"], MemberRole.OWNER)
+    await db.commit()
 
-    trip = trip_resp.data
-
-    # Service-role client bypasses RLS for these bootstrap rows. Surface any
-    # PostgREST error as a clear 4xx/5xx instead of silently losing membership.
-    _ensure_supabase(
-        await run_supabase(lambda: supabase.from_("trip_members").insert({
-            "trip_id": trip["id"],
-            "user_id": user["id"],
-            "role": "owner",
-        }).execute()),
-        "Failed to add trip owner membership",
-    )
-
-    # Create initial itinerary version
-    _ensure_supabase(
-        await run_supabase(lambda: supabase.from_("itinerary_versions").insert({
-            "trip_id": trip["id"],
-            "version_number": 1,
-            "source": "manual",
-            "is_current": True,
-            "generation_meta": {},
-        }).execute()),
-        "Failed to create initial itinerary version",
-    )
-
-    return _format_trip(trip, member_count=1, caller_role="owner")
+    member_count = await svc.get_member_count(trip.id)
+    return _format_trip(trip, member_count=member_count, caller_role="owner")
 
 
 @router.get("", response_model=dict[str, Any], summary="List trips for current user")
 async def list_trips(
     user: dict = Depends(get_current_user),
-    supabase=Depends(get_supabase_service_client_dep),
     status: str | None = Query(default=None, description="upcoming|ongoing|past"),
     page: int = Query(default=1, ge=1),
     per_page: int = Query(default=50, ge=1, le=200),
     sort_by: str = Query(default="created_at"),
+    db=Depends(get_db),
 ) -> Any:
-    # Get trips where user is owner or member
-    member_resp = await run_supabase(lambda: supabase.from_("trip_members").select("trip_id, role").eq("user_id", user["id"]).execute())
-    member_trip_ids = [m["trip_id"] for m in (member_resp.data or [])]
-
-    # Also get owned trips
-    owned_resp = await run_supabase(lambda: supabase.from_("trips").select("id").eq("owner_id", user["id"]).is_("deleted_at", "null").execute())
-    owned_trip_ids = [t["id"] for t in (owned_resp.data or [])]
-
-    all_trip_ids = list(set(member_trip_ids + owned_trip_ids))
-
-    if not all_trip_ids:
-        return {"items": [], "total": 0, "page": page, "per_page": per_page}
-
-    # Fetch trips
-    query = supabase.from_("trips").select("*").in_("id", all_trip_ids).eq("deleted_at", None)
-
-    from datetime import date
-    today = date.today().isoformat()
-    if status == "upcoming":
-        query = query.gt("start_date", today)
-    elif status == "ongoing":
-        query = query.lte("start_date", today).gte("end_date", today)
-    elif status == "past":
-        query = query.lt("end_date", today)
-
-    offset = (page - 1) * per_page
-    query = query.order(sort_by, desc=True).range(offset, offset + per_page - 1)
-
-    trips_resp = await run_supabase(query.execute)
-    trips = trips_resp.data or []
+    svc = TripService(db)
+    trips, total = await svc.list(
+        user["id"],
+        status_filter=status,
+        page=page,
+        per_page=per_page,
+        sort_by=sort_by,
+    )
 
     items = []
     for t in trips:
-        member_count_resp = await run_supabase(lambda: supabase.from_("trip_members").select("id", count="exact").eq("trip_id", t["id"]).execute())
-        member_count = member_count_resp.count or 0
-
-        # Determine caller role
-        if t["owner_id"] == user["id"]:
+        member_count = await svc.get_member_count(t.id)
+        if t.owner_id == user["id"]:
             caller_role = "owner"
         else:
-            member = next((m for m in (member_resp.data or []) if m["trip_id"] == t["id"]), None)
-            caller_role = member["role"] if member else None
-
+            role = await svc.get_caller_role(t.id, user["id"])
+            caller_role = role.value if role is not None else None
         items.append(_format_trip(t, member_count, caller_role))
 
     return {
         "items": items,
-        "total": len(items),
+        "total": total,
         "page": page,
         "per_page": per_page,
     }
@@ -204,20 +180,46 @@ async def list_trip_options() -> Any:
 async def get_trip(
     trip_id: str,
     user: dict = Depends(get_current_user),
+    db=Depends(get_db),
     supabase=Depends(get_supabase_service_client_dep),
 ) -> Any:
-    trip_resp = await run_supabase(lambda: supabase.from_("trips").select("*").eq("id", trip_id).is_("deleted_at", "null").single().execute())
-    if not trip_resp.data:
+    svc = TripService(db)
+    try:
+        trip = await svc.get(trip_id)
+    except NotFoundError:
+        trip = None
+
+    if trip is not None:
+        if trip.owner_id == user["id"]:
+            caller_role = "owner"
+        else:
+            role = await svc.get_caller_role(trip_id, user["id"])
+            if role is None:
+                raise HTTPException(status_code=404, detail="Trip not found")
+            caller_role = role.value
+        member_count = await svc.get_member_count(trip_id)
+        return _format_trip(trip, member_count=member_count, caller_role=caller_role)
+
+    # Fallback: Supabase-backed trip (e.g. created via a Supabase store).
+    trip_resp = await run_supabase(
+        lambda: supabase.from_("trips").select("*").eq("id", trip_id).is_("deleted_at", "null").single().execute()
+    )
+    t = trip_resp.data if trip_resp else None
+    if not t:
         raise HTTPException(status_code=404, detail="Trip not found")
 
-    t = trip_resp.data
-
-    if t["owner_id"] != user["id"]:
-        member_resp = await run_supabase(lambda: supabase.from_("trip_members").select("role").eq("trip_id", trip_id).eq("user_id", user["id"]).maybe_single().execute())
-        if not _maybe_single_data(member_resp):
+    if t["owner_id"] == user["id"]:
+        caller_role = "owner"
+    else:
+        member_resp = await run_supabase(
+            lambda: supabase.from_("trip_members").select("role").eq("trip_id", trip_id).eq("user_id", user["id"]).maybe_single().execute()
+        )
+        member = _maybe_single_data(member_resp)
+        if not member:
             raise HTTPException(status_code=404, detail="Trip not found")
+        caller_role = member["role"]
 
-    return _format_trip(t)
+    return _format_trip(t, caller_role=caller_role)
 
 
 @router.patch("/{trip_id}", response_model=dict[str, Any], summary="Update trip settings")
@@ -225,23 +227,28 @@ async def update_trip(
     trip_id: str,
     body: dict[str, Any],
     user: dict = Depends(get_current_user),
-    supabase=Depends(get_supabase_service_client_dep),
+    db=Depends(get_db),
 ) -> Any:
-    # Verify owner or editor
-    trip_resp = await run_supabase(lambda: supabase.from_("trips").select("owner_id, preferences").eq("id", trip_id).is_("deleted_at", "null").single().execute())
-    if not trip_resp.data:
+    svc = TripService(db)
+    try:
+        trip = await svc.get(trip_id)
+    except NotFoundError:
         raise HTTPException(status_code=404, detail="Trip not found")
 
-    if trip_resp.data["owner_id"] != user["id"]:
-        member_resp = await run_supabase(lambda: supabase.from_("trip_members").select("role").eq("trip_id", trip_id).eq("user_id", user["id"]).maybe_single().execute())
-        member = _maybe_single_data(member_resp)
-        if not member or member["role"] not in ("owner", "editor"):
-            raise HTTPException(status_code=403, detail="Insufficient role")
+    # PATCH /trips requires OWNER (FR-TRIP-2). Non-members get 404 to avoid
+    # leaking existence; members without the owner role get 403.
+    if trip.owner_id == user["id"]:
+        pass
+    else:
+        role = await svc.get_caller_role(trip_id, user["id"])
+        if role is None:
+            raise HTTPException(status_code=404, detail="Trip not found")
+        raise HTTPException(status_code=403, detail="Insufficient role")
 
     # Pacing is stored in the preferences JSONB column, never as a trip column.
     excluded = {"id", "owner_id", "created_at", "max_places_per_day", "places_per_day"}
     payload = {k: v for k, v in body.items() if k not in excluded and v is not None}
-    current_prefs = _preferences_dict(trip_resp.data.get("preferences"))
+    current_prefs = _preferences_dict(trip.preferences)
     merged_prefs = (
         _preferences_dict(body["preferences"])
         if body.get("preferences") is not None
@@ -250,28 +257,43 @@ async def update_trip(
     merged_prefs["max_places_per_day"] = _max_places_per_day(merged_prefs, body)
     payload["preferences"] = _json_safe(merged_prefs)
 
-    updated_resp = await run_supabase(lambda: supabase.from_("trips").update(payload).eq("id", trip_id).select().single().execute())
-    if not updated_resp.data:
-        raise HTTPException(status_code=404, detail="Trip not found")
+    # Coerce date strings to date objects for the Date columns.
+    for date_field in ("start_date", "end_date"):
+        value = payload.get(date_field)
+        if isinstance(value, str) and value:
+            try:
+                payload[date_field] = date.fromisoformat(value)
+            except ValueError:
+                pass
 
-    return _format_trip(updated_resp.data)
+    updated = await svc.update(trip, payload)
+    await db.commit()
+    member_count = await svc.get_member_count(trip_id)
+    return _format_trip(updated, member_count=member_count)
 
 
 @router.delete("/{trip_id}", status_code=204, response_model=None, summary="Soft-delete trip")
 async def delete_trip(
     trip_id: str,
     user: dict = Depends(get_current_user),
-    supabase=Depends(get_supabase_service_client_dep),
+    db=Depends(get_db),
 ) -> Response:
-    # Verify owner
-    trip_resp = await supabase.from_("trips").select("owner_id").eq("id", trip_id).eq("deleted_at", None).single().execute()
-    if not trip_resp.data:
+    svc = TripService(db)
+    try:
+        trip = await svc.get(trip_id)
+    except NotFoundError:
         raise HTTPException(status_code=404, detail="Trip not found")
 
-    if trip_resp.data["owner_id"] != user["id"]:
+    if trip.owner_id == user["id"]:
+        pass
+    else:
+        role = await svc.get_caller_role(trip_id, user["id"])
+        if role is None:
+            raise HTTPException(status_code=404, detail="Trip not found")
         raise HTTPException(status_code=403, detail="Only the owner can delete a trip")
 
-    await run_supabase(lambda: supabase.from_("trips").update({"deleted_at": datetime.now(UTC).isoformat()}).eq("id", trip_id).execute())
+    await svc.soft_delete(trip)
+    await db.commit()
     return Response(status_code=204)
 
 
@@ -1608,3 +1630,316 @@ async def optimize_day(
         "optimized": True,
         "activities_count": len(optimized_activities),
     }
+
+
+# ---------------------------------------------------------------------------
+# AI Re-Roll (Single Activity / Day)
+# ---------------------------------------------------------------------------
+
+class RerollRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    destination: str
+    day_number: int
+    target_type: Literal["activity", "day"]
+    current_activity: dict[str, Any] | None = None
+    current_activities: list[dict[str, Any]] | None = None
+    existing_trip_places: list[str] = Field(default_factory=list)
+    user_feedback: str | None = None
+    max_places_per_day: int = Field(default=4, ge=1, le=8)
+
+    @model_validator(mode="after")
+    def _validate_current_item(self) -> "RerollRequest":
+        if self.target_type == "activity":
+            if self.current_activity is None:
+                raise ValueError("current_activity is required when target_type='activity'")
+            if self.current_activities is not None:
+                raise ValueError("current_activities must be null when target_type='activity'")
+        else:  # "day"
+            if self.current_activities is None:
+                raise ValueError("current_activities is required when target_type='day'")
+            if self.current_activity is not None:
+                raise ValueError("current_activity must be null when target_type='day'")
+        return self
+
+
+@router.post(
+    "/{trip_id}/reroll",
+    response_model=dict[str, Any],
+    summary="AI re-roll a single activity or full day",
+)
+async def reroll_item(
+    trip_id: str,
+    body: RerollRequest,
+    request: Request,
+    user: dict = Depends(get_current_user),
+    supabase=Depends(get_supabase_service_client_dep),
+) -> Any:
+    """Generate a replacement activity or full day, avoiding duplicates."""
+    try:
+        # Verify trip existence + editor+ role
+        trip_resp = _ensure_supabase(
+            await run_supabase(
+                lambda: supabase.from_("trips")
+                .select("*")
+                .eq("id", trip_id)
+                .is_("deleted_at", "null")
+                .single()
+                .execute()
+            ),
+            "Failed to load trip",
+        )
+        if not trip_resp.data:
+            raise HTTPException(status_code=404, detail="Trip not found")
+
+        t = trip_resp.data
+        if t["owner_id"] != user["id"]:
+            member_resp = _ensure_supabase(
+                await run_supabase(
+                    lambda: supabase.from_("trip_members")
+                    .select("role")
+                    .eq("trip_id", trip_id)
+                    .eq("user_id", user["id"])
+                    .maybe_single()
+                    .execute()
+                ),
+                "Failed to check trip membership",
+            )
+            member = _maybe_single_data(member_resp)
+            if not member or member["role"] not in ("owner", "editor"):
+                raise HTTPException(status_code=403, detail="Insufficient role")
+
+        # Resolve LLM API key
+        api_key = _resolve_llm_api_key(request)
+        if not api_key:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail=(
+                    "Groq API key is missing. Set GROQ_API_KEY on the backend or "
+                    "provide the X-Groq-Api-Key header."
+                ),
+            )
+
+        # Build trip preferences
+        preferences = _preferences_dict(t.get("preferences"))
+        max_places = _clamp_max_places(body.max_places_per_day)
+
+        # Generate replacement using the service function
+        from app.services.generation_service import generate_single_replacement
+
+        current_item = body.current_activity if body.target_type == "activity" else body.current_activities
+
+        result = await generate_single_replacement(
+            destination=body.destination,
+            trip_preferences=preferences,
+            existing_places=body.existing_trip_places,
+            target_type=body.target_type,
+            current_item=current_item,
+            user_feedback=body.user_feedback,
+            max_places_per_day=max_places,
+        )
+
+        # Normalize the result
+        if body.target_type == "activity":
+            normalized = _normalize_days(
+                [{"day_index": body.day_number, "activities": [result]}],
+                body.destination,
+                max_places_per_day=max_places,
+            )
+            if not normalized or not normalized[0].get("activities"):
+                raise HTTPException(
+                    status_code=502,
+                    detail="Failed to generate valid replacement activity"
+                )
+            activity = normalized[0]["activities"][0]
+            return {"activity": activity}
+        else:
+            normalized = _normalize_days(
+                [{"day_index": body.day_number, "activities": result}],
+                body.destination,
+                max_places_per_day=max_places,
+            )
+            if not normalized or not normalized[0].get("activities"):
+                raise HTTPException(
+                    status_code=502,
+                    detail="Failed to generate valid replacement activities for day"
+                )
+            activities = normalized[0]["activities"]
+            if not activities:
+                raise HTTPException(
+                    status_code=502,
+                    detail="Failed to generate valid replacement activities for day"
+                )
+            return {"activities": activities}
+
+    except HTTPException:
+        raise
+    except ValueError as exc:
+        # Catch validation errors from generate_single_replacement
+        logger.error("reroll_validation_failed trip_id=%s err=%s", trip_id, exc)
+        raise HTTPException(status_code=502, detail=str(exc))
+    except Exception as exc:
+        logger.exception("reroll_failed trip_id=%s", trip_id)
+        traceback.print_exc()
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f"Unexpected error during re-roll: {type(exc).__name__}: {exc}",
+        ) from exc
+
+
+# ---------------------------------------------------------------------------
+# Trip Join Applications
+# ---------------------------------------------------------------------------
+
+
+@router.post(
+    "/{trip_id}/apply",
+    response_model=TripApplicationResponse,
+    status_code=201,
+    summary="Apply to join a trip",
+)
+async def apply_to_trip_route(
+    trip_id: str,
+    body: TripApplicationCreateRequest,
+    user: dict[str, Any] = Depends(get_current_user),
+    supabase=Depends(get_supabase_service_client_dep),
+) -> Any:
+    """Submit an application to join a trip."""
+    applicant_id = user["id"]
+
+    trip_resp = await run_supabase(
+        lambda: supabase.from_("trips").select("id, owner_id, title, destination").eq("id", trip_id).maybe_single().execute()
+    )
+    trip = trip_resp.data if trip_resp else None
+    if not trip:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Trip not found")
+
+    if trip["owner_id"] == applicant_id:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="You cannot apply to your own trip",
+        )
+
+    existing = await run_supabase(
+        lambda: supabase.from_("trip_applications").select("id").eq("trip_id", trip_id).eq("applicant_id", applicant_id).maybe_single().execute()
+    )
+    if existing.data:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="You have already applied to this trip",
+        )
+
+    profile_resp = await run_supabase(
+        lambda: supabase.from_("profiles").select("display_name, email").eq("id", applicant_id).maybe_single().execute()
+    )
+    profile = profile_resp.data if profile_resp else {}
+    applicant_name = profile.get("display_name") or user.get("display_name") or "User"
+    applicant_email = profile.get("email") or user.get("email") or ""
+
+    payload = {
+        "trip_id": trip_id,
+        "applicant_id": applicant_id,
+        "applicant_name": applicant_name,
+        "applicant_email": applicant_email,
+        "intro_message": body.intro_message or "",
+        "status": "pending",
+    }
+
+    resp = await run_supabase(
+        lambda: supabase.from_("trip_applications").insert(payload).select().single().execute()
+    )
+    if resp.error or not resp.data:
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Failed to submit application",
+        )
+    return TripApplicationResponse(**resp.data)
+
+
+@router.get(
+    "/{trip_id}/applications",
+    response_model=list[TripApplicationResponse],
+    summary="List all applications for a trip (host only)",
+)
+async def list_trip_applications_route(
+    trip_id: str,
+    user: dict[str, Any] = Depends(get_current_user),
+    supabase=Depends(get_supabase_service_client_dep),
+) -> Any:
+    """Return all applications for a trip. Only the trip host may view them."""
+    trip_resp = await run_supabase(
+        lambda: supabase.from_("trips").select("id, owner_id").eq("id", trip_id).maybe_single().execute()
+    )
+    trip = trip_resp.data if trip_resp else None
+    if not trip:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Trip not found")
+    if trip["owner_id"] != user["id"]:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Only the trip host can view applications")
+
+    resp = await run_supabase(
+        lambda: supabase.from_("trip_applications").select("*").eq("trip_id", trip_id).order("created_at", desc=True).execute()
+    )
+    rows = resp.data or []
+    return [TripApplicationResponse(**r) for r in rows]
+
+
+@router.patch(
+    "/{trip_id}/applications/{application_id}",
+    response_model=TripApplicationResponse,
+    summary="Accept or decline a trip application (host only)",
+)
+async def act_on_application_route(
+    trip_id: str,
+    application_id: str,
+    body: TripApplicationActionRequest,
+    user: dict[str, Any] = Depends(get_current_user),
+    supabase=Depends(get_supabase_service_client_dep),
+) -> Any:
+    """Accept or decline an application. On accept, add the user to trip_members."""
+    trip_resp = await run_supabase(
+        lambda: supabase.from_("trips").select("id, owner_id").eq("id", trip_id).maybe_single().execute()
+    )
+    trip = trip_resp.data if trip_resp else None
+    if not trip:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Trip not found")
+    if trip["owner_id"] != user["id"]:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Only the trip host can act on applications")
+
+    app_resp = await run_supabase(
+        lambda: supabase.from_("trip_applications").select("*").eq("id", application_id).eq("trip_id", trip_id).maybe_single().execute()
+    )
+    application = app_resp.data if app_resp else None
+    if not application:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Application not found")
+
+    if application["status"] != "pending":
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"Application already {application['status']}",
+        )
+
+    new_status = body.status
+    update_payload: dict[str, Any] = {"status": new_status}
+
+    if new_status == "accepted":
+        member_resp = await run_supabase(
+            lambda: supabase.from_("trip_members").select("id").eq("trip_id", trip_id).eq("user_id", application["applicant_id"]).maybe_single().execute()
+        )
+        if not member_resp.data:
+            await run_supabase(
+                lambda: supabase.from_("trip_members").insert({
+                    "trip_id": trip_id,
+                    "user_id": application["applicant_id"],
+                    "role": "member",
+                }).execute()
+            )
+
+    resp = await run_supabase(
+        lambda: supabase.from_("trip_applications").update(update_payload).eq("id", application_id).select().single().execute()
+    )
+    if resp.error or not resp.data:
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Failed to update application",
+        )
+    return TripApplicationResponse(**resp.data)

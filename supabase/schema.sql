@@ -59,7 +59,8 @@ CREATE TABLE IF NOT EXISTS trip_members (
   id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
   trip_id UUID NOT NULL REFERENCES trips(id) ON DELETE CASCADE,
   user_id UUID NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
-  role TEXT NOT NULL DEFAULT 'editor' CHECK (role IN ('owner', 'editor', 'viewer')),
+  role TEXT NOT NULL DEFAULT 'member' CHECK (role IN ('host', 'member', 'owner', 'editor', 'viewer')),
+  joined_at TIMESTAMPTZ NOT NULL DEFAULT now(),
   calendar_token TEXT UNIQUE,
   created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
   updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
@@ -324,6 +325,44 @@ CREATE TABLE IF NOT EXISTS comments (
 CREATE INDEX IF NOT EXISTS idx_comments_trip_id ON comments(trip_id);
 
 -- ---------------------------------------------------------------------------
+-- 17b. community_messages (general real-time chat)
+-- ---------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS community_messages (
+  id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+  sender_id UUID NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
+  sender_name TEXT NOT NULL DEFAULT '',
+  sender_avatar TEXT,
+  message_type TEXT NOT NULL DEFAULT 'text' CHECK (message_type IN ('text', 'trip_invite')),
+  content TEXT NOT NULL DEFAULT '',
+  trip_id UUID NULL REFERENCES trips(id) ON DELETE CASCADE,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE INDEX IF NOT EXISTS idx_community_messages_created_at ON community_messages(created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_community_messages_trip_id ON community_messages(trip_id);
+
+-- ---------------------------------------------------------------------------
+-- 17c. trip_applications (join requests via community chat)
+-- ---------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS trip_applications (
+  id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+  trip_id UUID NOT NULL REFERENCES trips(id) ON DELETE CASCADE,
+  applicant_id UUID NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
+  applicant_name TEXT NOT NULL DEFAULT '',
+  applicant_email TEXT NOT NULL DEFAULT '',
+  intro_message TEXT NOT NULL DEFAULT '',
+  status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'accepted', 'declined')),
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  UNIQUE(trip_id, applicant_id)
+);
+
+CREATE INDEX IF NOT EXISTS idx_trip_applications_trip_id ON trip_applications(trip_id);
+CREATE INDEX IF NOT EXISTS idx_trip_applications_applicant_id ON trip_applications(applicant_id);
+CREATE INDEX IF NOT EXISTS idx_trip_applications_status ON trip_applications(status);
+
+-- ---------------------------------------------------------------------------
 -- 18. reactions (activity / message reactions)
 -- ---------------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS reactions (
@@ -505,7 +544,7 @@ SET search_path = public
 SECURITY DEFINER
 AS $$
 DECLARE
-  role_hierarchy TEXT[] := ARRAY['viewer', 'editor', 'owner'];
+  role_hierarchy TEXT[] := ARRAY['viewer', 'member', 'editor', 'host', 'owner'];
   user_role TEXT;
   min_level INTEGER;
   user_level INTEGER;
@@ -829,8 +868,50 @@ CREATE POLICY "Users can insert their own reactions" ON reactions
   );
 
 -- ---------------------------------------------------------------------------
--- journal policies
+-- community_messages policies
 -- ---------------------------------------------------------------------------
+CREATE POLICY "Authenticated users can view community messages" ON community_messages
+  FOR SELECT USING (auth.uid() IS NOT NULL);
+
+CREATE POLICY "Users can insert their own community messages" ON community_messages
+  FOR INSERT WITH CHECK (
+    auth.uid() = sender_id
+  );
+
+CREATE POLICY "Users can update their own community messages" ON community_messages
+  FOR UPDATE USING (
+    auth.uid() = sender_id
+  );
+
+-- ---------------------------------------------------------------------------
+-- trip_applications policies
+-- ---------------------------------------------------------------------------
+CREATE POLICY "Trip members can view trip applications" ON trip_applications
+  FOR SELECT USING (
+    applicant_id = auth.uid()
+    OR is_trip_member(trip_id, auth.uid(), 'viewer')
+  );
+
+CREATE POLICY "Users can insert their own trip applications" ON trip_applications
+  FOR INSERT WITH CHECK (
+    auth.uid() = applicant_id
+  );
+
+CREATE POLICY "Trip owners can update trip applications" ON trip_applications
+  FOR UPDATE USING (
+    is_trip_member(trip_id, auth.uid(), 'owner')
+    OR (SELECT trips.owner_id FROM trips WHERE trips.id = trip_applications.trip_id) = auth.uid()
+  );
+
+-- ============================================================================
+-- Supabase Realtime publication
+-- ============================================================================
+ALTER PUBLICATION supabase_realtime ADD TABLE community_messages;
+ALTER PUBLICATION supabase_realtime ADD TABLE trip_applications;
+
+-- ============================================================================
+-- Auto-create profiles row on auth signup
+-- ============================================================================
 CREATE POLICY "Trip members can view journal entries" ON journal
   FOR SELECT USING (
     is_trip_member(trip_id, auth.uid(), 'viewer')

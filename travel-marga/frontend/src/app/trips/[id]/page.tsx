@@ -6,6 +6,10 @@ import { useParams } from 'next/navigation'
 import { api, ApiError } from '@/lib/api-client'
 import type { Trip, Day, Activity } from '@/types/api'
 import { Button } from '@/components/ui/button'
+import { Badge } from '@/components/ui/badge'
+import { RoleGate } from '@/components/workspace/role-gate'
+import { useAuth } from '@/context/auth-context'
+import { HostReviewPanel } from '@/components/community/HostReviewPanel'
 import {
   ArrowLeft,
   MapPin,
@@ -18,11 +22,44 @@ import {
   Wand2,
   Clock,
   Loader2,
-  Navigation,
   Route,
+  ExternalLink,
+  RefreshCw,
+  Save,
+  Printer,
+  CalendarPlus,
+  CheckCircle,
+  AlertCircle,
+  Share2,
+  Mail,
 } from 'lucide-react'
 import { InteractiveMap } from '@/components/workspace/interactive-map'
 import { googleMapsUrl, hasCoordinates } from '@/lib/maps'
+import { buildFullDayRouteUrl } from '@/lib/transit-utils'
+import { downloadTripIcs } from '@/lib/calendar-export'
+import { ActivityCard } from '@/components/workspace/activity-card'
+import { TransitConnector } from '@/components/workspace/transit-connector'
+import {
+  DndContext,
+  DragCancelEvent,
+  DragEndEvent,
+  DragStartEvent,
+  DragOverlay,
+  KeyboardSensor,
+  PointerSensor,
+  TouchSensor,
+  useSensor,
+  useSensors,
+  closestCenter,
+} from '@dnd-kit/core'
+import {
+  SortableContext,
+  sortableKeyboardCoordinates,
+  verticalListSortingStrategy,
+  useSortable,
+} from '@dnd-kit/sortable'
+import { useDroppable } from '@dnd-kit/core'
+import { CSS } from '@dnd-kit/utilities'
 
 function formatDateRange(start: string, end: string): string {
   const s = new Date(`${start}T00:00:00`)
@@ -99,6 +136,397 @@ function maxPlacesFromPreferences(raw: unknown): number {
   return MAX_PLACES_OPTIONS.includes(saved) ? saved : 4
 }
 
+// --- Sortable Day Container ---
+interface DayContainerProps {
+  day: Day
+  activities: Activity[]
+  trip: Trip
+  onActivitySelect?: (activityId: string) => void
+  onVote: (activityId: string, value: 1 | -1) => void
+  onDelete: (activityId: string) => void
+  onReroll: (activity: Activity, userFeedback?: string) => void
+  onMoveToDay: (activityId: string, targetDayId: string) => void
+  onUpdateNotes: (activityId: string, notes: string) => void
+  onAddActivity: (dayId: string) => void
+  onOptimizeDay: (dayId: string) => void
+  onRerollDay: (day: Day, userFeedback?: string) => void
+  availableDays: { id: string; label: string }[]
+  userRole?: string
+  isRerollingDay?: boolean
+  isRerollingActivityId?: string
+  isSaving?: boolean
+  isDragging?: boolean
+}
+
+function DayContainer({
+  day,
+  activities,
+  trip,
+  onActivitySelect,
+  onVote,
+  onDelete,
+  onReroll,
+  onMoveToDay,
+  onUpdateNotes,
+  onAddActivity,
+  onOptimizeDay,
+  onRerollDay,
+  availableDays,
+  userRole = 'owner',
+  isRerollingDay,
+  isRerollingActivityId,
+  isSaving,
+  isDragging = false,
+}: DayContainerProps) {
+  const orderedActivities = activities.slice().sort((a, b) => a.position - b.position)
+  const dayContainerId = `day-${day.id}`
+  const dayRouteUrl = buildFullDayRouteUrl(orderedActivities, trip.destination)
+  const [showDayRerollFeedback, setShowDayRerollFeedback] = useState(false)
+  const [dayRerollFeedback, setDayRerollFeedback] = useState('')
+  const dayRerollPopoverRef = useRef<HTMLDivElement>(null)
+
+  const QUICK_FEEDBACK_OPTIONS = [
+    { label: 'Cheaper', value: 'cheaper alternatives' },
+    { label: 'Indoor', value: 'indoor activities' },
+    { label: 'Less crowded', value: 'less crowded options' },
+    { label: 'Closer', value: 'closer together' },
+  ] as const
+
+  const handleDayRerollQuickFeedback = (feedback: string) => {
+    setDayRerollFeedback(feedback)
+    onRerollDay(day, feedback)
+    setShowDayRerollFeedback(false)
+    setDayRerollFeedback('')
+  }
+
+  const handleDayRerollCustomFeedback = (e: React.FormEvent) => {
+    e.preventDefault()
+    e.stopPropagation()
+    const feedback = dayRerollFeedback.trim()
+    if (feedback) {
+      onRerollDay(day, feedback)
+      setShowDayRerollFeedback(false)
+      setDayRerollFeedback('')
+    }
+  }
+
+  // Close popover when clicking outside
+  useEffect(() => {
+    const handleClickOutside = (event: MouseEvent) => {
+      if (dayRerollPopoverRef.current && !dayRerollPopoverRef.current.contains(event.target as Node)) {
+        setShowDayRerollFeedback(false)
+        setDayRerollFeedback('')
+      }
+    }
+    document.addEventListener('mousedown', handleClickOutside)
+    return () => document.removeEventListener('mousedown', handleClickOutside)
+  }, [])
+
+  const { setNodeRef, isOver } = useDroppable({ id: dayContainerId, data: { type: 'day', dayId: day.id } })
+
+  return (
+    <section
+      ref={setNodeRef}
+      key={day.id}
+      className={`glass-card overflow-hidden day-section-print ${isOver ? 'ring-2 ring-terracotta-400 bg-terracotta-50/30' : ''}`}
+      id={dayContainerId}
+    >
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 px-5 py-4 border-b border-ink-100 bg-sand-50">
+        <div>
+          <div className="flex items-center gap-2">
+            <h2 className="font-serif text-lg font-bold text-ink-900">Day {day.day_index}</h2>
+            <span className="text-xs text-ink-500 inline-flex items-center gap-1">
+              <Calendar size={12} /> {formatDayDate(day.date)}
+            </span>
+          </div>
+          {day.theme ? <p className="text-sm text-ink-600 mt-0.5">{day.theme}</p> : null}
+        </div>
+        <div className="flex flex-wrap items-center gap-3">
+          <span className="text-xs text-ink-500">
+            Est. <span className="font-semibold text-ink-800">{formatCost(
+              orderedActivities.reduce((sum, a) => sum + (a.estimated_cost_minor || 0), 0),
+              trip.currency
+            )}</span>
+          </span>
+          <RoleGate role={userRole} required={['owner', 'editor']}>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => onOptimizeDay(day.id)}
+              disabled={isRerollingDay}
+              className="flex-shrink-0"
+            >
+              {isRerollingDay ? (
+                <span className="flex items-center gap-1.5">
+                  <Loader2 className="w-3.5 h-3.5 animate-spin" /> Re-rolling…
+                </span>
+              ) : (
+                <span className="flex items-center gap-1.5">
+                  <Wand2 className="w-3.5 h-3.5" /> AI Optimize
+                </span>
+              )}
+            </Button>
+          </RoleGate>
+          <div className="relative" ref={dayRerollPopoverRef}>
+            <RoleGate role={userRole} required={['owner', 'editor']}>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => setShowDayRerollFeedback(!showDayRerollFeedback)}
+                disabled={isRerollingDay}
+                className="flex-shrink-0"
+                aria-expanded={showDayRerollFeedback}
+                aria-haspopup="dialog"
+              >
+              {isRerollingDay ? (
+                <span className="flex items-center gap-1.5">
+                  <Loader2 className="w-3.5 h-3.5 animate-spin" /> Re-rolling…
+                </span>
+              ) : (
+                <span className="flex items-center gap-1.5">
+                  <RefreshCw className="w-3.5 h-3.5" /> Re-Roll Day
+                </span>
+              )}
+            </Button>
+          </RoleGate>
+
+            {showDayRerollFeedback && (
+              <div className="absolute right-0 top-full mt-1.5 z-30 w-64 bg-white border border-ink-200 rounded-lg shadow-lg overflow-hidden animate-fade-in">
+                <div className="p-3 border-b border-ink-100">
+                  <p className="text-xs font-semibold text-ink-700 mb-2">Quick options</p>
+                  <div className="flex flex-wrap gap-1.5">
+                    {QUICK_FEEDBACK_OPTIONS.map((opt) => (
+                      <button
+                        key={opt.value}
+                        type="button"
+                        onClick={() => handleDayRerollQuickFeedback(opt.value)}
+                        className="px-2.5 py-1.5 text-xs font-medium text-ink-700 bg-sand-50 border border-ink-200 rounded-full hover:bg-forest-50 hover:border-forest-200 hover:text-forest-700 transition-colors"
+                      >
+                        {opt.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+                <div className="p-3 border-b border-ink-100">
+                  <p className="text-xs font-semibold text-ink-700 mb-2">Or type your own</p>
+                  <form onSubmit={handleDayRerollCustomFeedback}>
+                    <input
+                      type="text"
+                      value={dayRerollFeedback}
+                      onChange={(e) => setDayRerollFeedback(e.target.value.slice(0, 200))}
+                      placeholder="e.g., all vegetarian, near metro, under $50/day..."
+                      maxLength={200}
+                      className="w-full px-3 py-2 text-sm text-ink-900 bg-white border border-ink-200 rounded focus:outline-none focus:ring-2 focus:ring-terracotta-500 focus:border-transparent"
+                      aria-label="Custom re-roll feedback for day"
+                      autoFocus
+                    />
+                    <div className="flex items-center justify-between mt-2">
+                      <span className="text-xs text-ink-400">{dayRerollFeedback.length}/200</span>
+                      <button
+                        type="submit"
+                        disabled={!dayRerollFeedback.trim() || isRerollingDay}
+                        className="px-3 py-1.5 text-xs font-semibold text-white bg-terracotta-500 rounded hover:bg-terracotta-600 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                      >
+                        Re-roll now
+                      </button>
+                    </div>
+                  </form>
+                </div>
+                <div className="px-3 py-2 text-right">
+                  <button
+                    type="button"
+                    onClick={() => { setShowDayRerollFeedback(false); setDayRerollFeedback(''); }}
+                    className="text-xs text-terracotta-600 hover:underline"
+                  >
+                    Cancel
+                  </button>
+                </div>
+              </div>
+            )}
+          </div>
+          {dayRouteUrl && (
+            <a
+              href={dayRouteUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              title="Open full day route in Google Maps"
+              className="inline-flex items-center gap-1.5 text-xs font-medium text-ink-600 hover:text-terracotta-600 hover:underline transition-colors"
+            >
+              <Route size={14} className="shrink-0" aria-hidden="true" />
+              View Full Day Route
+            </a>
+          )}
+        </div>
+      </div>
+
+      <SortableContext
+        items={orderedActivities.map(a => a.id)}
+        strategy={verticalListSortingStrategy}
+      >
+        <ol className="divide-y divide-ink-100 min-h-[100px]">
+          {orderedActivities.map((act, index) => (
+            <SortableActivityItem
+              key={act.id}
+              activity={act}
+              index={index}
+              isLast={index === orderedActivities.length - 1}
+              nextActivity={orderedActivities[index + 1] ?? null}
+              trip={trip}
+              onSelect={onActivitySelect}
+              onVote={onVote}
+              onDelete={onDelete}
+              onReroll={onReroll}
+              onMoveToDay={onMoveToDay}
+              onUpdateNotes={onUpdateNotes}
+              availableDays={availableDays}
+              userRole={userRole}
+              isRerolling={isRerollingActivityId === act.id}
+              isDragging={isDragging}
+            />
+          ))}
+          {orderedActivities.length === 0 && (
+            <li className="px-5 py-8 text-center text-ink-400 no-print">
+              <p className="text-sm">No activities yet</p>
+              <p className="text-xs mt-1">Drag activities here or click + Add Location</p>
+            </li>
+          )}
+        </ol>
+      </SortableContext>
+
+      <div className="px-5 py-3 border-t border-ink-100 bg-canvas">
+        <RoleGate role={userRole} required={['owner', 'editor']}>
+          <button
+            onClick={() => onAddActivity(day.id)}
+            className="inline-flex items-center gap-1.5 text-sm font-medium text-terracotta-600 hover:text-terracotta-700"
+          >
+            <Plus size={16} /> + Add Location
+          </button>
+        </RoleGate>
+      </div>
+    </section>
+  )
+}
+
+// --- Sortable Activity Item ---
+interface SortableActivityItemProps {
+  activity: Activity
+  index: number
+  trip: Trip
+  onSelect?: (activityId: string) => void
+  onVote: (activityId: string, value: 1 | -1) => void
+  onDelete: (activityId: string) => void
+  onReroll: (activity: Activity) => void
+  onMoveToDay: (activityId: string, targetDayId: string) => void
+  onUpdateNotes: (activityId: string, notes: string) => void
+  availableDays: { id: string; label: string }[]
+  userRole?: string
+  isRerolling?: boolean
+  isDragging?: boolean
+  isLast?: boolean
+  nextActivity?: Activity | null
+}
+
+function SortableActivityItem({
+  activity,
+  index,
+  trip,
+  onSelect,
+  onVote,
+  onDelete,
+  onReroll,
+  onMoveToDay,
+  onUpdateNotes,
+  availableDays,
+  userRole,
+  isRerolling,
+  isDragging = false,
+  isLast = false,
+  nextActivity = null,
+}: SortableActivityItemProps) {
+  const { attributes, listeners, setNodeRef, transform, transition, isDragging: itemIsDragging } = useSortable({ id: activity.id })
+  const style = {
+    transform: CSS.Transform.toString(transform),
+    transition,
+    opacity: itemIsDragging ? 0.5 : 1,
+  }
+
+  return (
+    <li
+      ref={setNodeRef}
+      style={style}
+      className="transition-shadows"
+      {...attributes}
+      {...listeners}
+    >
+      <ActivityCard
+        activity={activity}
+        position={index + 1}
+        onSelect={onSelect}
+        onVote={onVote}
+        onDelete={onDelete}
+        onReroll={onReroll}
+        onMoveToDay={onMoveToDay}
+        onUpdateNotes={onUpdateNotes}
+        availableDays={availableDays}
+        userRole={userRole}
+        isRerolling={isRerolling}
+        isDragging={itemIsDragging}
+      />
+      {!isLast && nextActivity && (
+        <TransitConnector
+          from={activity}
+          to={nextActivity}
+          isDragging={isDragging}
+        />
+      )}
+    </li>
+  )
+}
+
+// --- Drag Overlay ---
+function ActivityDragOverlay({ activity }: { activity: Activity | null }) {
+  if (!activity) return null
+
+  const cat = (() => {
+    const styles: Record<string, { hex: string; emoji: string; label: string; badgeClass: string }> = {
+      sightseeing: { hex: '#3B82F6', emoji: '🏛️', label: 'Sightseeing', badgeClass: 'bg-blue-100 text-blue-700 border-blue-200' },
+      food: { hex: '#F59E0B', emoji: '🍽️', label: 'Food', badgeClass: 'bg-amber-100 text-amber-700 border-amber-200' },
+      transport: { hex: '#8B5CF6', emoji: '🚌', label: 'Transport', badgeClass: 'bg-violet-100 text-violet-700 border-violet-200' },
+      nature: { hex: '#10B981', emoji: '🌲', label: 'Nature', badgeClass: 'bg-emerald-100 text-emerald-700 border-emerald-200' },
+      culture: { hex: '#EC4899', emoji: '🎭', label: 'Culture', badgeClass: 'bg-pink-100 text-pink-700 border-pink-200' },
+      stay: { hex: '#6366F1', emoji: '🏨', label: 'Stay', badgeClass: 'bg-indigo-100 text-indigo-700 border-indigo-200' },
+      relaxation: { hex: '#06B6D4', emoji: '🧘', label: 'Relaxation', badgeClass: 'bg-cyan-100 text-cyan-700 border-cyan-200' },
+      adventure: { hex: '#EF4444', emoji: '🏔️', label: 'Adventure', badgeClass: 'bg-red-100 text-red-700 border-red-200' },
+      shopping: { hex: '#F97316', emoji: '🛍️', label: 'Shopping', badgeClass: 'bg-orange-100 text-orange-700 border-orange-200' },
+    }
+    return styles[activity.category] || styles.sightseeing
+  })()
+
+  return (
+    <DragOverlay>
+      <div
+        className="w-80 bg-white border-2 border-terracotta-400 rounded-xl shadow-xl p-3"
+        style={{ pointerEvents: 'none', zIndex: 9999 }}
+      >
+        <div className="flex items-center gap-2">
+          <span className="text-ink-400">⋮⋮</span>
+          <div className="flex-1 min-w-0">
+            <h4 className="font-semibold text-ink-900 truncate">{activity.name}</h4>
+            <div className="flex items-center gap-1.5 text-xs text-ink-500 mt-1">
+              <span className={`inline-flex items-center gap-1 rounded-full px-1.5 py-0.5 border ${cat.badgeClass}`}>
+                <span>{cat.emoji}</span> {cat.label}
+              </span>
+              <span className="inline-flex items-center gap-1">
+                <MapPin size={10} /> {activity.location_name?.slice(0, 30)}...
+              </span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </DragOverlay>
+  )
+}
+
 export default function TripDetailPage() {
   const params = useParams<{ id: string }>()
   const tripId = params?.id || ''
@@ -114,6 +542,40 @@ export default function TripDetailPage() {
   const [optimizingDay, setOptimizingDay] = useState<string | null>(null)
   const [addingToDay, setAddingToDay] = useState<string | null>(null)
   const [maxPlacesPerDay, setMaxPlacesPerDay] = useState(4)
+  
+  // Drag & Drop state
+  const [activeActivity, setActiveActivity] = useState<Activity | null>(null)
+  const [isDragging, setIsDragging] = useState(false)
+  
+  // Re-roll state
+  const [rerollingActivityId, setRerollingActivityId] = useState<string | null>(null)
+  const [rerollingDayId, setRerollingDayId] = useState<string | null>(null)
+  
+  // Auto-save state
+  const [saveStatus, setSaveStatus] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle')
+  const saveTimeoutRef = useRef<NodeJS.Timeout | null>(null)
+  const pendingChangesRef = useRef(false)
+  const [exportToast, setExportToast] = useState<{ message: string; type: 'ics' | 'pdf' } | null>(null)
+
+  // Auth + community invite state
+  const { user } = useAuth()
+  const [postingInvite, setPostingInvite] = useState(false)
+  const [invitePosted, setInvitePosted] = useState(false)
+
+  // Mutation version for race condition protection
+  const mutationVersionRef = useRef(0)
+
+  const sensors = useSensors(
+    useSensor(PointerSensor, {
+      activationConstraint: { distance: 8 },
+    }),
+    useSensor(TouchSensor, {
+      activationConstraint: { delay: 250, tolerance: 5 },
+    }),
+    useSensor(KeyboardSensor, {
+      coordinateGetter: sortableKeyboardCoordinates,
+    })
+  )
 
   const loadItinerary = useCallback(async () => {
     setLoadError(null)
@@ -122,8 +584,6 @@ export default function TripDetailPage() {
       const loadedDays = it?.current_version?.days
       setDays(Array.isArray(loadedDays) ? loadedDays : [])
     } catch (err) {
-      // A failed/missing itinerary response must not crash the page. Show the
-      // backend message instead of silently pretending there are no days.
       setLoadError(err instanceof Error ? err.message : 'Failed to load itinerary')
       setDays([])
     }
@@ -152,8 +612,6 @@ export default function TripDetailPage() {
     loadAll()
   }, [loadAll])
 
-  // One-shot banner handed off from /trips/new when the trip was created but
-  // AI generation failed. The trip is safe here; the user can retry below.
   useEffect(() => {
     try {
       const raw = sessionStorage.getItem('travel-marga_generation_warning')
@@ -164,9 +622,134 @@ export default function TripDetailPage() {
         setGenerationWarning(warning.message)
       }
     } catch {
-      // Ignore malformed/unavailable storage; the page still loads normally.
+      // Ignore malformed/unavailable storage
     }
   }, [tripId])
+
+  // Auto-save function - persists intra-day reordering
+  const saveItinerary = useCallback(async () => {
+    if (!trip || !pendingChangesRef.current) return
+    
+    setSaveStatus('saving')
+    try {
+      // Persist day activity order for each day (intra-day reordering from drag-drop)
+      for (const day of days) {
+        const orderedActivities = day.activities.slice().sort((a, b) => a.position - b.position)
+        const activityIds = orderedActivities.map(a => a.id)
+        
+        if (activityIds.length > 1) {
+          try {
+            await api.reorderActivities(tripId, day.id, activityIds)
+          } catch (err) {
+            console.warn('Failed to reorder activities for day', day.id, err)
+          }
+        }
+      }
+      setSaveStatus('saved')
+      setTimeout(() => setSaveStatus('idle'), 2000)
+    } catch (err) {
+      console.error('Auto-save failed:', err)
+      setSaveStatus('error')
+      setTimeout(() => setSaveStatus('idle'), 3000)
+    }
+    pendingChangesRef.current = false
+  }, [trip, tripId, days])
+
+  // Debounced auto-save trigger
+  const triggerAutoSave = useCallback(() => {
+    pendingChangesRef.current = true
+    if (saveTimeoutRef.current) clearTimeout(saveTimeoutRef.current)
+    saveTimeoutRef.current = setTimeout(saveItinerary, 1000)
+  }, [saveItinerary])
+
+  // Cancel any pending auto-save when a mutation starts
+  const cancelPendingAutoSave = useCallback(() => {
+    if (saveTimeoutRef.current) {
+      clearTimeout(saveTimeoutRef.current)
+      saveTimeoutRef.current = null
+    }
+    pendingChangesRef.current = false
+    setSaveStatus('idle')
+  }, [])
+
+  const handleDragStart = useCallback((event: DragStartEvent) => {
+    const activity = event.active.data.current?.activity as Activity | undefined
+    if (activity) {
+      setActiveActivity(activity)
+      setIsDragging(true)
+    }
+  }, [])
+
+  const handleMoveToDay = useCallback(
+    async (activityId: string, targetDayId: string) => {
+      cancelPendingAutoSave()
+      // Snapshot for rollback
+      const previousDays = JSON.parse(JSON.stringify(days))
+      const currentVersion = ++mutationVersionRef.current
+
+      setActionError(null)
+      try {
+        // Call the correct move activity endpoint: POST /itinerary/activities/{id}/move
+        await api.moveActivity(tripId, activityId, targetDayId)
+        await loadItinerary()
+        
+        // Check if a newer mutation has occurred
+        if (mutationVersionRef.current !== currentVersion) return
+        
+        triggerAutoSave()
+      } catch (err) {
+        // Rollback on failure
+        setDays(previousDays)
+        console.error('Move to day failed:', err)
+        setActionError(err instanceof Error ? err.message : 'Failed to move activity')
+      }
+    },
+    [days, tripId, loadItinerary, triggerAutoSave, cancelPendingAutoSave]
+  )
+
+  const handleDragEnd = useCallback(async (event: DragEndEvent) => {
+    const { active, over } = event
+    const activity = active.data.current?.activity as Activity | undefined
+    
+    setIsDragging(false)
+    setActiveActivity(null)
+
+    if (!activity || !over) return
+
+    const targetId = over.id as string
+    const sourceDayId = activity.day_id
+
+    // Determine target day ID from drop target
+    let targetDayId: string | null = null
+
+    if (targetId.startsWith('day-')) {
+      // Dropped on day container
+      targetDayId = targetId.replace('day-', '')
+    } else {
+      // Dropped on an activity card - find its day
+      const targetActivity = days.flatMap(d => d.activities).find(a => a.id === targetId)
+      if (targetActivity) {
+        targetDayId = targetActivity.day_id
+      }
+    }
+
+    // If dropped on a different day
+    if (targetDayId && targetDayId !== sourceDayId) {
+      // Trigger move activity API via handleMoveToDay
+      try {
+        await handleMoveToDay(activity.id, targetDayId)
+      } catch (err) {
+        console.error('Move failed:', err)
+      }
+    }
+    // If reordered within same day, the sortable handles it internally
+    // Persistence happens via debounced saveItinerary -> reorderActivities
+  }, [days, handleMoveToDay])
+
+  const handleDragCancel = useCallback((_event: DragCancelEvent) => {
+    setIsDragging(false)
+    setActiveActivity(null)
+  }, [])
 
   const handleGenerate = useCallback(async () => {
     setIsGenerating(true)
@@ -175,8 +758,6 @@ export default function TripDetailPage() {
       await api.generateItinerary(tripId, { max_places_per_day: maxPlacesPerDay })
       await loadItinerary()
     } catch (err) {
-      // ApiError carries the backend's readable `detail`; log as a warning so
-      // an expected API failure never becomes an unhandled Next.js overlay.
       const message =
         err instanceof ApiError
           ? err.message
@@ -190,23 +771,12 @@ export default function TripDetailPage() {
     }
   }, [tripId, loadItinerary, maxPlacesPerDay])
 
-  // Auto-generate once when arriving with no itinerary (e.g. from trip creation).
-  const autoGenRef = useRef(false)
-  useEffect(() => {
-    if (!loading && trip && (days ?? []).length === 0 && !autoGenRef.current) {
-      autoGenRef.current = true
-      handleGenerate()
-    }
-  }, [loading, trip, days, handleGenerate])
-
   const handleAddLocation = useCallback(
     async (dayId: string) => {
       setAddingToDay(dayId)
       setActionError(null)
       try {
-        // Use the backend (service role) instead of direct browser writes so
-        // Supabase RLS cannot reject inserts into trip-owned tables.
-        await api.addActivity(tripId, dayId, {
+        await api.addActivityViaBackend(tripId, dayId, {
           name: 'New Place',
           category: 'sightseeing',
           start_time: '10:00',
@@ -230,14 +800,15 @@ export default function TripDetailPage() {
     async (activityId: string) => {
       setActionError(null)
       try {
-        await api.deleteActivity(tripId, activityId)
+        await api.deleteActivityViaBackend(tripId, activityId)
         await loadItinerary()
+        triggerAutoSave()
       } catch (err) {
         console.error('Delete activity failed:', err)
         setActionError(err instanceof Error ? err.message : 'Failed to delete activity')
       }
     },
-    [tripId, loadItinerary]
+    [tripId, loadItinerary, triggerAutoSave]
   )
 
   const handleOptimizeDay = useCallback(
@@ -247,6 +818,7 @@ export default function TripDetailPage() {
       try {
         await api.optimizeDay(tripId, dayId, { instruction: 'Rebalance this day schedule' })
         await loadItinerary()
+        triggerAutoSave()
       } catch (err) {
         console.error('Optimize day failed:', err)
         setActionError(err instanceof Error ? err.message : 'Failed to optimize day')
@@ -254,8 +826,149 @@ export default function TripDetailPage() {
         setOptimizingDay(null)
       }
     },
-    [tripId, loadItinerary]
+    [tripId, loadItinerary, triggerAutoSave]
   )
+
+  const handleRerollActivity = useCallback(
+    async (activity: Activity, userFeedback?: string) => {
+      const day = days.find(d => d.activities.some(a => a.id === activity.id))
+      if (!day) return
+
+      cancelPendingAutoSave()
+      // Snapshot for rollback
+      const previousDays = JSON.parse(JSON.stringify(days))
+      const currentVersion = ++mutationVersionRef.current
+
+      setRerollingActivityId(activity.id)
+      setActionError(null)
+      try {
+        // Collect all existing places across the trip
+        const existingPlaces = days.flatMap(d => 
+          d.activities.map(a => a.name).filter(n => n !== activity.name)
+        )
+
+        const result = await api.rerollItem(tripId, {
+          destination: trip?.destination || '',
+          day_number: day.day_index,
+          target_type: 'activity',
+          current_item: activity,
+          existing_trip_places: existingPlaces,
+          max_places_per_day: maxPlacesPerDay,
+          user_feedback: userFeedback,
+        })
+
+        // Check if a newer mutation has occurred
+        if (mutationVersionRef.current !== currentVersion) return
+
+        if (result.activity) {
+          // Update the activity locally
+          setDays(prev => prev.map(d => ({
+            ...d,
+            activities: d.activities.map(a => 
+              a.id === activity.id ? { ...a, ...result.activity! } : a
+            )
+          })))
+          triggerAutoSave()
+        }
+      } catch (err) {
+        // Rollback on failure
+        setDays(previousDays)
+        console.error('Re-roll activity failed:', err)
+        setActionError(err instanceof Error ? err.message : 'Failed to re-roll activity')
+      } finally {
+        setRerollingActivityId(null)
+      }
+    },
+    [days, trip, tripId, maxPlacesPerDay, triggerAutoSave, cancelPendingAutoSave]
+  )
+
+  const handleRerollDay = useCallback(
+    async (day: Day, userFeedback?: string) => {
+      cancelPendingAutoSave()
+      // Snapshot for rollback
+      const previousDays = JSON.parse(JSON.stringify(days))
+      const currentVersion = ++mutationVersionRef.current
+
+      setRerollingDayId(day.id)
+      setActionError(null)
+      try {
+        const existingPlaces = days
+          .filter(d => d.id !== day.id)
+          .flatMap(d => d.activities.map(a => a.name))
+
+        const result = await api.rerollItem(tripId, {
+          destination: trip?.destination || '',
+          day_number: day.day_index,
+          target_type: 'day',
+          current_item: day.activities,
+          existing_trip_places: existingPlaces,
+          max_places_per_day: maxPlacesPerDay,
+          user_feedback: userFeedback,
+        })
+
+        // Check if a newer mutation has occurred
+        if (mutationVersionRef.current !== currentVersion) return
+
+        if (result.activities) {
+          setDays(prev => prev.map(d => 
+            d.id === day.id ? { ...d, activities: result.activities! } : d
+          ))
+          triggerAutoSave()
+        }
+      } catch (err) {
+        // Rollback on failure
+        setDays(previousDays)
+        console.error('Re-roll day failed:', err)
+        setActionError(err instanceof Error ? err.message : 'Failed to re-roll day')
+      } finally {
+        setRerollingDayId(null)
+      }
+    },
+    [days, trip, tripId, maxPlacesPerDay, triggerAutoSave, cancelPendingAutoSave]
+  )
+
+  const handleUpdateNotes = useCallback(
+    async (activityId: string, notes: string) => {
+      cancelPendingAutoSave()
+      // Snapshot for rollback
+      const previousDays = JSON.parse(JSON.stringify(days))
+      const currentVersion = ++mutationVersionRef.current
+
+      setActionError(null)
+      try {
+        await api.updateActivityViaBackend(tripId, activityId, { notes })
+        
+        // Check if a newer mutation has occurred
+        if (mutationVersionRef.current !== currentVersion) return
+        
+        triggerAutoSave()
+      } catch (err) {
+        // Rollback on failure
+        setDays(previousDays)
+        console.error('Update notes failed:', err)
+        setActionError(err instanceof Error ? err.message : 'Failed to update notes')
+      }
+    },
+    [days, tripId, triggerAutoSave, cancelPendingAutoSave]
+  )
+
+  const handlePostInvite = useCallback(async () => {
+    if (!trip) return
+    setPostingInvite(true)
+    try {
+      await api.postCommunityMessage({
+        content: '',
+        message_type: 'trip_invite',
+        trip_id: trip.id,
+      })
+      setInvitePosted(true)
+      setTimeout(() => setInvitePosted(false), 3000)
+    } catch (err) {
+      alert(err instanceof Error ? err.message : 'Failed to post trip invite to community chat.')
+    } finally {
+      setPostingInvite(false)
+    }
+  }, [trip])
 
   if (loading) {
     return (
@@ -281,7 +994,6 @@ export default function TripDetailPage() {
     )
   }
 
-  // Preferences arrive as a dict, a list of styles or a plain style string.
   const prefs = preferencesRecord(trip.preferences)
   const paceLabel = PACE_LABELS[String(prefs.pace || '')] || ''
   const rawStyle = prefs.trip_style ?? prefs.style
@@ -326,305 +1038,279 @@ export default function TripDetailPage() {
     </div>
   )
 
+  const availableDays = dayList.map(d => ({ id: d.id, label: `Day ${d.day_index}${d.theme ? ` – ${d.theme}` : ''}` }))
+
   return (
     <div className="min-h-screen bg-canvas">
-      <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-        <Link
-          href="/dashboard"
-          className="inline-flex items-center gap-1.5 text-sm text-ink-500 hover:text-terracotta-600 transition-colors mb-6"
-        >
-          <ArrowLeft size={16} /> Back to Dashboard
-        </Link>
+      <DndContext
+        sensors={sensors}
+        collisionDetection={closestCenter}
+        onDragStart={handleDragStart}
+        onDragEnd={handleDragEnd}
+        onDragCancel={handleDragCancel}
+      >
+        <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+          <Link
+            href="/dashboard"
+            className="inline-flex items-center gap-1.5 text-sm text-ink-500 hover:text-terracotta-600 transition-colors mb-6"
+          >
+            <ArrowLeft size={16} /> Back to Dashboard
+          </Link>
 
-        {/* Clean Trip Header */}
-        <header className="mb-8">
-          <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4">
-            <div className="min-w-0">
-              <h1 className="font-serif text-3xl sm:text-4xl font-bold text-ink-900 leading-tight">
-                {trip.title}
-              </h1>
-              <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 text-sm text-ink-600">
-                <span className="inline-flex items-center gap-1.5">
-                  <MapPin size={15} className="text-terracotta-500" />
-                  {trip.destination}
-                </span>
-                <span className="inline-flex items-center gap-1.5">
-                  <Calendar size={15} className="text-terracotta-500" />
-                  {formatDateRange(trip.start_date, trip.end_date)}
-                </span>
-                <span className="inline-flex items-center gap-1.5">
-                  <Users size={15} className="text-terracotta-500" />
-                  {trip.travelers} traveler{trip.travelers === 1 ? '' : 's'}
-                </span>
-                <span className="inline-flex items-center gap-1.5">
-                  <Wallet size={15} className="text-terracotta-500" />
-                  {formatCost(trip.budget_minor, trip.currency)} budget
-                </span>
-                {styleLabel ? (
-                  <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-terracotta-50 text-terracotta-700 border border-terracotta-100 text-xs font-semibold">
-                    <Sparkles size={12} /> {styleLabel} trip style
+          <header className="mb-8">
+            <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4">
+              <div className="min-w-0">
+                <h1 className="font-serif text-3xl sm:text-4xl font-bold text-ink-900 leading-tight">
+                  {trip.title}
+                </h1>
+                <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 text-sm text-ink-600">
+                  <span className="inline-flex items-center gap-1.5">
+                    <MapPin size={15} className="text-terracotta-500" />
+                    {trip.destination}
                   </span>
-                ) : null}
+                  <span className="inline-flex items-center gap-1.5">
+                    <Calendar size={15} className="text-terracotta-500" />
+                    {formatDateRange(trip.start_date, trip.end_date)}
+                  </span>
+                  <span className="inline-flex items-center gap-1.5">
+                    <Users size={15} className="text-terracotta-500" />
+                    {trip.travelers} traveler{trip.travelers === 1 ? '' : 's'}
+                  </span>
+                  <span className="inline-flex items-center gap-1.5">
+                    <Wallet size={15} className="text-terracotta-500" />
+                    {formatCost(trip.budget_minor, trip.currency)} budget
+                  </span>
+                  {styleLabel ? (
+                    <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-terracotta-50 text-terracotta-700 border border-terracotta-100 text-xs font-semibold">
+                      <Sparkles size={12} /> {styleLabel} trip style
+                    </span>
+                  ) : null}
+                </div>
               </div>
+              {(dayList ?? []).length > 0 ? (
+                <div className="flex flex-col sm:flex-row sm:items-center sm:flex-wrap gap-3">
+                  {paceSelector}
+                  <RoleGate role={trip.caller_role ?? 'owner'} required={['owner', 'editor']}>
+                    <Button
+                      onClick={handleGenerate}
+                      disabled={isGenerating}
+                      variant="secondary"
+                      className="flex-shrink-0"
+                    >
+                    {isGenerating ? (
+                      <span className="flex items-center gap-2">
+                        <Loader2 className="w-4 h-4 animate-spin" /> Regenerating…
+                      </span>
+                    ) : (
+                      <span className="flex items-center gap-2">
+                        <Sparkles className="w-4 h-4" /> Regenerate AI Plan
+                      </span>
+                    )}
+                  </Button>
+                  </RoleGate>
+                  <Button
+                    onClick={() => {
+                      if (!trip) return
+                      downloadTripIcs({ ...trip, days: dayList })
+                      setExportToast({ message: 'Calendar (.ics) exported', type: 'ics' })
+                      setTimeout(() => setExportToast(null), 3000)
+                    }}
+                    variant="outline"
+                    size="sm"
+                    className="flex-shrink-0"
+                    disabled={!trip || dayList.length === 0}
+                  >
+                    <CalendarPlus size={16} /> Export Calendar (.ics)
+                  </Button>
+                  <Button
+                    onClick={() => {
+                      window.print()
+                      setExportToast({ message: 'Print / Save PDF', type: 'pdf' })
+                      setTimeout(() => setExportToast(null), 3000)
+                    }}
+                    variant="outline"
+                    size="sm"
+                    className="flex-shrink-0"
+                    disabled={dayList.length === 0}
+                  >
+                    <Printer size={16} /> Save PDF
+                  </Button>
+                  {trip && user && trip.owner_id === user.id && (
+                    <Button
+                      onClick={handlePostInvite}
+                      variant="outline"
+                      size="sm"
+                      disabled={postingInvite || invitePosted}
+                      className="flex-shrink-0"
+                    >
+                      {postingInvite ? (
+                        <span className="flex items-center gap-1.5">
+                          <Loader2 className="w-3.5 h-3.5 animate-spin" /> Posting…
+                        </span>
+                      ) : invitePosted ? (
+                        <span className="flex items-center gap-1.5 text-forest-600">
+                          <CheckCircle size={14} className="shrink-0" /> Posted!
+                        </span>
+                      ) : (
+                        <span className="flex items-center gap-1.5">
+                          <Share2 size={14} className="shrink-0" /> Post Invite to Community
+                        </span>
+                      )}
+                    </Button>
+                  )}
+                </div>
+              ) : null}
             </div>
-            {(dayList ?? []).length > 0 ? (
-              <div className="flex flex-col sm:flex-row sm:items-center gap-3">
+          </header>
+
+          {trip && user && trip.owner_id === user.id && (
+            <div className="mb-6">
+              <HostReviewPanel tripId={trip.id} />
+            </div>
+          )}
+
+          {/* Save Status Indicator */}
+          {saveStatus !== 'idle' && (
+            <div className="mb-4 flex items-center justify-center gap-2 text-sm">
+              {saveStatus === 'saving' && (
+                <>
+                  <Loader2 className="w-4 h-4 animate-spin text-terracotta-500" />
+                  <span className="text-terracotta-600">Saving…</span>
+                </>
+              )}
+              {saveStatus === 'saved' && (
+                <>
+                  <CheckCircle className="w-4 h-4 text-forest-500" />
+                  <span className="text-forest-600">Saved</span>
+                </>
+              )}
+              {saveStatus === 'error' && (
+                <>
+                  <AlertCircle className="w-4 h-4 text-terracotta-500" />
+                  <span className="text-terracotta-600">Save failed</span>
+                </>
+              )}
+            </div>
+          )}
+
+          {exportToast && (
+            <div className="mb-4 flex items-center justify-center gap-2 text-sm">
+              {exportToast.type === 'ics' ? (
+                <>
+                  <CalendarPlus className="w-4 h-4 text-forest-500" />
+                  <span className="text-forest-600">{exportToast.message}</span>
+                </>
+              ) : (
+                <>
+                  <Printer className="w-4 h-4 text-terracotta-500" />
+                  <span className="text-terracotta-600">{exportToast.message}</span>
+                </>
+              )}
+            </div>
+          )}
+
+          {generationWarning ? (
+            <div role="alert" className="mb-6 flex items-start gap-2 rounded-lg border border-terracotta-200 bg-terracotta-50 px-4 py-3 text-sm text-terracotta-800">
+              <span className="flex-1">{generationWarning}</span>
+              <button type="button" onClick={() => setGenerationWarning(null)} className="text-terracotta-600 hover:text-terracotta-800 font-semibold" aria-label="Dismiss">×</button>
+            </div>
+          ) : null}
+
+          {loadError ? (
+            <div role="alert" className="mb-6 flex items-start gap-2 rounded-lg border border-terracotta-200 bg-terracotta-50 px-4 py-3 text-sm text-terracotta-700">
+              <span className="font-semibold">Could not load itinerary:</span>
+              <span className="flex-1">{loadError}</span>
+            </div>
+          ) : null}
+
+          {actionError ? (
+            <div role="alert" className="mb-6 flex items-start gap-2 rounded-lg border border-terracotta-200 bg-terracotta-50 px-4 py-3 text-sm text-terracotta-700">
+              <span className="font-semibold">Action failed:</span>
+              <span className="flex-1">{actionError}</span>
+            </div>
+          ) : null}
+
+          {generateError ? (
+            <div role="alert" className="mb-6 flex items-start gap-2 rounded-lg border border-terracotta-200 bg-terracotta-50 px-4 py-3 text-sm text-terracotta-700">
+              <span className="font-semibold">Generation failed:</span>
+              <span className="flex-1">{generateError}</span>
+              <button type="button" onClick={() => setGenerateError(null)} className="text-terracotta-500 hover:text-terracotta-700 font-semibold" aria-label="Dismiss">×</button>
+            </div>
+          ) : null}
+
+          {isGenerating && (dayList ?? []).length === 0 ? (
+            <div className="mb-6 flex items-center gap-2 rounded-lg border border-terracotta-100 bg-terracotta-50 px-4 py-3 text-sm text-terracotta-700">
+              <Loader2 className="w-4 h-4 animate-spin" />
+              Generating your day-by-day itinerary with AI…
+            </div>
+          ) : null}
+
+          {(dayList ?? []).length === 0 ? (
+            <div className="glass-card p-10 text-center no-print">
+              <div className="mx-auto w-14 h-14 rounded-full bg-terracotta-100 flex items-center justify-center mb-4">
+                <Sparkles size={26} className="text-terracotta-600" />
+              </div>
+              <h2 className="text-xl font-bold text-ink-900 mb-2">No itinerary yet</h2>
+              <p className="text-ink-500 text-sm mb-6 max-w-md mx-auto">
+                Generate a complete day-by-day plan with AI, tailored to your destination, budget, and travel style.
+              </p>
+              <div className="flex flex-col sm:flex-row items-center justify-center gap-3">
                 {paceSelector}
-                <Button
-                  onClick={handleGenerate}
-                  disabled={isGenerating}
-                  variant="secondary"
-                  className="flex-shrink-0"
-                >
+                <Button onClick={handleGenerate} disabled={isGenerating} variant="terracotta" size="lg">
                   {isGenerating ? (
-                    <span className="flex items-center gap-2">
-                      <Loader2 className="w-4 h-4 animate-spin" /> Regenerating…
-                    </span>
+                    <span className="flex items-center gap-2">Generating… <Sparkles className="w-4 h-4 animate-spin" /></span>
                   ) : (
-                    <span className="flex items-center gap-2">
-                      <Sparkles className="w-4 h-4" /> Regenerate AI Plan
-                    </span>
+                    <span className="flex items-center gap-2"><Sparkles className="w-4 h-4" /> Generate AI Itinerary Now</span>
                   )}
                 </Button>
               </div>
-            ) : null}
-          </div>
-        </header>
-
-        {generationWarning ? (
-          <div
-            role="alert"
-            className="mb-6 flex items-start gap-2 rounded-lg border border-terracotta-200 bg-terracotta-50 px-4 py-3 text-sm text-terracotta-800"
-          >
-            <span className="flex-1">{generationWarning}</span>
-            <button
-              type="button"
-              onClick={() => setGenerationWarning(null)}
-              className="text-terracotta-600 hover:text-terracotta-800 font-semibold"
-              aria-label="Dismiss generation warning"
-            >
-              ×
-            </button>
-          </div>
-        ) : null}
-
-        {loadError ? (
-          <div
-            role="alert"
-            className="mb-6 flex items-start gap-2 rounded-lg border border-terracotta-200 bg-terracotta-50 px-4 py-3 text-sm text-terracotta-700"
-          >
-            <span className="font-semibold">Could not load itinerary:</span>
-            <span className="flex-1">{loadError}</span>
-          </div>
-        ) : null}
-
-        {actionError ? (
-          <div
-            role="alert"
-            className="mb-6 flex items-start gap-2 rounded-lg border border-terracotta-200 bg-terracotta-50 px-4 py-3 text-sm text-terracotta-700"
-          >
-            <span className="font-semibold">Action failed:</span>
-            <span className="flex-1">{actionError}</span>
-          </div>
-        ) : null}
-
-        {generateError ? (
-          <div
-            role="alert"
-            className="mb-6 flex items-start gap-2 rounded-lg border border-terracotta-200 bg-terracotta-50 px-4 py-3 text-sm text-terracotta-700"
-          >
-            <span className="font-semibold">Generation failed:</span>
-            <span className="flex-1">{generateError}</span>
-            <button
-              type="button"
-              onClick={() => setGenerateError(null)}
-              className="text-terracotta-500 hover:text-terracotta-700 font-semibold"
-              aria-label="Dismiss generation error"
-            >
-              ×
-            </button>
-          </div>
-        ) : null}
-
-        {isGenerating && (dayList ?? []).length === 0 ? (
-          <div className="mb-6 flex items-center gap-2 rounded-lg border border-terracotta-100 bg-terracotta-50 px-4 py-3 text-sm text-terracotta-700">
-            <Loader2 className="w-4 h-4 animate-spin" />
-            Generating your day-by-day itinerary with AI…
-          </div>
-        ) : null}
-
-        {(dayList ?? []).length === 0 ? (
-          /* No itinerary yet */
-          <div className="glass-card p-10 text-center">
-            <div className="mx-auto w-14 h-14 rounded-full bg-terracotta-100 flex items-center justify-center mb-4">
-              <Sparkles size={26} className="text-terracotta-600" />
             </div>
-            <h2 className="text-xl font-bold text-ink-900 mb-2">No itinerary yet</h2>
-            <p className="text-ink-500 text-sm mb-6 max-w-md mx-auto">
-              Generate a complete day-by-day plan with AI, tailored to your destination, budget, and
-              travel style.
-            </p>
-            <div className="flex flex-col sm:flex-row items-center justify-center gap-3">
-              {paceSelector}
-              <Button onClick={handleGenerate} disabled={isGenerating} variant="terracotta" size="lg">
-                {isGenerating ? (
-                  <span className="flex items-center gap-2">
-                    Generating… <Sparkles className="w-4 h-4 animate-spin" />
-                  </span>
-                ) : (
-                  <span className="flex items-center gap-2">
-                    <Sparkles className="w-4 h-4" /> Generate AI Itinerary Now
-                  </span>
-                )}
-              </Button>
+          ) : (
+            <div className="space-y-8">
+              {dayList.map((day) => {
+                const activities = Array.isArray(day?.activities) ? day.activities : []
+                const dayCost = activities.reduce((sum, a) => sum + (a.estimated_cost_minor || 0), 0)
+                const orderedActivities = activities.slice().sort((a, b) => a.position - b.position)
+                const verifiedActivities = orderedActivities.filter((a) => hasCoordinates(a) && !a.location_unverified)
+                const mappedActivities = verifiedActivities.length ? verifiedActivities : orderedActivities.filter((a) => hasCoordinates(a))
+
+                return (
+                  <DayContainer
+                    key={day.id}
+                    day={day}
+                    activities={activities}
+                    trip={trip}
+                    onActivitySelect={() => {}}
+                    onVote={async (activityId, value) => {
+                      try {
+                        await api.voteActivity(tripId, activityId, value)
+                        await loadItinerary()
+                      } catch (err) {
+                        console.error('Vote failed:', err)
+                      }
+                    }}
+                    onDelete={handleDelete}
+                    onReroll={handleRerollActivity}
+                    onMoveToDay={handleMoveToDay}
+                    onUpdateNotes={handleUpdateNotes}
+                    onAddActivity={handleAddLocation}
+                    onOptimizeDay={handleOptimizeDay}
+                    onRerollDay={handleRerollDay}
+                    availableDays={availableDays}
+                    userRole={trip.caller_role ?? 'owner'}
+                    isRerollingDay={rerollingDayId === day.id}
+                    isRerollingActivityId={rerollingActivityId || undefined}
+                    isSaving={saveStatus === 'saving'}
+                    isDragging={isDragging}
+                  />
+                )
+              })}
             </div>
-          </div>
-        ) : (
-          /* Day-by-day plan */
-          <div className="space-y-8">
-            {dayList.map((day) => {
-              const activities = Array.isArray(day?.activities) ? day.activities : []
-              const dayCost = activities.reduce(
-                (sum, a) => sum + (a.estimated_cost_minor || 0),
-                0
-              )
-              const orderedActivities = activities
-                .slice()
-                .sort((a, b) => a.position - b.position)
-              const verifiedActivities = orderedActivities.filter(
-                (a) => hasCoordinates(a) && !a.location_unverified
-              )
-              const mappedActivities = verifiedActivities.length
-                ? verifiedActivities
-                : orderedActivities.filter((a) => hasCoordinates(a))
-              return (
-                <section key={day.id} className="glass-card overflow-hidden">
-                  <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 px-5 py-4 border-b border-ink-100 bg-sand-50">
-                    <div>
-                      <div className="flex items-center gap-2">
-                        <h2 className="font-serif text-lg font-bold text-ink-900">Day {day.day_index}</h2>
-                        <span className="text-xs text-ink-500 inline-flex items-center gap-1">
-                          <Calendar size={12} /> {formatDayDate(day.date)}
-                        </span>
-                      </div>
-                      {day.theme ? <p className="text-sm text-ink-600 mt-0.5">{day.theme}</p> : null}
-                    </div>
-                    <div className="flex items-center gap-3">
-                      <span className="text-xs text-ink-500">
-                        Est. <span className="font-semibold text-ink-800">{formatCost(dayCost, trip.currency)}</span>
-                      </span>
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        onClick={() => handleOptimizeDay(day.id)}
-                        disabled={optimizingDay === day.id}
-                      >
-                        {optimizingDay === day.id ? (
-                          <span className="flex items-center gap-1.5">
-                            <Loader2 className="w-3.5 h-3.5 animate-spin" /> Optimizing…
-                          </span>
-                        ) : (
-                          <span className="flex items-center gap-1.5">
-                            <Wand2 className="w-3.5 h-3.5" /> AI Optimize Day
-                          </span>
-                        )}
-                      </Button>
-                    </div>
-                  </div>
+          )}
+        </div>
 
-                  <ol className="divide-y divide-ink-100">
-                    {orderedActivities.map((act: Activity) => (
-                        <li key={act.id} className="px-5 py-4 flex items-start gap-4 transition-colors hover:bg-[var(--surface-soft)]/50">
-                          <div className="hidden sm:flex items-center gap-1.5 text-xs font-medium text-terracotta-600 bg-terracotta-50 border border-terracotta-100 rounded-lg px-2.5 py-1.5 whitespace-nowrap mt-0.5">
-                            <Clock size={13} />
-                            {timeSlot(act.start_time, act.duration_min)}
-                          </div>
-                          <div className="flex-1 min-w-0">
-                            <div className="flex items-center gap-2 flex-wrap">
-                              <span className="font-semibold text-ink-900">{act.name}</span>
-                              <span className="text-[10px] uppercase tracking-wide font-bold text-ink-500 bg-sand-100 border border-ink-200 rounded-full px-2 py-0.5">
-                                {act.category}
-                              </span>
-                              {act.location_unverified ? (
-                                <span className="text-[10px] font-semibold text-terracotta-600 bg-terracotta-50 border border-terracotta-100 rounded-full px-2 py-0.5">
-                                  Approximate pin
-                                </span>
-                              ) : null}
-                            </div>
-                            <div className="sm:hidden text-xs text-terracotta-600 mt-1 inline-flex items-center gap-1">
-                              <Clock size={12} /> {timeSlot(act.start_time, act.duration_min)}
-                            </div>
-                            <div className="mt-2 flex flex-wrap items-center gap-2">
-                              <span className="inline-flex max-w-full items-center gap-1 rounded-full border border-forest-100 bg-forest-50 px-2.5 py-1 text-xs font-medium text-forest-700">
-                                <MapPin size={12} className="shrink-0 text-forest-500" />
-                                <span className="truncate">{act.location_name || 'Address unavailable'}</span>
-                              </span>
-                              <a
-                                href={googleMapsUrl(act)}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                aria-label={`Open ${act.name} in Google Maps`}
-                                className="inline-flex items-center gap-1 rounded-full bg-gradient-to-r from-forest-500 to-forest-400 px-2.5 py-1 text-[11px] font-semibold text-white transition-transform hover:-translate-y-0.5 hover:from-forest-600 hover:to-forest-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest-500"
-                              >
-                                <Navigation size={12} /> Navigate
-                              </a>
-                            </div>
-                            {act.notes ? <p className="text-sm text-ink-500 mt-2">{act.notes}</p> : null}
-                          </div>
-                          <div className="flex items-center gap-3 flex-shrink-0">
-                            <span className="text-sm font-semibold text-ink-800">
-                              {formatCost(act.estimated_cost_minor, trip.currency)}
-                            </span>
-                            <button
-                              onClick={() => handleDelete(act.id)}
-                              className="inline-flex items-center gap-1 text-xs font-medium text-terracotta-500 hover:text-terracotta-700 hover:bg-terracotta-50 px-2 py-1 rounded transition-colors"
-                              aria-label={`Delete ${act.name}`}
-                            >
-                              <Trash2 size={14} /> Delete
-                            </button>
-                          </div>
-                        </li>
-                      ))}
-                  </ol>
-
-                  {mappedActivities.length > 0 ? (
-                    <div className="px-5 py-4 border-t border-ink-100 bg-[var(--surface-soft)]/40">
-                      <div className="mb-2 flex items-center justify-between gap-2">
-                        <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-ink-700">
-                          <Route size={14} className="text-forest-500" /> Day route
-                        </span>
-                        <span className="text-[11px] text-ink-500">
-                          {mappedActivities.length} mapped stop{mappedActivities.length === 1 ? '' : 's'}
-                          {verifiedActivities.length !== mappedActivities.length ? ' · some approximate' : ''}
-                        </span>
-                      </div>
-                      <InteractiveMap
-                        activities={mappedActivities}
-                        className="border-[var(--border-soft)] bg-[var(--surface-solid)]/70 dark:bg-[#181615]/70"
-                      />
-                    </div>
-                  ) : null}
-
-                  <div className="px-5 py-3 border-t border-ink-100 bg-canvas">
-                    <button
-                      onClick={() => handleAddLocation(day.id)}
-                      disabled={addingToDay === day.id}
-                      className="inline-flex items-center gap-1.5 text-sm font-medium text-terracotta-600 hover:text-terracotta-700 disabled:opacity-60"
-                    >
-                      {addingToDay === day.id ? (
-                        <Loader2 className="w-4 h-4 animate-spin" />
-                      ) : (
-                        <Plus size={16} />
-                      )}
-                      + Add Location
-                    </button>
-                  </div>
-                </section>
-              )
-            })}
-          </div>
-        )}
-      </div>
+        <ActivityDragOverlay activity={activeActivity} />
+      </DndContext>
     </div>
   )
 }

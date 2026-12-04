@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
-import { Compass, Plus, LayoutDashboard, User, Settings, LogOut, Menu, X, Sun, Moon } from 'lucide-react';
+import { Compass, Plus, LayoutDashboard, User, Settings, LogOut, Menu, X, Sun, Moon, MessageCircle } from 'lucide-react';
 import { useAuth } from '@/context/auth-context';
 import { useTheme } from '@/context/theme-context';
 import { BrandWordmark } from '@/components/travel-marga/brand-wordmark';
@@ -23,6 +23,7 @@ export function Navbar({ className = '' }: { className?: string }) {
     ? [
         { href: '/dashboard', label: 'Dashboard', icon: <LayoutDashboard size={16} /> },
         { href: '/trips/new', label: 'Plan New Trip', icon: <Plus size={16} /> },
+        { href: '/community', label: 'Community', icon: <MessageCircle size={16} /> },
         { href: '/profile', label: 'Profile', icon: <User size={16} /> },
         { href: '/settings', label: 'Settings', icon: <Settings size={16} /> },
       ]

@@ -595,6 +595,50 @@ MATRIX = [
     ("PATCH", "/vault/_dummy_", {"title": "Updated Doc"}, _EDITOR_WRITE),
     # 98. DELETE vault document (requires EDITOR+; returns 200)
     ("DELETE", "/vault/_dummy_", None, {"owner": 200, "editor": 200, "viewer": 403, "non_member": 404, "unauthenticated": 401}),
+    # 99. GET audit log (requires OWNER)
+    ("GET", "/audit-log", None, _OWNER),
+    # 100. GET conflicts (requires VIEWER+)
+    ("GET", "/conflicts", None, _READ),
+    # 101. POST conflicts auto-resolve (requires EDITOR+)
+    ("POST", "/conflicts/auto-resolve", None, _WRITE),
+    # 102. GET trip highlights (requires VIEWER+)
+    ("GET", "/highlights", None, _READ),
+    # 103. GET journal (requires VIEWER+)
+    ("GET", "/journal", None, _READ),
+    # 104. POST journal entry (requires VIEWER+; 201)
+    ("POST", "/journal", {}, _MSG_CREATE),
+    # 105. POST journal publish-story (requires VIEWER+; 404 with no entries)
+    ("POST", "/journal/publish-story", None, _NOT_FOUND),
+    # 106. POST smart packing generation (requires VIEWER+)
+    ("POST", "/packing/generate-smart", None, _MSG_READ),
+    # 107. GET presence (requires VIEWER+)
+    ("GET", "/presence", None, _READ),
+    # --- Supabase-backed trip sub-routes: empty in tests -> 404 for any
+    #     authenticated caller (401 when unauthenticated) -------------------
+    # 108. POST apply to join a trip
+    ("POST", "/apply", {}, _NOT_FOUND),
+    # 109. GET trip applications (host only)
+    ("GET", "/applications", None, _NOT_FOUND),
+    # 110. PATCH a trip application (host only)
+    ("PATCH", "/applications/_dummy_", {"status": "accepted"}, _NOT_FOUND),
+    # 111. POST generate full itinerary
+    ("POST", "/generate-itinerary", {}, _NOT_FOUND),
+    # 112. POST AI re-roll (activity/day)
+    ("POST", "/reroll", {"destination": "Rome", "day_number": 1, "target_type": "activity", "current_activity": {"name": "X"}}, _NOT_FOUND),
+    # 113. POST add an activity to a day
+    ("POST", "/days/_dummy_/activities", {}, _NOT_FOUND),
+    # 114. POST optimize a day's schedule
+    ("POST", "/days/_dummy_/optimize", {}, _NOT_FOUND),
+    # 115. PATCH an activity
+    ("PATCH", "/activities/_dummy_", {"name": "X"}, _NOT_FOUND),
+    # 116. DELETE an activity
+    ("DELETE", "/activities/_dummy_", None, _NOT_FOUND),
+    # 117. POST save a trip as a template (requires OWNER)
+    ("POST", "/save-as-template", {}, _OWNER),
+    # 118. POST test-budget-edit (debug route, requires OWNER)
+    ("POST", "/test-budget-edit", None, _OWNER),
+    # 119. DELETE test-delete-trip (debug route, requires OWNER; returns 200)
+    ("DELETE", "/test-delete-trip", None, _OWNER),
 ]
 
 
@@ -689,7 +733,7 @@ async def test_rbac_matrix(
     elif method == "POST":
         if "/photos" in path_suffix:
             # Multipart file upload
-            files = {"file": ("photo.jpg", b"fake_image_data", "image/jpeg")}
+            files = {"file": ("photo.jpg", b"\xff\xd8\xfffake image data", "image/jpeg")}
             resp = await client.post(url, files=files, headers=headers)
         else:
             resp = await client.post(url, json=payload, headers=headers)

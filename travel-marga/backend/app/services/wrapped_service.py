@@ -7,7 +7,7 @@ from typing import Any
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.integrations.llm import get_llm_provider
+from app.integrations import llm as _llm
 from app.models.expenses import Expense
 from app.models.trip_photos import TripPhoto
 from app.models.trips import Trip
@@ -37,7 +37,7 @@ class WrappedService:
         photo_count = photo_res.scalar() or 0
 
         # Generate AI Travelogue via LLM
-        llm = get_llm_provider()
+        llm = _llm.get_llm_provider()
         system_prompt = "You are an AI travel chronicler. Write a vibrant, engaging post-trip retrospective summary (under 150 words)."
         user_prompt = f"Trip to {trip.destination} titled '{trip.title}'. Total spent: {total_spent}, Photos: {photo_count}."
         try:

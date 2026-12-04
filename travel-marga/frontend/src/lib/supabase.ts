@@ -153,7 +153,7 @@ export interface Database {
           id: string
           trip_id: string
           user_id: string
-          role: "owner" | "editor" | "viewer"
+          role: "owner" | "editor" | "viewer" | "member" | "host"
           calendar_token: string | null
           created_at: string
           updated_at: string
@@ -162,7 +162,7 @@ export interface Database {
           id?: string
           trip_id: string
           user_id: string
-          role?: "owner" | "editor" | "viewer"
+          role?: "owner" | "editor" | "viewer" | "member" | "host"
           calendar_token?: string | null
           created_at?: string
           updated_at?: string
@@ -171,7 +171,7 @@ export interface Database {
           id?: string
           trip_id?: string
           user_id?: string
-          role?: "owner" | "editor" | "viewer"
+          role?: "owner" | "editor" | "viewer" | "member" | "host"
           calendar_token?: string | null
           created_at?: string
           updated_at?: string
@@ -413,6 +413,76 @@ export interface Database {
           packed_by?: string | null
           packed_at?: string | null
           created_by?: string
+          created_at?: string
+          updated_at?: string
+        }
+      }
+      community_messages: {
+        Row: {
+          id: string
+          sender_id: string
+          sender_name: string
+          sender_avatar: string | null
+          message_type: "text" | "trip_invite"
+          content: string
+          trip_id: string | null
+          created_at: string
+          updated_at: string
+        }
+        Insert: {
+          id?: string
+          sender_id: string
+          sender_name: string
+          sender_avatar?: string | null
+          message_type?: "text" | "trip_invite"
+          content: string
+          trip_id?: string | null
+          created_at?: string
+          updated_at?: string
+        }
+        Update: {
+          id?: string
+          sender_id?: string
+          sender_name?: string
+          sender_avatar?: string | null
+          message_type?: "text" | "trip_invite"
+          content?: string
+          trip_id?: string | null
+          created_at?: string
+          updated_at?: string
+        }
+      }
+      trip_applications: {
+        Row: {
+          id: string
+          trip_id: string
+          applicant_id: string
+          applicant_name: string
+          applicant_email: string
+          intro_message: string
+          status: "pending" | "accepted" | "declined"
+          created_at: string
+          updated_at: string
+        }
+        Insert: {
+          id?: string
+          trip_id: string
+          applicant_id: string
+          applicant_name: string
+          applicant_email: string
+          intro_message?: string
+          status?: "pending" | "accepted" | "declined"
+          created_at?: string
+          updated_at?: string
+        }
+        Update: {
+          id?: string
+          trip_id?: string
+          applicant_id?: string
+          applicant_name?: string
+          applicant_email?: string
+          intro_message?: string
+          status?: "pending" | "accepted" | "declined"
           created_at?: string
           updated_at?: string
         }

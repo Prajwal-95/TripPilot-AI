@@ -57,3 +57,13 @@ class AuditService:
         offset = (page - 1) * per_page
         result = await self.session.execute(base.offset(offset).limit(per_page))
         return list(result.scalars().all()), total
+
+    async def list_for_trip(self, trip_id: str) -> list[AuditLog]:
+        """Return every audit entry for a trip, newest first (no pagination)."""
+        stmt = (
+            select(AuditLog)
+            .where(AuditLog.trip_id == trip_id)
+            .order_by(AuditLog.created_at.desc())
+        )
+        result = await self.session.execute(stmt)
+        return list(result.scalars().all())

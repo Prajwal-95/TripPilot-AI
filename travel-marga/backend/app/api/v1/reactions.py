@@ -8,7 +8,7 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select
 
-from app.api.deps import get_current_user
+from app.api.deps import get_current_user, require_role
 from app.core.database import get_db
 from app.models.users import User
 from app.models.activities import Activity
@@ -86,18 +86,13 @@ async def rate_activity(
 @router.get(
     "/trips/{trip_id}/highlights",
     summary="Get trip highlights (top rated and most reacted)",
+    dependencies=[Depends(require_role(MemberRole.VIEWER))],
 )
 async def get_highlights(
     trip_id: str,
     user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ) -> dict[str, Any]:
-    from app.api.deps import require_role
-    # check access
-    res = await db.execute(select(TripMember).where(TripMember.trip_id == trip_id, TripMember.user_id == user.id))
-    member = res.scalar_one_or_none()
-    if member is None:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Trip not found")
     svc = ReactionService(db)
     res_hl = await svc.get_trip_highlights(trip_id)
     await db.commit()

@@ -104,9 +104,10 @@ async def test_login_success_sets_cookie(client, registered_user):
     resp = await client.post("/api/v1/auth/login", json={"email": email, "password": password})
     assert resp.status_code == 200
     body = resp.json()
-    assert body["access_token"]
-    assert body["refresh_token"] == ""
-    assert body["token_type"] == "Bearer"
+    tokens = body["tokens"]
+    assert tokens["access_token"]
+    assert tokens["refresh_token"] == ""
+    assert tokens["token_type"] == "Bearer"
     assert resp.cookies.get(REFRESH_COOKIE_NAME)
 
 
@@ -123,8 +124,9 @@ async def test_refresh_rotates_token_via_cookie(client, authed_user):
     )
     assert resp.status_code == 200
     body = resp.json()
-    assert body["access_token"]
-    assert body["refresh_token"] == ""
+    tokens = body["tokens"]
+    assert tokens["access_token"]
+    assert tokens["refresh_token"] == ""
     new_cookie = resp.cookies.get(REFRESH_COOKIE_NAME)
     assert new_cookie and new_cookie != authed_user["refresh_token"]
 

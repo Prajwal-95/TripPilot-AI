@@ -7,7 +7,11 @@ from typing import Annotated, Any
 
 from fastapi import Depends, HTTPException, Request, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
+import jwt
+from sqlalchemy import select
 
+from app.core.config import settings
+from app.core.database import get_db
 from app.core.supabase import (
     get_supabase_service_client,
     get_supabase_user_client,
@@ -21,17 +25,79 @@ logger = get_logger(__name__)
 
 bearer_scheme = HTTPBearer(auto_error=False)
 
+
+class CurrentUser(dict):
+    """User payload that supports BOTH dict and attribute access.
+
+    Historically ``get_current_user`` returned a plain ``dict`` and newer
+    endpoints use ``user["id"]`` / ``user.get("id")``.  Many older endpoints
+    were written against a SQLAlchemy ``User`` object and use ``user.id`` /
+    ``user.email``.  This subclass bridges the two worlds:
+
+    * ``user["id"]``, ``user.get("id")``, ``"id" in user`` — normal dict use.
+    * ``user.id``, ``user.email``, ... — attribute access; missing optional
+      fields return ``None`` instead of raising ``AttributeError``.
+    * ``isinstance(user, dict)`` is ``True`` (it *is* a dict subclass), so any
+      code or test that type-checks against ``dict`` keeps working.
+
+    Dunder lookups (``__deepcopy__``, ``__getstate__``, ...) still raise
+    ``AttributeError`` so ``copy``/``pickle`` behave normally.
+    """
+
+    def __getattr__(self, name: str) -> Any:
+        # Only invoked when normal attribute lookup fails.  Protect dunder
+        # protocol lookups so copy/pickle/serialization don't see phantom attrs.
+        if name.startswith("__") and name.endswith("__"):
+            raise AttributeError(name)
+        try:
+            return self[name]
+        except KeyError:
+            return None
+
+    def __setattr__(self, name: str, value: Any) -> None:
+        self[name] = value
+
+    def __delattr__(self, name: str) -> None:
+        try:
+            del self[name]
+        except KeyError as exc:  # pragma: no cover - defensive
+            raise AttributeError(name) from exc
+
+
 # Re-export for convenience.
 RateLimit = Annotated[RateLimitResult, Depends]
 
 
+async def _verify_local_jwt(token: str) -> dict[str, Any] | None:
+    """Verify a local JWT (HS256 signed with app secret)."""
+    try:
+        payload = jwt.decode(token, settings.secret_key, algorithms=["HS256"])
+        if payload.get("type") not in ("access", "refresh"):
+            return None
+        user_id = payload.get("sub")
+        if not user_id:
+            return None
+        user: dict[str, Any] = {"id": user_id, "user_id": user_id}
+        # Carry the email claim (present on locally-issued access tokens) so
+        # attribute access such as ``user.email`` resolves without a DB hit.
+        email = payload.get("email")
+        if email:
+            user["email"] = email
+        return user
+    except jwt.PyJWTError:
+        return None
+
+
 async def get_current_user(
     credentials: HTTPAuthorizationCredentials | None = Depends(bearer_scheme),
-) -> dict[str, Any]:
-    """Resolve a Supabase JWT bearer token to a user payload, else 401.
+) -> CurrentUser:
+    """Resolve a Supabase JWT or local JWT bearer token to a user payload, else 401.
 
-    Always strict — there is no development bypass.  A missing or invalid
-    token always results in a 401 so that protected routes never fail open.
+    Tries Supabase JWT first (production), then falls back to local JWT (tests).
+    Always strict - a missing or invalid token always results in a 401.
+
+    Returns a :class:`CurrentUser` (a ``dict`` subclass) so both
+    ``user["id"]`` and ``user.id`` styles work across the codebase.
     """
     if credentials is None or credentials.scheme.lower() != "bearer":
         raise HTTPException(
@@ -40,21 +106,27 @@ async def get_current_user(
             headers={"WWW-Authenticate": "Bearer"},
         )
 
-    user = await verify_supabase_jwt_async(credentials.credentials)
-    if user is None:
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Invalid or expired token",
-            headers={"WWW-Authenticate": "Bearer"},
-        )
+    token = credentials.credentials
 
-    # Keep the raw bearer token on the internal user dict so user-scoped
-    # Supabase clients can be built with a valid JWT and RLS applies correctly.
-    # This dict is never serialised into an API response.
-    user["access_token"] = credentials.credentials
-    set_user_id(user["id"])
-    return user
+    # Try Supabase JWT first (production)
+    user = await verify_supabase_jwt_async(token)
+    if user is not None:
+        user["access_token"] = token
+        set_user_id(user["id"])
+        return CurrentUser(user)
 
+    # Fall back to local JWT (tests)
+    user = await _verify_local_jwt(token)
+    if user is not None:
+        user["access_token"] = token
+        set_user_id(user["id"])
+        return CurrentUser(user)
+
+    raise HTTPException(
+        status_code=status.HTTP_401_UNAUTHORIZED,
+        detail="Invalid or expired token",
+        headers={"WWW-Authenticate": "Bearer"},
+    )
 
 def get_supabase_client(
     user: dict[str, Any] = Depends(get_current_user),
@@ -95,17 +167,27 @@ def require_role(min_role: str) -> Callable[..., Any]:
     """Return a FastAPI dependency that requires the caller to have at least
     ``min_role`` on the trip identified by the ``trip_id`` path parameter.
 
-    This checks the ``trip_members`` table via Supabase (RLS-enforced).
-    Non-members receive 404 to prevent information leakage.
+    Membership is resolved against the SQLAlchemy database first (the store the
+    consuming routes read/write through ``get_db``).  If the trip is not present
+    there — e.g. it was created through a Supabase-backed route — the check
+    falls back to Supabase (RLS/service client).  Non-members receive 404 to
+    prevent information leakage.
+
+    The return value is a :class:`CurrentUser` (a ``dict`` subclass) so both
+    ``member["role"]`` and ``member.role`` styles work.
     """
     hierarchy = {"viewer": 1, "editor": 2, "owner": 3}
     min_level = hierarchy[min_role]
 
     async def _check(
         request: Request,
-        user: dict[str, Any] = Depends(get_current_user),
+        user: CurrentUser = Depends(get_current_user),
+        db=Depends(get_db),
         supabase=Depends(get_supabase_service_client_dep),
-    ) -> dict[str, Any]:
+    ) -> CurrentUser:
+        from app.models.members import TripMember
+        from app.models.trips import Trip
+
         trip_id = request.path_params.get("trip_id", "")
         if not trip_id:
             raise HTTPException(
@@ -113,41 +195,69 @@ def require_role(min_role: str) -> Callable[..., Any]:
                 detail="Trip not found",
             )
 
-        # Check trip existence + soft-delete status.
-        # supabase-py returns None (not an APIResponse) when maybe_single()
-        # matches zero rows, so never dereference the result without a check.
-        trip_resp = await run_supabase(
-            lambda: supabase.from_("trips").select("id, deleted_at, owner_id").eq("id", trip_id).maybe_single().execute()
+        user_id = user["id"]
+
+        # --- Primary: SQLAlchemy (matches the routes that use get_db) --------
+        trip = await db.get(Trip, trip_id)
+        if trip is not None:
+            if trip.deleted_at is not None:
+                raise HTTPException(
+                    status_code=status.HTTP_404_NOT_FOUND,
+                    detail="Trip not found",
+                )
+            # Owner bypasses role check.
+            if trip.owner_id == user_id:
+                return CurrentUser(role="owner", trip_id=trip_id, user_id=user_id)
+
+            member = (
+                await db.execute(
+                    select(TripMember).where(
+                        TripMember.trip_id == trip_id,
+                        TripMember.user_id == user_id,
+                    )
+                )
+            ).scalar_one_or_none()
+            if member is None:
+                raise HTTPException(
+                    status_code=status.HTTP_404_NOT_FOUND,
+                    detail="Trip not found",
+                )
+            role_value = member.role.value if hasattr(member.role, "value") else member.role
+            role_level = hierarchy.get(role_value, 0)
+            if role_level < min_level:
+                raise HTTPException(
+                    status_code=status.HTTP_403_FORBIDDEN,
+                    detail=f"Requires role '{min_role}', you are '{role_value}'",
+                )
+            return CurrentUser(role=role_value, trip_id=trip_id, user_id=user_id)
+
+        # --- Fallback: Supabase (trips created via Supabase-backed routes) ---
+        if supabase is not None:
+            trip_resp = await run_supabase(
+                lambda: supabase.from_("trips").select("id, deleted_at, owner_id").eq("id", trip_id).maybe_single().execute()
+            )
+            trip_data = trip_resp.data if trip_resp else None
+            if trip_data and not trip_data.get("deleted_at"):
+                if trip_data["owner_id"] == user_id:
+                    return CurrentUser(role="owner", trip_id=trip_id, user_id=user_id)
+                member_resp = await run_supabase(
+                    lambda: supabase.from_("trip_members").select("role, user_id").eq("trip_id", trip_id).eq("user_id", user_id).maybe_single().execute()
+                )
+                member_data = member_resp.data if member_resp else None
+                if member_data:
+                    role_value = member_data["role"]
+                    role_level = hierarchy.get(role_value, 0)
+                    if role_level < min_level:
+                        raise HTTPException(
+                            status_code=status.HTTP_403_FORBIDDEN,
+                            detail=f"Requires role '{min_role}', you are '{role_value}'",
+                        )
+                    return CurrentUser(role=role_value, trip_id=trip_id, user_id=user_id)
+
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Trip not found",
         )
-        trip = trip_resp.data if trip_resp else None
-        if not trip or trip.get("deleted_at"):
-            raise HTTPException(
-                status_code=status.HTTP_404_NOT_FOUND,
-                detail="Trip not found",
-            )
-
-        # Owner bypasses role check.
-        if trip["owner_id"] == user["id"]:
-            return {"role": "owner", "trip_id": trip_id, "user_id": user["id"]}
-
-        # Check membership. The same None-on-zero-rows rule applies here.
-        member_resp = await run_supabase(
-            lambda: supabase.from_("trip_members").select("role, user_id").eq("trip_id", trip_id).eq("user_id", user["id"]).maybe_single().execute()
-        )
-        member = member_resp.data if member_resp else None
-        if not member:
-            raise HTTPException(
-                status_code=status.HTTP_404_NOT_FOUND,
-                detail="Trip not found",
-            )
-
-        role_level = hierarchy.get(member["role"], 0)
-        if role_level < min_level:
-            raise HTTPException(
-                status_code=status.HTTP_403_FORBIDDEN,
-                detail=f"Requires role '{min_role}', you are '{member['role']}'",
-            )
-        return {"role": member["role"], "trip_id": trip_id, "user_id": user["id"]}
 
     return _check
 

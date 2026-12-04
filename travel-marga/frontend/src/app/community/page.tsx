@@ -1,0 +1,448 @@
+'use client';
+
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import Link from 'next/link';
+import { api } from '@/lib/api-client';
+import { createBrowserClient } from '@/lib/supabase';
+import { useAuth } from '@/context/auth-context';
+import type { CommunityMessage, Trip, User } from '@/types/api';
+import {
+  CommunityMessageBubble,
+  TripInviteCard,
+} from '@/components/community/TripInviteCard';
+import { ApplyToJoinDialog } from '@/components/community/ApplyToJoinDialog';
+import { Button } from '@/components/ui/button';
+import { Badge } from '@/components/ui/badge';
+import { Avatar } from '@/components/ui/avatar';
+import {
+  Send,
+  Plus,
+  Loader2,
+  X,
+  ArrowRight,
+  Users,
+  Trash2,
+  Edit,
+} from 'lucide-react';
+
+type UserRole = 'host' | 'member' | 'visitor' | 'applicant' | 'accepted';
+
+interface RoleCache {
+  [tripId: string]: UserRole;
+}
+
+export default function CommunityPage() {
+  const { user, isAuthenticated, isReady } = useAuth();
+  const supabase = createBrowserClient();
+  const messagesEndRef = useRef<HTMLDivElement>(null);
+  const channelRef = useRef<any>(null);
+
+  const [messages, setMessages] = useState<CommunityMessage[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [composerText, setComposerText] = useState('');
+  const [shareTripMode, setShareTripMode] = useState<boolean>(false);
+  const [selectedTripId, setSelectedTripId] = useState<string | null>(null);
+  const [posting, setPosting] = useState(false);
+  const [userTrips, setUserTrips] = useState<Trip[]>([]);
+  const [applyOpen, setApplyOpen] = useState(false);
+  const [applyTripId, setApplyTripId] = useState<string | null>(null);
+  const [roleCache, setRoleCache] = useState<RoleCache>({});
+  const [submittingApplication, setSubmittingApplication] = useState(false);
+
+  // ------------------------------------------------------------------
+  // Auth readiness
+  // ------------------------------------------------------------------
+  if (!isReady) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-canvas">
+        <Loader2 className="w-8 h-8 animate-spin text-terracotta-500" />
+      </div>
+    );
+  }
+  if (!isAuthenticated || !user) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-canvas text-ink-500">
+        Please <Link href="/login" className="text-terracotta-600 hover:underline font-medium">
+          sign in
+        </Link> to view the community chat.
+      </div>
+    );
+  }
+
+  // ------------------------------------------------------------------
+  // Load trips owned by the user (for the "Share My Trip" picker)
+  // ------------------------------------------------------------------
+  const loadUserTrips = useCallback(async () => {
+    try {
+      const trips = await api.listTrips();
+      setUserTrips(trips.items);
+    } catch {
+      // Ignore: share picker is optional
+    }
+  }, []);
+
+  useEffect(() => {
+    loadUserTrips();
+  }, [loadUserTrips]);
+
+  // ------------------------------------------------------------------
+  // Determine a viewer's role for a given trip (cached)
+  // ------------------------------------------------------------------
+  const getUserRole = useCallback(
+    async (tripId: string): Promise<UserRole> => {
+      if (roleCache[tripId]) return roleCache[tripId];
+      if (!user) return 'visitor';
+      try {
+        const trip = await api.getTrip(tripId);
+        if (trip.owner_id === user.id) {
+          setRoleCache((prev) => ({ ...prev, [tripId]: 'host' }));
+          return 'host';
+        }
+        // If we can fetch the trip, the viewer is at least a member
+        setRoleCache((prev) => ({ ...prev, [tripId]: 'member' }));
+        return 'member';
+      } catch {
+        // Not accessible → visitor
+        setRoleCache((prev) => ({ ...prev, [tripId]: 'visitor' }));
+        return 'visitor';
+      }
+    },
+    [user, roleCache]
+  );
+
+  // ------------------------------------------------------------------
+  // Load initial messages
+  // ------------------------------------------------------------------
+  const loadMessages = useCallback(async () => {
+    setLoading(true);
+    try {
+      const loaded = await api.getCommunityMessages(100);
+      setMessages(Array.isArray(loaded) ? loaded : []);
+    } catch (err) {
+      alert('Failed to load community messages.');
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    loadMessages();
+  }, [loadMessages]);
+
+  // ------------------------------------------------------------------
+  // Supabase Realtime subscription for new messages
+  // ------------------------------------------------------------------
+  useEffect(() => {
+    if (!user) return;
+
+    const channel = supabase
+      .channel('community-chat-messages')
+      .on(
+        'postgres_changes',
+        {
+          event: 'INSERT',
+          schema: 'public',
+          table: 'community_messages',
+        },
+        (payload: any) => {
+          const newMsg = payload.new as CommunityMessage;
+          setMessages((prev) => {
+            // Avoid duplicates
+            if (prev.some((m) => m.id === newMsg.id)) return prev;
+            return [...prev, newMsg];
+          });
+        }
+      )
+      .on(
+        'postgres_changes',
+        {
+          event: 'UPDATE',
+          schema: 'public',
+          table: 'trip_applications',
+          filter: `applicant_id=eq.${user.id}`,
+        },
+        (payload: any) => {
+          // Applicant's application status changed → update local role cache
+          const app = payload.new as { trip_id: string; status: string };
+          if (app.status === 'accepted') {
+            setRoleCache((prev) => ({ ...prev, [app.trip_id]: 'accepted' }));
+          } else if (app.status === 'declined') {
+            setRoleCache((prev) => ({ ...prev, [app.trip_id]: 'visitor' }));
+          }
+        }
+      )
+      .subscribe();
+
+    channelRef.current = channel;
+
+    return () => {
+      supabase.removeChannel(channel);
+    };
+  }, [user, supabase]);
+
+  // ------------------------------------------------------------------
+  // Scroll to bottom
+  // ------------------------------------------------------------------
+  useEffect(() => {
+    messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+  }, [messages]);
+
+  // ------------------------------------------------------------------
+  // Post a text message or trip invite
+  // ------------------------------------------------------------------
+  const handlePost = useCallback(async () => {
+    const text = composerText.trim();
+    if (!text && !shareTripMode) return;
+
+    setPosting(true);
+    try {
+      if (shareTripMode && selectedTripId) {
+        await api.postCommunityMessage({
+          content: text,
+          message_type: 'trip_invite',
+          trip_id: selectedTripId,
+        });
+      } else if (text) {
+        await api.postCommunityMessage({
+          content: text,
+          message_type: 'text',
+        });
+      }
+      setComposerText('');
+      setShareTripMode(false);
+      setSelectedTripId(null);
+    } catch (err) {
+      alert(err instanceof Error ? err.message : 'Failed to post message.');
+    } finally {
+      setPosting(false);
+    }
+  }, [composerText, shareTripMode, selectedTripId]);
+
+  // ------------------------------------------------------------------
+  // Apply to join a trip (from an invite card)
+  // ------------------------------------------------------------------
+  const handleApply = useCallback(
+    (tripId: string) => {
+      setApplyTripId(tripId);
+      setApplyOpen(true);
+    },
+    []
+  );
+
+  const handleApplicationSuccess = useCallback(
+    (application: any) => {
+      // Optimistically mark the user as an applicant for this trip
+      setRoleCache((prev) => ({ ...prev, [application.trip_id]: 'applicant' }));
+    },
+    []
+  );
+
+  // ------------------------------------------------------------------
+  // Render a single message with the correct user role for invites
+  // ------------------------------------------------------------------
+  const renderMessage = useCallback(
+    (msg: CommunityMessage) => {
+      if (msg.message_type !== 'trip_invite' || !msg.trip_id) {
+        return (
+          <CommunityMessageBubble
+            key={msg.id}
+            message={msg}
+            userRole="visitor"
+          />
+        );
+      }
+      // Determine role for this trip (async, cached)
+      return (
+        <CommunityMessageRoleBubble
+          key={msg.id}
+          message={msg}
+          tripId={msg.trip_id}
+          user={user}
+          onApply={handleApply}
+        />
+      );
+    },
+    [user, handleApply]
+  );
+
+  // ------------------------------------------------------------------
+  // Composer
+  // ------------------------------------------------------------------
+  const selectedTrip = userTrips.find((t) => t.id === selectedTripId);
+
+  return (
+    <div className="min-h-screen bg-canvas">
+      <header className="sticky top-0 z-20 bg-canvas/90 backdrop-blur border-b border-ink-100 px-6 py-4">
+        <div className="max-w-3xl mx-auto">
+          <div className="flex items-center gap-3">
+            <Users size={20} className="text-terracotta-600" />
+            <h1 className="font-serif text-2xl font-bold text-ink-900">Community Chat</h1>
+          </div>
+          <p className="text-sm text-ink-500 mt-1">
+            Public travel lobby. Share trip invites, find co-travelers, and join trips.
+          </p>
+        </div>
+      </header>
+
+      <div className="max-w-3xl mx-auto px-6 py-8">
+        {loading ? (
+          <div className="flex flex-col items-center justify-center h-64 text-ink-500">
+            <Loader2 className="w-6 h-6 animate-spin mb-2" />
+            <p>Loading messages…</p>
+          </div>
+        ) : (
+          <div className="space-y-3 min-h-[70vh]">
+            {messages.map((msg) => renderMessage(msg))}
+            <div ref={messagesEndRef} />
+          </div>
+        )}
+
+        {/* Composer */}
+        <div className="mt-8 flex flex-col gap-3">
+          <div className="flex flex-wrap items-end gap-2">
+            {/* Share My Trip picker */}
+            <div className="relative inline-block">
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => setShareTripMode((prev) => !prev)}
+                disabled={posting}
+                className="text-xs px-3 py-2"
+              >
+                {shareTripMode ? (
+                  <>
+                    <X size={14} className="mr-1" /> Cancel Share
+                  </>
+                ) : (
+                  <span className="flex items-center gap-1">
+                    <Plus size={14} className="shrink-0" /> Share My Trip
+                  </span>
+                )}
+              </Button>
+              {shareTripMode && userTrips.length > 0 && (
+                <div className="absolute top-full left-0 mt-2 w-56 bg-white border border-ink-200 rounded-xl shadow-card z-30">
+                  <h3 className="px-4 py-2 text-[11px] font-semibold uppercase tracking-wider text-ink-500 border-b border-ink-100">
+                    Your trips
+                  </h3>
+                  <div className="py-1">
+                    {userTrips.map((trip) => (
+                      <button
+                        key={trip.id}
+                        onClick={() => {
+                          setSelectedTripId(trip.id);
+                          setShareTripMode(false);
+                        }}
+                        className="w-full text-left px-4 py-2.5 text-sm text-ink-800 hover:bg-sand-50 transition-colors"
+                      >
+                        {trip.title}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+              {shareTripMode && userTrips.length === 0 && (
+                <div className="absolute top-full left-0 mt-2 w-56 bg-white border border-ink-200 rounded-xl shadow-card z-30 p-3">
+                  <p className="text-xs text-ink-400 text-center">No trips to share yet.</p>
+                </div>
+              )}
+            </div>
+
+            {selectedTrip && (
+              <div className="flex items-center gap-2 px-3 py-2 rounded-lg border border-terracotta-200 bg-terracotta-50 text-sm text-terracotta-700">
+                <span>Sharing: {selectedTrip.title}</span>
+                <button
+                  onClick={() => {
+                    setSelectedTripId(null);
+                    setShareTripMode(false);
+                  }}
+                  className="text-[10px] text-terracotta-500 hover:underline"
+                >
+                  Remove
+                </button>
+              </div>
+            )}
+
+            <textarea
+              value={composerText}
+              onChange={(e) => setComposerText(e.target.value)}
+              placeholder={shareTripMode || selectedTrip ? 'Add a message about your trip…' : 'Say something…'}
+              rows={1}
+              className="flex-1 px-4 py-3 text-sm text-ink-900 bg-white border border-ink-200 rounded-xl focus:ring-2 focus:ring-terracotta-500 focus:border-transparent outline-none resize-none"
+              disabled={posting}
+            />
+            <Button
+              onClick={handlePost}
+              disabled={posting || (!composerText.trim() && !selectedTripId)}
+              isLoading={posting}
+            >
+              <Send size={18} className="mr-1" /> {posting ? 'Posting…' : 'Post'}
+            </Button>
+          </div>
+          {shareTripMode && !selectedTrip && userTrips.length > 0 && (
+            <p className="text-[11px] text-ink-400">Select a trip above to share it as an invite card.</p>
+          )}
+        </div>
+      </div>
+
+      {applyOpen && applyTripId && (
+        <ApplyToJoinDialog
+          open={applyOpen}
+          onOpenChange={(open) => {
+            setApplyOpen(open);
+            if (!open) setApplyTripId(null);
+          }}
+          tripId={applyTripId}
+          onSuccess={handleApplicationSuccess}
+        />
+      )}
+    </div>
+  );
+}
+
+/**
+ * Inner component that resolves the viewer's role for a trip invite before
+ * rendering the bubble. Keeps the async role lookup out of the list render.
+ */
+function CommunityMessageRoleBubble({
+  message,
+  tripId,
+  user,
+  onApply,
+}: {
+  message: CommunityMessage;
+  tripId: string;
+  user: User;
+  onApply: (tripId: string) => void;
+}) {
+  const [role, setRole] = useState<UserRole>('visitor');
+
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      const r = await (async () => {
+        if (tripId) {
+          try {
+            const trip = await api.getTrip(tripId);
+            if (trip.owner_id === user.id) return 'host';
+            return 'member';
+          } catch {
+            return 'visitor';
+          }
+        }
+        return 'visitor';
+      })();
+      if (!cancelled) setRole(r);
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [tripId, user]);
+
+  return (
+    <CommunityMessageBubble
+      message={message}
+      userRole={role}
+      onApply={onApply}
+    />
+  );
+}

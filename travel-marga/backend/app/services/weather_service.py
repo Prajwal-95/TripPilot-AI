@@ -419,11 +419,24 @@ async def refresh_weather(
         geocoded = await _geocode_trip(trip)
         latitude = geocoded["latitude"]
         longitude = geocoded["longitude"]
-        forecast_data = await provider.forecast(
-            latitude, longitude, dates_needed[0], dates_needed[-1]
-        )
-        daily = forecast_data.get("daily", {})
-        hourly = forecast_data.get("hourly", {})
+        try:
+            forecast_data = await provider.forecast(
+                latitude, longitude, dates_needed[0], dates_needed[-1]
+            )
+            daily = forecast_data.get("daily", {})
+            hourly = forecast_data.get("hourly", {})
+        except WeatherProviderError:
+            # Provider outage or a date range outside the forecast window (e.g.
+            # a past trip). Degrade gracefully: every needed date is marked
+            # unavailable below rather than failing the whole request with 502.
+            logger.warning(
+                "weather_forecast_unavailable trip_id=%s start=%s end=%s",
+                trip_id,
+                dates_needed[0],
+                dates_needed[-1],
+            )
+            daily = {}
+            hourly = {}
 
     records: list[WeatherCache] = []
     current = start

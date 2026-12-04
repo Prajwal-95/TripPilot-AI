@@ -432,3 +432,44 @@ export interface TripOptions {
   activity_categories: string[];
   traveler_options: number[];
 }
+
+export type CommunityMessageType = "text" | "trip_invite";
+export type TripApplicationStatus = "pending" | "accepted" | "declined";
+
+export interface CommunityMessage {
+  id: string;
+  sender_id: string;
+  sender_name: string;
+  sender_avatar: string | null;
+  message_type: CommunityMessageType;
+  content: string;
+  trip_id: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface TripApplication {
+  id: string;
+  trip_id: string;
+  applicant_id: string;
+  applicant_name: string;
+  applicant_email: string;
+  intro_message: string;
+  status: TripApplicationStatus;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface CommunityTripInvite {
+  trip_id: string;
+  title: string;
+  destination: string;
+  start_date: string;
+  end_date: string;
+  travelers: number;
+  budget_minor: number;
+  currency: string;
+  owner_id: string;
+  owner_name?: string;
+  custom_message?: string;
+}

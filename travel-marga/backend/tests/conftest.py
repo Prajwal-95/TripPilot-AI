@@ -171,7 +171,12 @@ def _inject_test_env(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("SECRET_KEY", _TEST_SECRET_KEY)
     monkeypatch.setenv("ENVIRONMENT", "test")
     monkeypatch.setenv("DEV_AUTH_BYPASS", "false")
+    monkeypatch.delenv("SUPABASE_DB_URL", raising=False)
     s = _cfg.Settings()
+    # .env sets SUPABASE_DB_URL which pydantic-settings reads from the file
+    # even when the env var is removed; force it off so tests route SQLAlchemy
+    # to the embedded Postgres (PG_ASYNC_URL) instead of Supabase.
+    s.supabase_db_url = None
     monkeypatch.setattr(_cfg, "settings", s)
     try:
         import app.api.deps as _deps
@@ -198,6 +203,11 @@ async def _shared_engine() -> AsyncIterator[AsyncEngine]:
 
     The engine lives on the session event loop (the same loop every test
     and fixture uses) so it never crosses into a different loop.
+    We deliberately do NOT dispose the engine in the finalizer: with
+    ``loop_scope="session"`` pytest-asyncio may tear down and recreate
+    session-scoped fixtures between tests, and disposing the engine would
+    leave subsequent tests unable to connect to the (still-running)
+    embedded Postgres server.
     """
     engine = _get_engine(PG_ASYNC_URL)
     async with engine.begin() as conn:
@@ -205,7 +215,7 @@ async def _shared_engine() -> AsyncIterator[AsyncEngine]:
     try:
         yield engine
     finally:
-        await engine.dispose()
+        pass
 
 
 @pytest_asyncio.fixture(loop_scope="session")
@@ -222,6 +232,118 @@ async def _shared_redis() -> AsyncIterator[aioredis.Redis]:
     finally:
         await r.aclose()
         set_cache(None)
+
+
+# ---------------------------------------------------------------------------
+# Fake Supabase service client (tests must not call the real Supabase API)
+# ---------------------------------------------------------------------------
+
+
+class _FakeSupabaseResponse:
+    def __init__(self, data=None):
+        self.data = data or []
+
+
+class _FakeSupabaseBuilder:
+    """Minimal fake for supabase-py's ``from_(table).insert/select/eq().execute()`` chain."""
+
+    def __init__(self, table_name: str):
+        self._table = table_name
+        self._insert_data = None
+
+    def insert(self, data):
+        self._insert_data = data
+        return self
+
+    def select(self, *args, **kwargs):
+        return self
+
+    def eq(self, *args, **kwargs):
+        return self
+
+    def neq(self, *args, **kwargs):
+        return self
+
+    def is_(self, *args, **kwargs):
+        return self
+
+    def in_(self, *args, **kwargs):
+        return self
+
+    def order(self, *args, **kwargs):
+        return self
+
+    def limit(self, *args, **kwargs):
+        return self
+
+    def range(self, *args, **kwargs):
+        return self
+
+    def gt(self, *args, **kwargs):
+        return self
+
+    def gte(self, *args, **kwargs):
+        return self
+
+    def lt(self, *args, **kwargs):
+        return self
+
+    def lte(self, *args, **kwargs):
+        return self
+
+    def update(self, data):
+        self._insert_data = data
+        return self
+
+    def delete(self):
+        return self
+
+    def maybe_single(self):
+        return self
+
+    def single(self):
+        return self
+
+    def execute(self):
+        return _FakeSupabaseResponse(data=[])
+
+
+class _FakeSupabaseAuth:
+    """Fake ``supabase.auth`` — ``get_user`` returns no user (falls back to local JWT)."""
+
+    class _UserResponse:
+        user = None
+
+    @staticmethod
+    def get_user(access_token: str):
+        return _FakeSupabaseAuth._UserResponse()
+
+
+class _FakeSupabaseClient:
+    """Fake Supabase client that never makes network calls."""
+
+    def from_(self, table_name: str):
+        return _FakeSupabaseBuilder(table_name)
+
+    auth = _FakeSupabaseAuth()
+
+
+@pytest_asyncio.fixture(loop_scope="session", autouse=True)
+async def _fake_supabase_client() -> AsyncIterator[None]:
+    """Replace the real Supabase service client with an in-process fake.
+
+    Auth routes call ``get_supabase_service_client()`` directly (not via
+    FastAPI ``Depends``), so dependency overrides cannot intercept them.
+    Swapping the module-level cached client is the only lever.
+    """
+    from app.core.supabase import _service_client as _svc, set_supabase_service_client
+
+    previous = _svc
+    set_supabase_service_client(_FakeSupabaseClient())
+    try:
+        yield
+    finally:
+        set_supabase_service_client(previous)
 
 
 @pytest_asyncio.fixture(loop_scope="session", autouse=True)
@@ -254,23 +376,25 @@ async def _shutdown_infra(
         except Exception:
             pass
         set_cache(None)
-        # 2. Engine dispose.
+        # 2. Engine dispose (best-effort; engine may already be disposed).
         try:
             await _shared_engine.dispose()
         except Exception:
             pass
-        # 3. Postgres last.
+        # 3. Postgres last — only unregister the atexit hook so the
+        # embedded-postgres library doesn't try to clean up after pytest
+        # has closed stdout/stderr (which causes "I/O operation on closed
+        # file" / OSError on Windows after the summary line).  We do NOT
+        # call _PG_SERVER.cleanup() here because pytest-asyncio may tear
+        # down and recreate session-scoped fixtures between tests; stopping
+        # the server would break subsequent test setups.
         if _PG_SERVER is not None:
-            try:
-                _PG_SERVER.stop()
-            except Exception:
-                pass
-            # Unregister the atexit handler so it does not fire AFTER pytest
-            # has closed stdout (which produces "I/O operation on closed
-            # file" noise after the summary line).
             import atexit
 
-            atexit.unregister(_PG_SERVER._cleanup)
+            try:
+                atexit.unregister(_PG_SERVER._cleanup)
+            except (ValueError, OSError):
+                pass
         _ep_logger.setLevel(_ep_level)
 
 
@@ -328,11 +452,12 @@ async def authed_user(client: AsyncClient, registered_user):
     )
     assert login.status_code == 200, login.text
     data = login.json()
+    tokens = data["tokens"]
     refresh = login.cookies.get("travel-marga_refresh")
     return {
         "email": email,
         "password": password,
-        "access_token": data["access_token"],
+        "access_token": tokens["access_token"],
         "refresh_token": refresh,
     }
 
