@@ -27,6 +27,7 @@ TripPilot AI turns a rough idea ("5 days in Kyoto, ~$1500, easy pace") into an e
 - **Splitwise-Style Expense Splitter & Budget Tracker** — members log shared expenses (equal or custom splits), see a live total-spend + category breakdown, per-member net balances, and a simplified **"Who Owes Whom"** settlement list with one-click *Mark Paid*; backed by a minimum-transactions debt-simplification engine and Supabase Realtime.
 - **Group Polls & Activity Voting** — members create quick polls (2–8 options, single or multiple choice) right inside the private group chat, vote with one click, and watch live percentage bars (winner highlighted when closed); each itinerary activity also carries 👍/👎 group votes with live up/down tallies. Creator or trip owner can close a poll; all backed by members-only RLS and Supabase Realtime.
 - **AI Smart Packing List & Shared Group Checklist** — a one-click **✨ AI Auto-Generate** builds a tailored 15–22 item personal packing list (destination / season / duration / planned activities) across Clothing, Electronics, Documents, Health & Toiletries and Essentials; a separate **Shared Group Gear** tab lets any member add, **claim ("I'll Bring This")**, and check off communal items (first-aid kit, multi-port charger, board games, booking printouts). Personal items stay private to each traveler, group items sync live via Supabase Realtime, with an "X/Y Packed" progress pill.
+- **Live Trip Mode & One-Tap Safety Check-Ins** — a mobile-first on-the-ground companion: one-tap **Reached Safely / Heading to Next / Need Help (SOS)** check-ins (with confirmation) that broadcast into the Private Trip Group Chat and a live member status strip (Supabase Realtime); today's focused itinerary timeline with per-stop Google Maps + a high-contrast full-screen **"Show Cab Driver"** card (local script + phonetic pronunciation, LLM-assisted with offline fallback); and a destination-aware **Emergency & Helplines** card (Police / Ambulance / Women's / Tourist) with tap-to-call.
 
 ---
 
@@ -54,6 +55,7 @@ TripPilot AI turns a rough idea ("5 days in Kyoto, ~$1500, easy pace") into an e
 │   └── patch_expenses.sql        # Splitwise-style group expense splitter
 │   └── patch_polls.sql           # Group polls + activity voting (members-only)
 │   └── patch_packing.sql         # AI packing list + shared group checklist
+│   └── patch_live_safety.sql     # Live Trip Mode + one-tap safety check-ins
 └── travel-marga/
     ├── backend/                  # FastAPI application
     │   ├── app/
@@ -95,6 +97,7 @@ Create a Supabase project, then run the SQL in order (Supabase SQL Editor or `ps
 4. `supabase/patch_expenses.sql` (adds `trip_expenses` + `trip_expense_splits` with members-only RLS and Realtime)
 5. `supabase/patch_polls.sql` (adds `group_polls`, `group_poll_options`, `group_poll_votes`, `activity_votes` with members-only RLS and Realtime)
 6. `supabase/patch_packing.sql` (adds `trip_packing_items` — personal + shared group packing items with members-only RLS and Realtime)
+7. `supabase/patch_live_safety.sql` (adds `trip_safety_checkins` — one-tap safety check-ins with members-only RLS and Realtime)
 
 ### 2. Backend
 ```bash

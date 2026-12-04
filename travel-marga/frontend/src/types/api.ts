@@ -335,6 +335,40 @@ export interface TripPackingList {
   group_items: TripPackingItem[];
 }
 
+// --- Live Trip Mode & one-tap safety check-ins (/trips/{id}/live) ---
+export type SafetyStatus = 'reached_safely' | 'heading_next' | 'need_help';
+
+export interface SafetyCheckin {
+  id: string;
+  user_id: string;
+  user_name: string;
+  status: SafetyStatus;
+  place_name: string | null;
+  note: string | null;
+  created_at: string;
+}
+
+export interface EmergencyInfo {
+  police: string[];
+  ambulance: string[];
+  women_helpline: string[];
+  tourist_helpline: string[];
+  safety_tip: string;
+}
+
+export interface LiveStatusResponse {
+  latest_member_statuses: SafetyCheckin[];
+  recent_checkins: SafetyCheckin[];
+  emergency_info: EmergencyInfo;
+}
+
+export interface CabCard {
+  english: string;
+  local: string;
+  phonetic: string;
+  language: string;
+}
+
 export interface Booking {
   id: string;
   trip_id: string;

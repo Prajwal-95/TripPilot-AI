@@ -94,6 +94,10 @@ router.include_router(group_polls_router, prefix="/trips", tags=["group-polls"])
 from app.api.v1.packing_group import router as packing_group_router
 router.include_router(packing_group_router, prefix="/trips", tags=["packing-group"])
 
+# Live Trip Mode & one-tap safety check-ins (members only)
+from app.api.v1.live_safety import router as live_safety_router
+router.include_router(live_safety_router, prefix="/trips", tags=["live-safety"])
+
 # Phase A: Presence (mounted under /trips below)
 from app.api.v1 import presence
 

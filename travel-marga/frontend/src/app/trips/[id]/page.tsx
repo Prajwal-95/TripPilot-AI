@@ -15,6 +15,7 @@ import { GroupPreferenceSelector } from '@/components/community/GroupPreferenceS
 import { TripGroupChat } from '@/components/workspace/TripGroupChat'
 import { TripExpenseSplitter } from '@/components/workspace/TripExpenseSplitter'
 import { TripPackingList } from '@/components/workspace/TripPackingList'
+import { LiveTripMode } from '@/components/workspace/LiveTripMode'
 import {
   ArrowLeft,
   MapPin,
@@ -37,6 +38,7 @@ import {
   AlertCircle,
   Share2,
   Mail,
+  ShieldAlert,
 } from 'lucide-react'
 import { InteractiveMap } from '@/components/workspace/interactive-map'
 import { googleMapsUrl, hasCoordinates } from '@/lib/maps'
@@ -573,6 +575,9 @@ export default function TripDetailPage() {
   const [postingInvite, setPostingInvite] = useState(false)
   const [invitePosted, setInvitePosted] = useState(false)
   const [groupPreference, setGroupPreference] = useState<GroupPreference>('both')
+
+  // Live Trip Mode drawer open state.
+  const [liveModeOpen, setLiveModeOpen] = useState(false)
 
   // Activity vote tallies (live) — keyed by activity id.
   const [voteMap, setVoteMap] = useState<Record<string, { upvotes: number; downvotes: number; user_vote: number }>>({})
@@ -1131,6 +1136,17 @@ export default function TripDetailPage() {
                   ) : null}
                 </div>
               </div>
+              <div className="flex flex-col sm:items-end gap-3">
+                {trip && user && ['owner', 'host', 'editor', 'member'].includes(trip.caller_role ?? '') && (
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    onClick={() => setLiveModeOpen(true)}
+                    className="flex-shrink-0"
+                  >
+                    <ShieldAlert size={16} /> Live Trip Mode
+                  </Button>
+                )}
               {(dayList ?? []).length > 0 ? (
                 <div className="flex flex-col sm:flex-row sm:items-center sm:flex-wrap gap-3">
                   {paceSelector}
@@ -1211,6 +1227,7 @@ export default function TripDetailPage() {
                   )}
                 </div>
               ) : null}
+              </div>
             </div>
           </header>
 
@@ -1237,6 +1254,20 @@ export default function TripDetailPage() {
           {/* AI Smart Packing List & Shared Group Checklist (members only) */}
           {trip && user && ['owner', 'host', 'editor', 'member'].includes(trip.caller_role ?? '') && (
             <TripPackingList tripId={trip.id} currentUserId={user.id} />
+          )}
+
+          {/* Live Trip Mode — one-tap safety check-ins & cab card (members only) */}
+          {trip && user && ['owner', 'host', 'editor', 'member'].includes(trip.caller_role ?? '') && (
+            <LiveTripMode
+              tripId={trip.id}
+              destination={trip.destination}
+              startDate={trip.start_date}
+              endDate={trip.end_date}
+              days={dayList}
+              currentUserId={user.id}
+              open={liveModeOpen}
+              onClose={() => setLiveModeOpen(false)}
+            />
           )}
 
           {/* Save Status Indicator */}

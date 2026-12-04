@@ -689,6 +689,12 @@ MATRIX = [
     ("PATCH", "/packing/_dummy_", {"is_packed": True}, _SPLIT_DELETE),
     # 136. DELETE a packing item (MEMBER+; _dummy_ id -> 404)
     ("DELETE", "/packing/_dummy_", None, _SPLIT_DELETE),
+    # 137. GET live trip status (requires MEMBER+)
+    ("GET", "/live", None, _CHAT_READ),
+    # 138. POST a safety check-in (MEMBER+; 201)
+    ("POST", "/live/checkin", {"status": "reached_safely"}, _CHAT_CREATE),
+    # 139. POST a cab-driver card (MEMBER+; 200)
+    ("POST", "/live/cab-card", {"place_name": "Hotel"}, _EDITOR_WRITE),
 ]
 
 

@@ -43,6 +43,9 @@ import type {
   TripPackingItem,
   PackingScope,
   PackingCategory,
+  LiveStatusResponse,
+  CabCard,
+  SafetyStatus,
 } from '@/types/api';
 
 import {
@@ -782,6 +785,31 @@ class ApiClient {
 
   async deleteTripPackingItem(tripId: string, itemId: string): Promise<void> {
     return this.request<void>(`/trips/${tripId}/packing/${itemId}`, { method: 'DELETE' });
+  }
+
+  // ---- Live Trip Mode & one-tap safety check-ins (/live) ----
+  async getLiveStatus(tripId: string): Promise<LiveStatusResponse> {
+    return this.request<LiveStatusResponse>(`/trips/${tripId}/live`);
+  }
+
+  async postSafetyCheckin(
+    tripId: string,
+    data: { status: SafetyStatus; place_name?: string | null; note?: string | null }
+  ): Promise<LiveStatusResponse> {
+    return this.request<LiveStatusResponse>(`/trips/${tripId}/live/checkin`, {
+      method: 'POST',
+      body: JSON.stringify(data),
+    });
+  }
+
+  async getCabCard(
+    tripId: string,
+    data: { place_name: string; address?: string; destination?: string }
+  ): Promise<CabCard> {
+    return this.request<CabCard>(`/trips/${tripId}/live/cab-card`, {
+      method: 'POST',
+      body: JSON.stringify(data),
+    });
   }
 
   // ---- Bookings ----
