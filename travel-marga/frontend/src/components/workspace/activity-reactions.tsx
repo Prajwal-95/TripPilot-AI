@@ -13,9 +13,9 @@ export function ActivityReactions({ activityId }: { activityId: string }) {
 
   return (
     <div className="flex items-center gap-1 mt-2">
-      {REACTIONS.map((emoji) => (
+      {REACTIONS.map((emoji, index) => (
         <button
-          key={emoji}
+          key={`${emoji}-${index}`}
           onClick={() => toggle(emoji)}
           className="px-2 py-0.5 text-xs rounded-full border hover:bg-sand-100"
         >

@@ -22,6 +22,7 @@ import {
   ArrowRight,
   Bell,
   ShieldCheck,
+  WifiOff,
 } from 'lucide-react';
 import { api } from '@/lib/api-client';
 import { createBrowserClient } from '@/lib/supabase';
@@ -161,6 +162,10 @@ export function LiveTripMode({
   const [reorg, setReorg] = useState<ReorganizeResponse | null>(null);
   const [showReorg, setShowReorg] = useState(false);
   const [applying, setApplying] = useState(false);
+
+  // Offline Zero-Signal Survival Pack export state.
+  const [survivalLoading, setSurvivalLoading] = useState(false);
+  const [survivalMsg, setSurvivalMsg] = useState<string | null>(null);
 
   const watchIdRef = useRef<number | null>(null);
   const lastPingRef = useRef<number>(0);
@@ -378,6 +383,20 @@ export function LiveTripMode({
     }
   };
 
+  const downloadSurvival = async () => {
+    setSurvivalLoading(true);
+    setSurvivalMsg(null);
+    try {
+      await api.downloadSurvivalPack(tripId, destination);
+      setSurvivalMsg('Offline Survival Pack saved! Opens in Airplane Mode with zero internet.');
+    } catch {
+      setSurvivalMsg('Could not export the Offline Survival Pack. Please try again.');
+    } finally {
+      setSurvivalLoading(false);
+      setTimeout(() => setSurvivalMsg(null), 4000);
+    }
+  };
+
   const emergency = status?.emergency_info;
   const members = status?.latest_member_statuses ?? [];
   const isDelayed = delayInfo?.is_delayed === true;
@@ -454,6 +473,22 @@ export function LiveTripMode({
               <ShieldCheck size={16} className="shrink-0" /> Know Before You Go — Safety &amp; Scam Guide
             </button>
           )}
+
+          {/* Offline Zero-Signal Survival Pack export */}
+          <div>
+            <button
+              type="button"
+              onClick={downloadSurvival}
+              disabled={survivalLoading}
+              className="w-full inline-flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-xl border border-terracotta-200 bg-terracotta-50 text-terracotta-700 text-[13px] font-bold hover:bg-terracotta-100 transition-colors disabled:opacity-60"
+            >
+              {survivalLoading ? <Loader2 size={16} className="animate-spin" /> : <WifiOff size={16} className="shrink-0" />}
+              {survivalLoading ? 'Packing…' : '📴 Offline Survival Pack'}
+            </button>
+            {survivalMsg && (
+              <p className="mt-1.5 text-[11.5px] text-terracotta-600 text-center break-words">{survivalMsg}</p>
+            )}
+          </div>
 
           {/* Adaptive GPS tracking */}
           <section className="rounded-xl border border-ink-200 bg-white p-3">

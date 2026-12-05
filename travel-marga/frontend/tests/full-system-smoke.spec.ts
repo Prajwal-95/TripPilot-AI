@@ -248,6 +248,17 @@ async function installMocks(page: any) {
   await json(page, t('meetup'), meetupActive);
   await json(page, t('local-food/generate'), localFoodGuide);
   await json(page, t('timing-advisor/analyze'), timingAdvisor);
+  // Offline Zero-Signal Survival Pack (.html attachment).
+  await page.route(`**/api/v1/trips/${TRIP_ID}/survival-pack`, async (route: Route) => {
+    await route.fulfill({
+      status: 200,
+      contentType: 'text/html; charset=utf-8',
+      headers: {
+        'content-disposition': 'attachment; filename="mumbai-long-weekend-offline-survival-pack.html"',
+      },
+      body: '<!doctype html><html><head><meta charset="utf-8"><title>Offline Survival Pack</title></head><body><h1>Mumbai Long Weekend</h1><p>Offline Zero-Signal Survival Pack</p></body></html>',
+    });
+  });
   await json(page, t('split'), expenseSummary);
   await json(page, t('split/settle'), {});
   await json(page, t('settlement'), { trip_id: TRIP_ID, net_balances: {}, transfers: [] });
@@ -344,6 +355,14 @@ for (const vp of VIEWPORTS) {
       await expect(page.getByRole('link', { name: 'View Full Day Route' }).first()).toBeVisible();
       await expect(page.getByRole('button', { name: /Export Calendar/ }).first()).toBeVisible();
       await expect(page.getByRole('button', { name: /Save PDF/ }).first()).toBeVisible();
+      // --- Offline Zero-Signal Survival Pack (one-click .html download) ---
+      const survivalBtn = page.getByRole('button', { name: /Offline Survival Pack/ }).first();
+      await expect(survivalBtn).toBeVisible();
+      const downloadPromise = page.waitForEvent('download');
+      await survivalBtn.click();
+      const download = await downloadPromise;
+      expect(download.suggestedFilename()).toBe('mumbai-long-weekend-offline-survival-pack.html');
+      await expect(page.getByText(/Offline Survival Pack saved!/).first()).toBeVisible();
       // Google Maps external links present on activity cards.
       expect(await page.locator('a[href*="google.com/maps"]').count()).toBeGreaterThan(0);
 
@@ -363,6 +382,8 @@ for (const vp of VIEWPORTS) {
       // --- Live Trip Mode (Simulate Delay + Show Cab Driver) ---
       await page.getByRole('button', { name: /Live Trip Mode/ }).first().click();
       await expect(page.getByText('One-Tap Check-In').first()).toBeVisible();
+      // Offline Survival Pack export is also available inside Live Trip Mode.
+      await expect(page.getByRole('button', { name: /Offline Survival Pack/ }).first()).toBeVisible();
       await page.getByRole('button', { name: /Simulate Delay|Re-Optimize Now/ }).first().click();
       await expect(page.getByText('Adjusted Plan Preview').first()).toBeVisible({ timeout: 8000 });
       await page.getByRole('button', { name: /Close preview/ }).click();

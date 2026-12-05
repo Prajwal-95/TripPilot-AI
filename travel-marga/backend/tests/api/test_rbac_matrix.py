@@ -746,6 +746,8 @@ MATRIX = [
     ("POST", "/local-food/generate", {"dietary": "all"}, _CHAT_READ),
     # 151. POST analyze a day's golden-hour / crowd / heat timing (MEMBER+; 200)
     ("POST", "/timing-advisor/analyze", {"day_number": 1}, _CHAT_READ),
+    # 152. GET offline zero-signal survival pack (MEMBER+; 200, HTML attachment)
+    ("GET", "/survival-pack", None, _CHAT_READ),
 ]
 
 

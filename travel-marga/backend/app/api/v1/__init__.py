@@ -126,6 +126,10 @@ router.include_router(local_food_router, prefix="/trips", tags=["local-food"])
 from app.api.v1.timing_advisor import router as timing_advisor_router
 router.include_router(timing_advisor_router, prefix="/trips", tags=["timing-advisor"])
 
+# Offline Zero-Signal Survival Pack exporter (members only, zero migrations)
+from app.api.v1.survival_pack import router as survival_pack_router
+router.include_router(survival_pack_router, prefix="/trips", tags=["survival-pack"])
+
 # Phase A: Presence (mounted under /trips below)
 from app.api.v1 import presence
 

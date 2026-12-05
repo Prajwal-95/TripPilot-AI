@@ -880,6 +880,53 @@ class ApiClient {
     return this.request<LiveWeatherResponse>(`/trips/${tripId}/live-weather`);
   }
 
+  // ---- Offline Zero-Signal Survival Pack (.html export, members only) ----
+  /**
+   * Fetch the self-contained offline survival pack and trigger a clean browser
+   * download. Returns the downloaded filename (for a confirmation toast).
+   *
+   * The endpoint returns ``text/html`` as an attachment; we bypass the JSON
+   * ``request`` helper and read the raw blob so the file downloads intact.
+   */
+  async downloadSurvivalPack(tripId: string, slugSource?: string): Promise<string> {
+    const headers: Record<string, string> = {};
+    const token = await this.waitForAuthToken();
+    if (token) headers['Authorization'] = `Bearer ${token}`;
+
+    const response = await fetch(
+      `${API_BASE_URL}/trips/${tripId}/survival-pack`,
+      { headers, credentials: 'include' },
+    );
+
+    if (!response.ok) {
+      const errorData = await response.json().catch(() => ({}));
+      const detail = errorData?.detail ?? `Request failed with status ${response.status}`;
+      throw new ApiError(typeof detail === 'string' ? detail : 'Failed to export survival pack', response.status);
+    }
+
+    // Prefer the server-provided filename, but fall back to a client-side slug
+    // (cross-origin Content-Disposition is not always exposed to JS).
+    const disposition = response.headers.get('content-disposition') || '';
+    const match = disposition.match(/filename="?([^"]+)"?/i);
+    const slug = (slugSource || tripId)
+      .toLowerCase()
+      .trim()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-+|-+$/g, '') || 'trip';
+    const filename = match?.[1] || `${slug}-offline-survival-pack.html`;
+
+    const blob = await response.blob();
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement('a');
+    anchor.href = url;
+    anchor.download = filename;
+    document.body.appendChild(anchor);
+    anchor.click();
+    document.body.removeChild(anchor);
+    URL.revokeObjectURL(url);
+    return filename;
+  }
+
   // ---- AI Trip Story & Social Caption Generator (members only) ----
   async generateTripStory(
     tripId: string,

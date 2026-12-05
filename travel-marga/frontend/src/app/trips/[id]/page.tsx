@@ -49,6 +49,7 @@ import {
   ShieldCheck,
   UtensilsCrossed,
   Sun,
+  WifiOff,
 } from 'lucide-react'
 import { InteractiveMap } from '@/components/workspace/interactive-map'
 import { googleMapsUrl, hasCoordinates } from '@/lib/maps'
@@ -617,7 +618,8 @@ export default function TripDetailPage() {
   const [saveStatus, setSaveStatus] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle')
   const saveTimeoutRef = useRef<NodeJS.Timeout | null>(null)
   const pendingChangesRef = useRef(false)
-  const [exportToast, setExportToast] = useState<{ message: string; type: 'ics' | 'pdf' } | null>(null)
+  const [exportToast, setExportToast] = useState<{ message: string; type: 'ics' | 'pdf' | 'offline' } | null>(null)
+  const [survivalLoading, setSurvivalLoading] = useState(false)
 
   // Auth + community invite state
   const { user } = useAuth()
@@ -1144,6 +1146,26 @@ export default function TripDetailPage() {
     }
   }, [trip, groupPreference])
 
+  const handleDownloadSurvivalPack = useCallback(async () => {
+    if (!trip) return
+    setSurvivalLoading(true)
+    try {
+      await api.downloadSurvivalPack(trip.id, trip.title)
+      setExportToast({
+        message: 'Offline Survival Pack saved! Opens in Airplane Mode with zero internet.',
+        type: 'offline',
+      })
+    } catch (err) {
+      setExportToast({
+        message: err instanceof Error ? err.message : 'Failed to export Offline Survival Pack',
+        type: 'offline',
+      })
+    } finally {
+      setTimeout(() => setExportToast(null), 3500)
+      setSurvivalLoading(false)
+    }
+  }, [trip])
+
   if (loading) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-canvas">
@@ -1360,6 +1382,25 @@ export default function TripDetailPage() {
                   >
                     <Printer size={16} /> Save PDF
                   </Button>
+                  {trip && user && ['owner', 'host', 'editor', 'member'].includes(trip.caller_role ?? '') && (
+                    <Button
+                      onClick={handleDownloadSurvivalPack}
+                      variant="outline"
+                      size="sm"
+                      className="flex-shrink-0 border-terracotta-200 text-terracotta-700 hover:bg-terracotta-50"
+                      disabled={survivalLoading}
+                    >
+                      {survivalLoading ? (
+                        <span className="flex items-center gap-1.5">
+                          <Loader2 className="w-4 h-4 animate-spin" /> Packing…
+                        </span>
+                      ) : (
+                        <span className="flex items-center gap-1.5">
+                          <WifiOff size={16} /> Offline Survival Pack
+                        </span>
+                      )}
+                    </Button>
+                  )}
                   {trip && user && trip.owner_id === user.id && (
                     <Button
                       onClick={handlePostInvite}
@@ -1549,6 +1590,11 @@ export default function TripDetailPage() {
                 <>
                   <CalendarPlus className="w-4 h-4 text-forest-500" />
                   <span className="text-forest-600">{exportToast.message}</span>
+                </>
+              ) : exportToast.type === 'offline' ? (
+                <>
+                  <WifiOff className="w-4 h-4 text-terracotta-500" />
+                  <span className="text-terracotta-600">{exportToast.message}</span>
                 </>
               ) : (
                 <>

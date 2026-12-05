@@ -24,6 +24,8 @@ Universal mock fallbacks in `src/lib/mock-data.ts` ensure the app runs cleanly w
 - Graceful degradation when network fails
 - Zero-config CI/CD preview deployments
 
+- **📴 Offline Zero-Signal Survival Pack Exporter** — one click downloads a single, self-contained `.html` file (`{trip-slug}-offline-survival-pack.html`) with **zero external network dependencies** (all CSS + lightweight vanilla JS inlined; no external fonts/CDNs/images). It opens in <50ms in any phone browser in **Airplane Mode / Zero Signal** and bundles the trip overview + approved co-traveler roster, destination-aware tap-to-call emergency helplines, the active pinned meetup spot, full-screen high-contrast "Show Cab Driver" cards, the complete day-by-day itinerary (priority badges, coordinates, notes, offline day-filter tabs, and a Print / Save Pocket Wallet Card button), and a packing & group-gear snapshot. **Zero database migrations** — assembled entirely from existing tables (`GET /api/v1/trips/{trip_id}/survival-pack`, members only).
+
 ### Feature Distribution Map
 | Layer | Location | Examples |
 |-------|----------|----------|
@@ -138,6 +140,7 @@ Travel Marga includes a production-grade WebSocket gateway that powers live coll
 |---------|-----------|---------|
 | Header → Safety | `SafetyDrawer` | Emergency dialers (112, local), GPS broadcast, translated allergy cards, hospital/embassy directory |
 | Header → Pocket Guide | `OfflineGuideModal` | Print-optimized 2-page foldout: local script addresses, emergency phrases, maps |
+| Header → Offline Pack | `Offline Survival Pack` exporter | One-click download of a single self-contained `.html` (`{trip-slug}-offline-survival-pack.html`) with **zero external dependencies** (all CSS + vanilla JS inlined, no CDNs/fonts) — opens in Airplane Mode with the trip overview, co-traveler roster, tap-to-call emergency helplines, pinned meetup spot, full-screen high-contrast "Show Cab Driver" cards, day-by-day itinerary with priority badges + offline day tabs, and a packing/gear snapshot |
 | Header → Activity Log | `AuditFeedModal` | Full audit trail: edits, votes, expense adds, member joins |
 | Itinerary → Delay | `DelayCascadeModal` | Transport delay auto-rebalancer: missed/delayed/OK conflicts + suggested plan |
 | Map → Audio Guide | `AudioGuide` | Web Speech API hands-free sightseeing narration, offline cache |
