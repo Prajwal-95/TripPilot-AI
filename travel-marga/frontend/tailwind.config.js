@@ -9,19 +9,61 @@ module.exports = {
   theme: {
     extend: {
       colors: {
-        // Travel Marga brand tokens — cool, high-contrast, restrained.
+        // Travel Marga coastal palette — Deep Ocean Navy canvas, Marine Slate
+        // cards, Ocean Blue accents, Sandy Beach highlights, Emerald nature
+        // states, and Coral sunset CTAs.
         marga: {
-          canvas: '#FAFAFA',
-          surface: '#FFFFFF',
-          line: '#E2E8F0',
-          navy: '#1E293B',
-          teal: '#0D9488',
-          'teal-soft': '#F0FDFA',
-          coral: '#E85D44',
-          'coral-dark': '#D24E36',
-          muted: '#64748B',
+          canvas: '#081B2D',
+          surface: '#0F314D',
+          line: 'rgba(125, 211, 252, 0.16)',
+          navy: '#0B253C',
+          teal: '#0284C7',
+          'teal-soft': '#082F49',
+          coral: '#F43F5E',
+          'coral-dark': '#E11D48',
+          muted: '#A9C1D6',
         },
-        canvas: '#FAF7F2',
+        canvas: '#081B2D',
+        // Ocean Blue — primary interactive accent (links, active tabs, routes).
+        ocean: {
+          50: '#F0F9FF',
+          100: '#E0F2FE',
+          200: '#BAE6FD',
+          300: '#7DD3FC',
+          400: '#38BDF8',
+          500: '#0EA5E9',
+          600: '#0284C7',
+          700: '#0369A1',
+          800: '#075985',
+          900: '#0C4A6E',
+          950: '#082F49',
+        },
+        // Emerald Green — nature, safety & verified states.
+        emerald: {
+          50: '#ECFDF5',
+          100: '#D1FAE5',
+          200: '#A7F3D0',
+          300: '#6EE7B7',
+          400: '#34D399',
+          500: '#10B981',
+          600: '#059669',
+          700: '#047857',
+          800: '#065F46',
+          900: '#064E3B',
+        },
+        // Coral / Sunset Red — primary CTAs, urgency & highlights.
+        coral: {
+          50: '#FFF1F2',
+          100: '#FFE4E6',
+          200: '#FECDD3',
+          300: '#FDA4AF',
+          400: '#FB7185',
+          500: '#F43F5E',
+          600: '#E11D48',
+          700: '#BE123C',
+          800: '#9F1239',
+          900: '#881337',
+        },
         sand: {
           25: '#FFFDF9',
           50: '#FAF7F2',
@@ -32,27 +74,31 @@ module.exports = {
           500: '#A99782',
           600: '#7F705F',
         },
+        // forest is an alias of emerald so legacy ``forest-*`` utilities render
+        // as coastal emerald without touching every component.
         forest: {
-          50: '#E7F4F1',
-          100: '#CDEBE4',
-          200: '#9EDBD0',
-          300: '#5FC8B9',
-          400: '#14B8A6',
-          500: '#0F766E',
-          600: '#0B5D57',
-          700: '#0A4B46',
-          800: '#083B37',
+          50: '#ECFDF5',
+          100: '#D1FAE5',
+          200: '#A7F3D0',
+          300: '#6EE7B7',
+          400: '#34D399',
+          500: '#10B981',
+          600: '#059669',
+          700: '#047857',
+          800: '#065F46',
         },
+        // terracotta is an alias of coral so legacy ``terracotta-*`` utilities
+        // (buttons, badges) render as coastal coral.
         terracotta: {
-          50: '#FCF0EA',
-          100: '#F5D9CD',
-          200: '#EEBDA9',
-          300: '#E99B7F',
-          400: '#E06D44',
-          450: '#D4623B',
-          500: '#C85A32',
-          600: '#A94825',
-          700: '#87371D',
+          50: '#FFF1F2',
+          100: '#FFE4E6',
+          200: '#FECDD3',
+          300: '#FDA4AF',
+          400: '#FB7185',
+          450: '#F43F5E',
+          500: '#F43F5E',
+          600: '#E11D48',
+          700: '#BE123C',
         },
         ink: {
           50: '#F7F3ED',
@@ -70,21 +116,21 @@ module.exports = {
           200: '#DFD8CD',
           100: '#EFEAE2',
         },
-        // Warning shades reuse the terracotta family so the palette stays
-        // strictly brand-coloured rather than introducing a fourth hue.
+        // Warning shades reuse the coral family so the palette stays strictly
+        // brand-coloured rather than introducing a fourth hue.
         amber: {
-          50: '#FCF0EA',
-          100: '#F5D9CD',
-          500: '#C85A32',
-          600: '#A94825',
+          50: '#FFF1F2',
+          100: '#FFE4E6',
+          500: '#F43F5E',
+          600: '#E11D48',
         },
         sage: {
-          50: '#E7F4F1',
+          50: '#ECFDF5',
         },
         border: {
-          subtle: '#ECE5D8',
-          soft: '#E2D9C8',
-          accent: '#F3ECE0',
+          subtle: 'rgba(125, 211, 252, 0.16)',
+          soft: 'rgba(125, 211, 252, 0.24)',
+          accent: 'rgba(247, 235, 213, 0.22)',
         },
       },
       fontFamily: {

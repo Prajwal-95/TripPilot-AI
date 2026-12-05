@@ -747,6 +747,28 @@ class ApiClient {
     });
   }
 
+  // ---- Activity reactions & star ratings (/activities/{id}/...) ----
+  async toggleActivityReaction(
+    activityId: string,
+    reaction: string
+  ): Promise<{ toggled: string; reaction: string }> {
+    return this.request<{ toggled: string; reaction: string }>(
+      `/activities/${activityId}/reactions`,
+      { method: 'POST', body: JSON.stringify({ reaction }) }
+    );
+  }
+
+  async rateActivity(
+    activityId: string,
+    rating: number,
+    reviewNote?: string
+  ): Promise<{ id: string; activity_id: string; rating: number; review_note: string | null }> {
+    return this.request(`/activities/${activityId}/ratings`, {
+      method: 'POST',
+      body: JSON.stringify({ rating, review_note: reviewNote ?? null }),
+    });
+  }
+
   // ---- AI Smart Packing List & Shared Group Checklist (/packing) ----
   async getTripPackingList(tripId: string): Promise<TripPackingList> {
     return this.request<TripPackingList>(`/trips/${tripId}/packing`);

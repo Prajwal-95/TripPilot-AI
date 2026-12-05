@@ -1257,6 +1257,11 @@ export default function TripDetailPage() {
 
   const availableDays = dayList.map(d => ({ id: d.id, label: `Day ${d.day_index}${d.theme ? ` – ${d.theme}` : ''}` }))
 
+  const memberRole = trip?.caller_role ?? ''
+  const isMember = ['owner', 'host', 'editor', 'member'].includes(memberRole)
+  const isOwner = !!trip && !!user && trip.owner_id === user.id
+  const canEditTrip = ['owner', 'host', 'editor'].includes(memberRole)
+
   return (
     <div className="min-h-screen bg-canvas">
       <DndContext
@@ -1274,204 +1279,214 @@ export default function TripDetailPage() {
             <ArrowLeft size={16} /> Back to Dashboard
           </Link>
 
-          <header className="mb-8">
-            <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4">
-              <div className="min-w-0">
-                <h1 className="font-serif text-3xl sm:text-4xl font-bold text-ink-900 leading-tight">
-                  {trip.title}
-                </h1>
-                <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 text-sm text-ink-600">
-                  <span className="inline-flex items-center gap-1.5">
-                    <MapPin size={15} className="text-terracotta-500" />
-                    {trip.destination}
-                  </span>
-                  <span className="inline-flex items-center gap-1.5">
-                    <Calendar size={15} className="text-terracotta-500" />
-                    {formatDateRange(trip.start_date, trip.end_date)}
-                  </span>
-                  <span className="inline-flex items-center gap-1.5">
-                    <Users size={15} className="text-terracotta-500" />
-                    {trip.travelers} traveler{trip.travelers === 1 ? '' : 's'}
-                  </span>
-                  <span className="inline-flex items-center gap-1.5">
-                    <Wallet size={15} className="text-terracotta-500" />
-                    {formatCost(trip.budget_minor, trip.currency)} budget
-                  </span>
-                  {styleLabel ? (
-                    <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-terracotta-50 text-terracotta-700 border border-terracotta-100 text-xs font-semibold">
-                      <Sparkles size={12} /> {styleLabel} trip style
+          <header className="mb-6">
+            <div className="glass-card p-5 sm:p-6">
+              <div className="flex flex-col lg:flex-row lg:items-start lg:justify-between gap-6">
+                {/* Left column — title + trip meta */}
+                <div className="min-w-0 flex-1">
+                  <h1 className="font-serif text-3xl sm:text-4xl font-bold text-ink-900 leading-tight">
+                    {trip.title}
+                  </h1>
+                  <div className="mt-3 flex flex-wrap items-center gap-2 text-sm">
+                    <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-ocean-500/10 border border-ocean-400/20 text-ocean-200">
+                      <MapPin size={14} className="text-ocean-300" /> {trip.destination}
                     </span>
-                  ) : null}
+                    <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-ocean-500/10 border border-ocean-400/20 text-ocean-200">
+                      <Calendar size={14} className="text-ocean-300" /> {formatDateRange(trip.start_date, trip.end_date)}
+                    </span>
+                    <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-ocean-500/10 border border-ocean-400/20 text-ocean-200">
+                      <Users size={14} className="text-ocean-300" /> {trip.travelers} traveler{trip.travelers === 1 ? '' : 's'}
+                    </span>
+                    <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-500/10 border border-emerald-400/20 text-emerald-200">
+                      <Wallet size={14} className="text-emerald-300" /> {formatCost(trip.budget_minor, trip.currency)}
+                    </span>
+                    {styleLabel ? (
+                      <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-sand-100/10 border border-sand-300/30 text-sand-200 text-xs font-semibold">
+                        <Sparkles size={12} className="text-sand-300" /> {styleLabel} trip style
+                      </span>
+                    ) : null}
+                  </div>
                 </div>
-              </div>
-              <div className="flex flex-col sm:items-end gap-3">
-                {trip && user && ['owner', 'host', 'editor', 'member'].includes(trip.caller_role ?? '') && (
-                  <Button
-                    variant="secondary"
-                    size="sm"
-                    onClick={() => setLiveModeOpen(true)}
-                    className="flex-shrink-0"
-                  >
-                    <ShieldAlert size={16} /> Live Trip Mode
-                  </Button>
-                )}
-                {trip && user && ['owner', 'host', 'editor', 'member'].includes(trip.caller_role ?? '') && (
-                  <Button
-                    variant="secondary"
-                    size="sm"
-                    onClick={() => setStoryOpen(true)}
-                    className="flex-shrink-0"
-                  >
-                    <Sparkles size={16} /> Trip Story &amp; Captions
-                  </Button>
-                )}
-                {trip && user && ['owner', 'host', 'editor', 'member'].includes(trip.caller_role ?? '') && (
-                  <Button
-                    variant="secondary"
-                    size="sm"
-                    onClick={() => setSafetyBriefingOpen(true)}
-                    className="flex-shrink-0"
-                  >
-                    <ShieldCheck size={16} /> Safety &amp; Scam Guide
-                  </Button>
-                )}
-                {trip && user && ['owner', 'host', 'editor', 'member'].includes(trip.caller_role ?? '') && (
-                  <Button
-                    variant="secondary"
-                    size="sm"
-                    onClick={() => { setLocalFoodDay(null); setLocalFoodOpen(true); }}
-                    className="flex-shrink-0"
-                  >
-                    <UtensilsCrossed size={16} /> Local Food
-                  </Button>
-                )}
-                {trip && user && ['owner', 'host', 'editor', 'member'].includes(trip.caller_role ?? '') && (dayList ?? []).length > 0 && (
-                  <Button
-                    variant="secondary"
-                    size="sm"
-                    onClick={() => { setTimingAdvisorDay(dayList[0]?.day_index ?? 1); setTimingAdvisorOpen(true); }}
-                    className="flex-shrink-0"
-                  >
-                    <Sun size={16} /> Crowd-Beat &amp; Golden Hour
-                  </Button>
-                )}
-              {(dayList ?? []).length > 0 ? (
-                <div className="flex flex-col sm:flex-row sm:items-center sm:flex-wrap gap-3">
-                  {paceSelector}
-                  <RoleGate role={trip.caller_role ?? 'owner'} required={['owner', 'editor']}>
-                    <Button
-                      onClick={handleGenerate}
-                      disabled={isGenerating}
-                      variant="secondary"
-                      className="flex-shrink-0"
-                    >
-                    {isGenerating ? (
-                      <span className="flex items-center gap-2">
-                        <Loader2 className="w-4 h-4 animate-spin" /> Regenerating…
-                      </span>
-                    ) : (
-                      <span className="flex items-center gap-2">
-                        <Sparkles className="w-4 h-4" /> Regenerate AI Plan
-                      </span>
+
+                {/* Right column — clean 2-row action grid */}
+                <div className="flex flex-col gap-3 lg:w-[440px] lg:shrink-0">
+                  {/* Row 1: AI & Live tools */}
+                  <div className="grid grid-cols-2 gap-2">
+                    {isMember && (
+                      <Button
+                        variant="secondary"
+                        size="sm"
+                        onClick={() => setLiveModeOpen(true)}
+                        className="justify-center bg-coral-500 hover:bg-coral-600 text-white border-coral-500"
+                      >
+                        <ShieldAlert size={16} /> Live Trip Mode
+                      </Button>
                     )}
-                  </Button>
-                  </RoleGate>
-                  <Button
-                    onClick={() => {
-                      if (!trip) return
-                      downloadTripIcs({ ...trip, days: dayList })
-                      setExportToast({ message: 'Calendar (.ics) exported', type: 'ics' })
-                      setTimeout(() => setExportToast(null), 3000)
-                    }}
-                    variant="outline"
-                    size="sm"
-                    className="flex-shrink-0"
-                    disabled={!trip || dayList.length === 0}
-                  >
-                    <CalendarPlus size={16} /> Export Calendar (.ics)
-                  </Button>
-                  <Button
-                    onClick={() => {
-                      window.print()
-                      setExportToast({ message: 'Print / Save PDF', type: 'pdf' })
-                      setTimeout(() => setExportToast(null), 3000)
-                    }}
-                    variant="outline"
-                    size="sm"
-                    className="flex-shrink-0"
-                    disabled={dayList.length === 0}
-                  >
-                    <Printer size={16} /> Save PDF
-                  </Button>
-                  {trip && user && ['owner', 'host', 'editor', 'member'].includes(trip.caller_role ?? '') && (
-                    <Button
-                      onClick={handleDownloadSurvivalPack}
-                      variant="outline"
-                      size="sm"
-                      className="flex-shrink-0 border-terracotta-200 text-terracotta-700 hover:bg-terracotta-50"
-                      disabled={survivalLoading}
-                    >
-                      {survivalLoading ? (
-                        <span className="flex items-center gap-1.5">
-                          <Loader2 className="w-4 h-4 animate-spin" /> Packing…
-                        </span>
-                      ) : (
-                        <span className="flex items-center gap-1.5">
-                          <WifiOff size={16} /> Offline Survival Pack
-                        </span>
+                    {isMember && (dayList ?? []).length > 0 && (
+                      <Button
+                        variant="secondary"
+                        size="sm"
+                        onClick={() => { setTimingAdvisorDay(dayList[0]?.day_index ?? 1); setTimingAdvisorOpen(true); }}
+                        className="justify-center"
+                      >
+                        <Sun size={16} /> Crowd-Beat &amp; Golden Hour
+                      </Button>
+                    )}
+                    {isMember && (
+                      <Button
+                        variant="secondary"
+                        size="sm"
+                        onClick={() => { setLocalFoodDay(null); setLocalFoodOpen(true); }}
+                        className="justify-center"
+                      >
+                        <UtensilsCrossed size={16} /> Local Food
+                      </Button>
+                    )}
+                    {isMember && (
+                      <Button
+                        variant="secondary"
+                        size="sm"
+                        onClick={() => setSafetyBriefingOpen(true)}
+                        className="justify-center"
+                      >
+                        <ShieldCheck size={16} /> Safety &amp; Scam Guide
+                      </Button>
+                    )}
+                    {isMember && (
+                      <Button
+                        variant="secondary"
+                        size="sm"
+                        onClick={() => setStoryOpen(true)}
+                        className="justify-center col-span-2"
+                      >
+                        <Sparkles size={16} /> Trip Story &amp; Captions
+                      </Button>
+                    )}
+                  </div>
+
+                  {/* Row 2: trip controls */}
+                  {(dayList ?? []).length > 0 && (
+                    <div className="flex flex-wrap items-center gap-2">
+                      {paceSelector}
+                      <RoleGate role={trip.caller_role ?? 'owner'} required={['owner', 'editor']}>
+                        <Button
+                          onClick={handleGenerate}
+                          disabled={isGenerating}
+                          variant="secondary"
+                          size="sm"
+                          className="flex-shrink-0"
+                        >
+                          {isGenerating ? (
+                            <span className="flex items-center gap-2">
+                              <Loader2 className="w-4 h-4 animate-spin" /> Regenerating…
+                            </span>
+                          ) : (
+                            <span className="flex items-center gap-2">
+                              <Sparkles className="w-4 h-4" /> Regenerate AI Plan
+                            </span>
+                          )}
+                        </Button>
+                      </RoleGate>
+                      {isOwner && (
+                        <Button
+                          onClick={handlePostInvite}
+                          variant="outline"
+                          size="sm"
+                          disabled={postingInvite || invitePosted}
+                          className="flex-shrink-0"
+                        >
+                          {postingInvite ? (
+                            <span className="flex items-center gap-1.5">
+                              <Loader2 className="w-3.5 h-3.5 animate-spin" /> Posting…
+                            </span>
+                          ) : invitePosted ? (
+                            <span className="flex items-center gap-1.5 text-emerald-300">
+                              <CheckCircle size={14} className="shrink-0" /> Posted!
+                            </span>
+                          ) : (
+                            <span className="flex items-center gap-1.5">
+                              <Share2 size={14} className="shrink-0" /> Post Invite to Community
+                            </span>
+                          )}
+                        </Button>
                       )}
-                    </Button>
-                  )}
-                  {trip && user && trip.owner_id === user.id && (
-                    <Button
-                      onClick={handlePostInvite}
-                      variant="outline"
-                      size="sm"
-                      disabled={postingInvite || invitePosted}
-                      className="flex-shrink-0"
-                    >
-                      {postingInvite ? (
-                        <span className="flex items-center gap-1.5">
-                          <Loader2 className="w-3.5 h-3.5 animate-spin" /> Posting…
-                        </span>
-                      ) : invitePosted ? (
-                        <span className="flex items-center gap-1.5 text-forest-600">
-                          <CheckCircle size={14} className="shrink-0" /> Posted!
-                        </span>
-                      ) : (
-                        <span className="flex items-center gap-1.5">
-                          <Share2 size={14} className="shrink-0" /> Post Invite to Community
-                        </span>
+                      {isOwner && !invitePosted && (
+                        <GroupPreferenceSelector
+                          value={groupPreference}
+                          onChange={setGroupPreference}
+                          disabled={postingInvite}
+                        />
                       )}
-                    </Button>
+                    </div>
                   )}
-                  {trip && user && trip.owner_id === user.id && !invitePosted && (
-                    <GroupPreferenceSelector
-                      value={groupPreference}
-                      onChange={setGroupPreference}
-                      disabled={postingInvite}
-                    />
+
+                  {/* Export group */}
+                  {(dayList ?? []).length > 0 && (
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="text-[11px] uppercase tracking-wider text-ink-400 font-semibold mr-1">Export</span>
+                      <Button
+                        onClick={() => {
+                          if (!trip) return
+                          downloadTripIcs({ ...trip, days: dayList })
+                          setExportToast({ message: 'Calendar (.ics) exported', type: 'ics' })
+                          setTimeout(() => setExportToast(null), 3000)
+                        }}
+                        variant="outline"
+                        size="sm"
+                        className="flex-shrink-0"
+                        disabled={!trip || dayList.length === 0}
+                      >
+                        <CalendarPlus size={16} /> Calendar .ics
+                      </Button>
+                      <Button
+                        onClick={() => {
+                          window.print()
+                          setExportToast({ message: 'Print / Save PDF', type: 'pdf' })
+                          setTimeout(() => setExportToast(null), 3000)
+                        }}
+                        variant="outline"
+                        size="sm"
+                        className="flex-shrink-0"
+                        disabled={dayList.length === 0}
+                      >
+                        <Printer size={16} /> Save PDF
+                      </Button>
+                      {isMember && (
+                        <Button
+                          onClick={handleDownloadSurvivalPack}
+                          variant="outline"
+                          size="sm"
+                          className="flex-shrink-0 border-emerald-400/30 text-emerald-200 hover:bg-emerald-500/10"
+                          disabled={survivalLoading}
+                        >
+                          {survivalLoading ? (
+                            <span className="flex items-center gap-1.5">
+                              <Loader2 className="w-4 h-4 animate-spin" /> Packing…
+                            </span>
+                          ) : (
+                            <span className="flex items-center gap-1.5">
+                              <WifiOff size={16} /> Offline Survival Pack
+                            </span>
+                          )}
+                        </Button>
+                      )}
+                    </div>
                   )}
                 </div>
-              ) : null}
               </div>
             </div>
           </header>
 
-          {/* Live destination weather + rain-aware day alerts (members only) */}
-          {trip && user && ['owner', 'host', 'editor', 'member'].includes(trip.caller_role ?? '') && (liveWeather || weatherLoading) && (
-            <div className="mb-6">
-              <TripWeatherCard weather={liveWeather} loading={weatherLoading} />
-            </div>
-          )}
-
-          {/* Meetup Point & Live Countdown pin (members only) */}
-          {trip && user && ['owner', 'host', 'editor', 'member'].includes(trip.caller_role ?? '') && (
-            <div className="mb-6">
+          {/* 2-column utility row: live weather + meetup pin */}
+          {trip && user && isMember && (
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 mb-6">
+              {(liveWeather || weatherLoading) && (
+                <TripWeatherCard weather={liveWeather} loading={weatherLoading} />
+              )}
               <MeetupPinBanner
                 tripId={trip.id}
                 destination={trip.destination}
-                canEdit={['owner', 'host', 'editor'].includes(trip.caller_role ?? '')}
+                canEdit={canEditTrip}
                 currentUserId={user.id}
                 stops={(dayList[0]?.activities ?? [])
                   .slice()

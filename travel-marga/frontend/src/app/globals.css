@@ -43,33 +43,37 @@
 }
 
 html.dark {
-  --canvas-bg: #121110;
-  --canvas-solid: #181615;
-  --surface-solid: #221F1D;
-  --surface-raised: rgba(34, 31, 29, 0.75);
-  --surface-soft: #2A2623;
-  --glass-border: rgba(255, 255, 255, 0.1);
-  --glass-glow: rgba(224, 109, 68, 0.14);
+  /* Coastal dark system: Deep Ocean Navy canvas, Marine Slate cards, Ocean
+     Blue accents, Sandy Beach headings, Emerald nature & Coral CTAs. */
+  --canvas-bg: #081B2D;
+  --canvas-solid: #0B253C;
+  --surface-solid: #0F314D;
+  --surface-raised: rgba(19, 60, 94, 0.72);
+  --surface-soft: #133C5E;
+  --glass-border: rgba(125, 211, 252, 0.16);
+  --glass-glow: rgba(56, 189, 248, 0.14);
 
-  --border-subtle: rgba(255, 255, 255, 0.1);
-  --border-soft: rgba(255, 255, 255, 0.14);
-  --border-accent: rgba(255, 255, 255, 0.06);
+  --border-subtle: rgba(125, 211, 252, 0.16);
+  --border-soft: rgba(125, 211, 252, 0.24);
+  --border-accent: rgba(247, 235, 213, 0.22);
 
-  --text-main: #F5F2EB;
-  --text-muted: #B7ADA2;
+  --text-main: #EAF2F8;
+  --text-heading: #F7EBD5;
+  --text-muted: #A9C1D6;
 
-  --brand-primary: #E06D44;
-  --brand-primary-bright: #C85A32;
-  --brand-primary-deep: #F08A66;
-  --brand-secondary: #14B8A6;
-  --brand-secondary-bright: #5FC8B9;
-  --brand-primary-tint: rgba(224, 109, 68, 0.16);
-  --brand-secondary-tint: rgba(20, 184, 166, 0.14);
+  --brand-primary: #F43F5E;
+  --brand-primary-bright: #FB7185;
+  --brand-primary-deep: #E11D48;
+  --brand-secondary: #10B981;
+  --brand-secondary-bright: #34D399;
+  --brand-ocean: #38BDF8;
+  --brand-primary-tint: rgba(244, 63, 94, 0.16);
+  --brand-secondary-tint: rgba(16, 185, 129, 0.16);
 
-  --shadow-subtle: 0 1px 3px 0 rgba(0, 0, 0, 0.3);
-  --shadow-elevated: 0 4px 14px 0 rgba(0, 0, 0, 0.36);
-  --shadow-card: 0 18px 40px rgba(0, 0, 0, 0.4);
-  --shadow-drawer: 0 20px 30px -5px rgba(0, 0, 0, 0.55);
+  --shadow-subtle: 0 1px 3px 0 rgba(0, 0, 0, 0.32);
+  --shadow-elevated: 0 4px 14px 0 rgba(0, 0, 0, 0.4);
+  --shadow-card: 0 18px 40px rgba(0, 0, 0, 0.45);
+  --shadow-drawer: 0 20px 30px -5px rgba(0, 0, 0, 0.6);
 }
 
 html {
@@ -211,7 +215,10 @@ html.dark .divide-ink-200 {
 }
 
 html.dark .text-ink-900,
-html.dark .text-ink-850,
+html.dark .text-ink-850 {
+  color: var(--text-heading);
+}
+
 html.dark .text-ink-800,
 html.dark .text-ink-700,
 html.dark .text-ink-650 {
@@ -238,6 +245,17 @@ html.dark .text-forest-600,
 html.dark .text-forest-700,
 html.dark .text-forest-800 {
   color: var(--brand-secondary-bright);
+}
+
+/* Ocean Blue accents (nav links, active tabs) brighten on the dark canvas. */
+html.dark .text-marga-teal,
+html.dark .text-teal-500,
+html.dark .text-teal-600,
+html.dark .text-teal-700,
+html.dark .text-ocean-500,
+html.dark .text-ocean-600,
+html.dark .text-ocean-700 {
+  color: var(--brand-ocean);
 }
 
 html.dark input:not([type='checkbox']):not([type='radio']),

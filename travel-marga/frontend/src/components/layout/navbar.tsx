@@ -34,13 +34,13 @@ export function Navbar({ className = '' }: { className?: string }) {
   return (
     <>
       <nav
-        className={`sticky top-0 z-[1000] w-full bg-white/85 dark:bg-[#181615]/85 backdrop-blur-md border-b border-ink-200 shadow-sm ${className}`}
+        className={`sticky top-0 z-[1000] w-full bg-white/85 dark:bg-[#0B253C]/85 backdrop-blur-md border-b border-ink-200 dark:border-ocean-400/15 shadow-sm ${className}`}
       >
         <div className="max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8">
           <div className="flex items-center justify-between h-16">
             {/* Logo */}
             <Link href={isAuthenticated ? '/dashboard' : '/'} className="flex items-center gap-2">
-              <div className="w-8 h-8 rounded-xl bg-terracotta-500 flex items-center justify-center text-white shadow-card">
+              <div className="w-8 h-8 rounded-xl bg-ocean-500 flex items-center justify-center text-white shadow-card">
                 <Compass size={18} />
               </div>
               <BrandWordmark compact subtitle={false} />
@@ -54,7 +54,7 @@ export function Navbar({ className = '' }: { className?: string }) {
                     <Link
                       key={link.href}
                       href={link.href}
-                      className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-sm font-medium text-ink-700 hover:bg-sand-100 hover:text-terracotta-600 transition-colors"
+                      className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-sm font-medium text-ink-700 dark:text-ink-200 hover:bg-ocean-500/10 hover:text-ocean-300 transition-colors"
                     >
                       {link.icon}
                       {link.label}
@@ -64,7 +64,7 @@ export function Navbar({ className = '' }: { className?: string }) {
                     <button
                       type="button"
                       onClick={() => setEditProfileOpen(true)}
-                      className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-sm font-medium text-ink-700 hover:bg-sand-100 hover:text-terracotta-600 transition-colors"
+                      className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-sm font-medium text-ink-700 dark:text-ink-200 hover:bg-ocean-500/10 hover:text-ocean-300 transition-colors"
                     >
                       <User size={16} /> Traveler Profile
                     </button>
@@ -127,13 +127,13 @@ export function Navbar({ className = '' }: { className?: string }) {
           aria-hidden="true"
         />
         <aside
-          className="fixed inset-y-0 right-0 z-[1002] w-full max-w-xs bg-white dark:bg-[#181615] border-l border-ink-200 shadow-card p-6"
+          className="fixed inset-y-0 right-0 z-[1002] w-full max-w-xs bg-white dark:bg-[#0B253C] border-l border-ink-200 dark:border-ocean-400/15 shadow-card p-6"
           aria-label="Navigation menu"
           aria-hidden={!mobileMenuOpen}
         >
           <div className="flex items-center justify-between mb-6">
             <div className="flex items-center gap-2">
-              <div className="w-8 h-8 rounded-xl bg-terracotta-500 flex items-center justify-center text-white shadow-card">
+              <div className="w-8 h-8 rounded-xl bg-ocean-500 flex items-center justify-center text-white shadow-card">
                 <Compass size={18} />
               </div>
               <BrandWordmark compact subtitle={false} />

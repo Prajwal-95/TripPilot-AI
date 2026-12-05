@@ -1,4 +1,7 @@
-﻿import { useState } from 'react';
+﻿'use client';
+
+import { useState } from 'react';
+import { api } from '@/lib/api-client';
 
 export function RatingStars({
   activityId,
@@ -9,9 +12,24 @@ export function RatingStars({
 }) {
   const [rating, setRating] = useState(initialRating);
   const [hover, setHover] = useState(0);
+  const [saving, setSaving] = useState(false);
 
   const stars = [1, 2, 3, 4, 5];
   const displayRating = hover || rating;
+
+  const submit = async (star: number) => {
+    if (saving) return;
+    const previous = rating;
+    setRating(star);
+    setSaving(true);
+    try {
+      await api.rateActivity(activityId, star);
+    } catch {
+      setRating(previous); // roll back on failure
+    } finally {
+      setSaving(false);
+    }
+  };
 
   return (
     <div
@@ -25,9 +43,13 @@ export function RatingStars({
           type="button"
           onMouseEnter={() => setHover(star)}
           onMouseLeave={() => setHover(0)}
-          onClick={() => setRating(star)}
+          onClick={(e) => {
+            e.stopPropagation();
+            void submit(star);
+          }}
+          disabled={saving}
           aria-pressed={rating === star}
-          className="p-0.5 transition-transform hover:scale-110 focus:outline-none"
+          className="p-0.5 transition-transform hover:scale-110 focus:outline-none disabled:opacity-60"
         >
           <svg
             width="14"
@@ -44,8 +66,9 @@ export function RatingStars({
           </svg>
         </button>
       ))}
-      <span className="ml-1.5 text-[11px] text-ink-500">{rating || 0}</span>
+      <span className="ml-1.5 text-[11px] text-ink-300 tabular-nums">
+        {saving ? '…' : rating || 0}
+      </span>
     </div>
   );
 }
-

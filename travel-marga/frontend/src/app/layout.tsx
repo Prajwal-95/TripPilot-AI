@@ -21,7 +21,7 @@ export default function RootLayout({
             wrong canvas. The provider keeps this class in sync afterwards. */}
         <script
           dangerouslySetInnerHTML={{
-            __html: `(function(){try{var t=localStorage.getItem('travel-marga-theme');var d=t==='dark'||(!t&&window.matchMedia('(prefers-color-scheme: dark)').matches);document.documentElement.classList.toggle('dark',d);document.documentElement.style.colorScheme=d?'dark':'light';}catch(e){}})();`,
+            __html: `(function(){try{var t=localStorage.getItem('travel-marga-theme');var d=t!=='light';document.documentElement.classList.toggle('dark',d);document.documentElement.style.colorScheme=d?'dark':'light';}catch(e){}})();`,
           }}
         />
         <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -31,7 +31,7 @@ export default function RootLayout({
           rel="stylesheet"
         />
       </head>
-      <body className="h-full overflow-y-auto bg-canvas text-ink-900 selection:bg-terracotta-100 selection:text-forest-600 no-overflow-x">
+      <body className="h-full overflow-y-auto selection:bg-terracotta-100 selection:text-forest-600 no-overflow-x">
         <ThemeProvider>
           <LocaleProvider>
             <AuthProvider>{children}</AuthProvider>
