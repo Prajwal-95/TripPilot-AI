@@ -5,11 +5,12 @@ from __future__ import annotations
 from datetime import date
 from enum import StrEnum
 
-from sqlalchemy import Boolean, Date, Enum, Index, Integer, String, Text
+from sqlalchemy import Boolean, Date, Index, Integer, String, Text
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.models.base import (
     Base,
+    enum_type,
     fk_column,
     id_column,
     ts_column,
@@ -39,7 +40,7 @@ class DocumentVault(Base):
     trip_id: Mapped[str] = fk_column("trips.id")
     user_id: Mapped[str] = fk_column("users.id")
     document_type: Mapped[DocumentType] = mapped_column(
-        Enum(DocumentType, name="document_type"), nullable=False, default=DocumentType.OTHER
+        enum_type(DocumentType), nullable=False, default=DocumentType.OTHER
     )
     title: Mapped[str] = mapped_column(String(255), nullable=False)
     document_number_masked: Mapped[str | None] = mapped_column(String(64), nullable=True)

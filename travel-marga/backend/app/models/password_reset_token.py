@@ -6,6 +6,7 @@ invalidates any previous unexpired token for the same email.
 """
 
 from __future__ import annotations
+from sqlalchemy import Uuid
 
 from datetime import UTC, datetime, timedelta
 
@@ -19,7 +20,7 @@ class PasswordResetToken(Base):
     __tablename__ = "password_reset_tokens"
 
     id: Mapped[str] = id_column()
-    user_id: Mapped[str] = mapped_column(String(36), index=True, nullable=False)
+    user_id: Mapped[str] = mapped_column(Uuid(as_uuid=False), index=True, nullable=False)
     token_hash: Mapped[str] = mapped_column(String(64), unique=True, index=True, nullable=False)
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)

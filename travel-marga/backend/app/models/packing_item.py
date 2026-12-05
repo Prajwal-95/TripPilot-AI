@@ -1,6 +1,7 @@
 """Shared packing checklist items for a trip."""
 
 from __future__ import annotations
+from sqlalchemy import Uuid
 
 import sqlalchemy as sa
 from sqlalchemy import Boolean, ForeignKey, Integer, String, Text
@@ -20,21 +21,21 @@ class PackingItem(Base):
 
     id: Mapped[str] = id_column()
     trip_id: Mapped[str] = mapped_column(
-        String(36), ForeignKey("trips.id", ondelete="CASCADE"), index=True, nullable=False
+        Uuid(as_uuid=False), ForeignKey("trips.id", ondelete="CASCADE"), index=True, nullable=False
     )
     name: Mapped[str] = mapped_column(String(200), nullable=False)
     category: Mapped[str] = mapped_column(String(64), nullable=False, default="General")
     quantity: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
     assigned_to: Mapped[str | None] = mapped_column(
-        String(36), ForeignKey("users.id", ondelete="SET NULL"), nullable=True
+        Uuid(as_uuid=False), ForeignKey("users.id", ondelete="SET NULL"), nullable=True
     )
     is_packed: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     packed_by: Mapped[str | None] = mapped_column(
-        String(36), ForeignKey("users.id", ondelete="SET NULL"), nullable=True
+        Uuid(as_uuid=False), ForeignKey("users.id", ondelete="SET NULL"), nullable=True
     )
     packed_at: Mapped[object | None] = ts_nullable_column()
     created_by: Mapped[str] = mapped_column(
-        String(36), ForeignKey("users.id", ondelete="CASCADE"), nullable=False
+        Uuid(as_uuid=False), ForeignKey("users.id", ondelete="CASCADE"), nullable=False
     )
     created_at = created_at_column()
     updated_at = updated_at_column()

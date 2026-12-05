@@ -1,20 +1,12 @@
 ﻿'use client'
 
 import { Suspense, useEffect, useRef, useState } from 'react'
+import Link from 'next/link'
 import { useAuth } from '@/context/auth-context'
-import { useRouter, useSearchParams } from 'next/navigation'
+import { useSearchParams } from 'next/navigation'
 import { LoginForm } from '@/components/login/LoginForm'
 
 export default function LoginPage() {
-  const { isAuthenticated, isLoading } = useAuth()
-  const router = useRouter()
-
-  useEffect(() => {
-    if (!isLoading && isAuthenticated) {
-      router.replace('/dashboard')
-    }
-  }, [isAuthenticated, isLoading, router])
-
   return (
     <Suspense fallback={<div className="h-screen flex items-center justify-center bg-white">Loading...</div>}>
       <LoginPageContent />
@@ -23,7 +15,7 @@ export default function LoginPage() {
 }
 
 function LoginPageContent() {
-  const router = useRouter();
+  const { isAuthenticated, user } = useAuth();
   const searchParams = useSearchParams();
   const fromLogout = searchParams.get('from') === 'logout';
   const videoRef = useRef<HTMLVideoElement>(null);
@@ -131,6 +123,19 @@ function LoginPageContent() {
       >
         <div className="w-full max-w-[420px] overflow-hidden rounded-xl border border-#ECE5D8 bg-white shadow-card">
           <div className="h-1.5 w-full bg-[#F3ECE0]" />
+          {isAuthenticated && (
+            <div className="flex items-center justify-between gap-2 border-b border-#ECE5D8 bg-sand-50 px-4 py-2.5 text-xs">
+              <span className="truncate text-ink-600">
+                Signed in as <span className="font-semibold text-ink-900">{user?.display_name || user?.email}</span>
+              </span>
+              <Link
+                href="/dashboard"
+                className="shrink-0 rounded-lg bg-forest-500 px-2.5 py-1 font-semibold text-white hover:bg-forest-600"
+              >
+                Go to Dashboard
+              </Link>
+            </div>
+          )}
           <div className="p-6 md:p-7">
             <Suspense fallback={<div className="mx-auto h-8 w-8 animate-pulse rounded-full bg-terracotta-500" />}>
               <LoginForm />

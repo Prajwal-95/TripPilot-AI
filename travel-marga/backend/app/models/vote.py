@@ -1,6 +1,7 @@
 """Democratic activity voting (+1 / -1)."""
 
 from __future__ import annotations
+from sqlalchemy import Uuid
 
 import sqlalchemy as sa
 from sqlalchemy import BigInteger, Integer, String
@@ -19,13 +20,13 @@ class Vote(Base):
 
     id: Mapped[str] = id_column()
     trip_id: Mapped[str] = mapped_column(
-        String(36), sa.ForeignKey("trips.id", ondelete="CASCADE"), index=True, nullable=False
+        Uuid(as_uuid=False), sa.ForeignKey("trips.id", ondelete="CASCADE"), index=True, nullable=False
     )
     activity_id: Mapped[str] = mapped_column(
-        String(36), sa.ForeignKey("activities.id", ondelete="CASCADE"), index=True, nullable=False
+        Uuid(as_uuid=False), sa.ForeignKey("activities.id", ondelete="CASCADE"), index=True, nullable=False
     )
     user_id: Mapped[str] = mapped_column(
-        String(36), sa.ForeignKey("users.id", ondelete="CASCADE"), index=True, nullable=False
+        Uuid(as_uuid=False), sa.ForeignKey("users.id", ondelete="CASCADE"), index=True, nullable=False
     )
     value: Mapped[int] = mapped_column(Integer, nullable=False)
     created_at = created_at_column()

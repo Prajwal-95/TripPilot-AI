@@ -1,6 +1,7 @@
 """Activity reactions and ratings."""
 
 from __future__ import annotations
+from sqlalchemy import Uuid
 
 import enum
 
@@ -20,10 +21,10 @@ class ActivityReaction(Base):
 
     id: Mapped[str] = id_column()
     activity_id: Mapped[str] = mapped_column(
-        String(36), sa.ForeignKey("activities.id", ondelete="CASCADE"), index=True, nullable=False
+        Uuid(as_uuid=False), sa.ForeignKey("activities.id", ondelete="CASCADE"), index=True, nullable=False
     )
     user_id: Mapped[str] = mapped_column(
-        String(36), sa.ForeignKey("users.id", ondelete="CASCADE"), index=True, nullable=False
+        Uuid(as_uuid=False), sa.ForeignKey("users.id", ondelete="CASCADE"), index=True, nullable=False
     )
     reaction: Mapped[str] = mapped_column(String(32), nullable=False)
     created_at = created_at_column()
@@ -41,10 +42,10 @@ class ActivityRating(Base):
 
     id: Mapped[str] = id_column()
     activity_id: Mapped[str] = mapped_column(
-        String(36), sa.ForeignKey("activities.id", ondelete="CASCADE"), index=True, nullable=False
+        Uuid(as_uuid=False), sa.ForeignKey("activities.id", ondelete="CASCADE"), index=True, nullable=False
     )
     user_id: Mapped[str] = mapped_column(
-        String(36), sa.ForeignKey("users.id", ondelete="CASCADE"), index=True, nullable=False
+        Uuid(as_uuid=False), sa.ForeignKey("users.id", ondelete="CASCADE"), index=True, nullable=False
     )
     rating: Mapped[int] = mapped_column(Integer, nullable=False)
     review_note: Mapped[str | None] = mapped_column(Text, nullable=True)

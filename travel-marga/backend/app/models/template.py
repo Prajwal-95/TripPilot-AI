@@ -1,6 +1,7 @@
 """Trip templates models."""
 
 from __future__ import annotations
+from sqlalchemy import Uuid
 
 import sqlalchemy as sa
 from sqlalchemy import Boolean, Integer, JSON, String, BigInteger
@@ -26,8 +27,8 @@ class TripTemplate(Base):
     tags: Mapped[list] = mapped_column(JSON, default=list, nullable=False)
     estimated_cost_inr: Mapped[int] = mapped_column(BigInteger, nullable=False, default=0)
     estimated_cost_usd: Mapped[int] = mapped_column(BigInteger, nullable=False, default=0)
-    source_trip_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
-    creator_id: Mapped[str] = mapped_column(String(36), sa.ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
+    source_trip_id: Mapped[str | None] = mapped_column(Uuid(as_uuid=False), nullable=True)
+    creator_id: Mapped[str] = mapped_column(Uuid(as_uuid=False), sa.ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
     fork_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     is_featured: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     created_at = created_at_column()

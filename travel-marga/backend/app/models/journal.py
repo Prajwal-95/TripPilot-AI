@@ -1,6 +1,7 @@
 """Shared trip journal models."""
 
 from __future__ import annotations
+from sqlalchemy import Uuid
 
 import sqlalchemy as sa
 from sqlalchemy import Boolean, JSON, String, Text
@@ -19,10 +20,10 @@ class JournalEntry(Base):
 
     id: Mapped[str] = id_column()
     trip_id: Mapped[str] = mapped_column(
-        String(36), sa.ForeignKey("trips.id", ondelete="CASCADE"), index=True, nullable=False
+        Uuid(as_uuid=False), sa.ForeignKey("trips.id", ondelete="CASCADE"), index=True, nullable=False
     )
     author_id: Mapped[str] = mapped_column(
-        String(36), sa.ForeignKey("users.id", ondelete="CASCADE"), index=True, nullable=False
+        Uuid(as_uuid=False), sa.ForeignKey("users.id", ondelete="CASCADE"), index=True, nullable=False
     )
     day_number: Mapped[int | None] = mapped_column(sa.Integer, nullable=True)
     title: Mapped[str] = mapped_column(String(200), nullable=False)

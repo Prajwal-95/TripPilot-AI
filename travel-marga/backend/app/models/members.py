@@ -1,16 +1,17 @@
 """Trip membership (owner / editor / viewer)."""
 
 from __future__ import annotations
+from sqlalchemy import Uuid
 
 from enum import StrEnum
 
-from sqlalchemy import Enum as SAEnum
 from sqlalchemy import String
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.models.base import (
     Base,
     created_at_column,
+    enum_type,
     id_column,
     updated_at_column,
 )
@@ -30,10 +31,10 @@ class TripMember(Base):
     __tablename__ = "trip_members"
 
     id: Mapped[str] = id_column()
-    trip_id: Mapped[str] = mapped_column(String(36), index=True, nullable=False)
-    user_id: Mapped[str] = mapped_column(String(36), index=True, nullable=False)
+    trip_id: Mapped[str] = mapped_column(Uuid(as_uuid=False), index=True, nullable=False)
+    user_id: Mapped[str] = mapped_column(Uuid(as_uuid=False), index=True, nullable=False)
     role: Mapped[MemberRole] = mapped_column(
-        SAEnum(MemberRole), nullable=False, default=MemberRole.EDITOR
+        enum_type(MemberRole), nullable=False, default=MemberRole.EDITOR
     )
     calendar_token: Mapped[str | None] = mapped_column(
         String(64), nullable=True, unique=True, index=True

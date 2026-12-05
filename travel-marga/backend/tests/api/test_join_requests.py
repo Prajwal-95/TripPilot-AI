@@ -60,7 +60,7 @@ async def _make_invite(session, trip_id, code="SECRET1234567890", role=MemberRol
         max_uses=10,
         current_uses=0,
         is_active=True,
-        created_by="owner",
+        created_by="cccccccc-cccc-cccc-cccc-cccccccccccc",
     )
     session.add(invite)
     await session.commit()

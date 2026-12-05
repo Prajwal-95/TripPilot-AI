@@ -1,6 +1,7 @@
 """Live Trip Mode one-tap safety check-ins."""
 
 from __future__ import annotations
+from sqlalchemy import Uuid
 
 from sqlalchemy import CheckConstraint, String, Text
 from sqlalchemy.orm import Mapped, mapped_column
@@ -13,7 +14,7 @@ class TripSafetyCheckin(Base):
 
     id: Mapped[str] = id_column()
     trip_id: Mapped[str] = fk_column("trips.id")
-    user_id: Mapped[str] = mapped_column(String(36), index=True, nullable=False)
+    user_id: Mapped[str] = mapped_column(Uuid(as_uuid=False), index=True, nullable=False)
     user_name: Mapped[str] = mapped_column(String(255), nullable=False)
     status: Mapped[str] = mapped_column(String(24), nullable=False)
     place_name: Mapped[str | None] = mapped_column(Text, nullable=True)

@@ -170,7 +170,11 @@ export default function NewTripPage() {
     setError(null)
 
     const travelers = form.travelers === '' ? 1 : Number(form.travelers)
-    const budgetMinor = form.budget_minor === '' ? 0 : Number(form.budget_minor)
+    // The backend requires ``budget_minor > 0`` (422 otherwise). When the field
+    // is left blank, fall back to a sensible default instead of sending 0.
+    const parsedBudget = form.budget_minor === '' ? NaN : Number(form.budget_minor)
+    const budgetMinor =
+      Number.isFinite(parsedBudget) && parsedBudget > 0 ? Math.round(parsedBudget) : 100000
     const currency = form.currency.trim() || 'USD'
     const tripStyle = form.trip_style.length > 0 ? form.trip_style : ['comfortable']
 

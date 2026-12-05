@@ -1,6 +1,7 @@
 """Cached external weather forecasts keyed by trip + date."""
 
 from __future__ import annotations
+from sqlalchemy import Uuid
 
 import sqlalchemy as sa
 from datetime import date
@@ -20,7 +21,7 @@ class WeatherCache(Base):
 
     id: Mapped[str] = id_column()
     trip_id: Mapped[str] = mapped_column(
-        String(36),
+        Uuid(as_uuid=False),
         sa.ForeignKey("trips.id", ondelete="CASCADE"),
         index=True,
         nullable=False,

@@ -4,6 +4,7 @@ Group polls with live voting and decision wheel spinning.
 """
 
 from __future__ import annotations
+from sqlalchemy import Uuid
 
 from datetime import datetime
 from typing import Any
@@ -26,7 +27,7 @@ class TripPoll(Base):
 
     id: Mapped[str] = id_column()
     trip_id: Mapped[str] = fk_column("trips.id")
-    creator_id: Mapped[str] = mapped_column(String(36), ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
+    creator_id: Mapped[str] = mapped_column(Uuid(as_uuid=False), ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
     question: Mapped[str] = mapped_column(String(500), nullable=False)
     is_closed: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     poll_metadata: Mapped[dict[str, Any]] = mapped_column(JSON, nullable=True, default=dict)

@@ -205,3 +205,31 @@ async def test_trip_creation_is_atomic_owner_membership(
 
     result = await session.execute(select(Trip).where(Trip.title == "Orphan Trip"))
     assert len(list(result.scalars().all())) == 0
+
+
+@pytest.mark.asyncio
+async def test_non_uuid_trip_id_returns_404_not_500(client: AsyncClient, authed_user: dict):
+    """Legacy/malformed ids (e.g. stale ``trip_1796484434534`` mock ids) must
+    yield a clean 404 instead of a 500 ``DataError`` from the Postgres ``uuid``
+    column. Covers both the role-gated routes and the direct GET handler."""
+    token = authed_user["access_token"]
+    headers = {"Authorization": f"Bearer {token}"}
+
+    for bad_id in ("trip_1796484434534", "not-a-uuid", "123"):
+        # Direct GET handler (get_current_user path).
+        r = await client.get(f"/api/v1/trips/{bad_id}", headers=headers)
+        assert r.status_code == 404, (bad_id, r.status_code, r.text)
+
+        # Role-gated sub-resource (require_role path).
+        r2 = await client.get(f"/api/v1/trips/{bad_id}/members", headers=headers)
+        assert r2.status_code == 404, (bad_id, r2.status_code, r2.text)
+
+
+@pytest.mark.asyncio
+async def test_valid_but_missing_uuid_returns_404(client: AsyncClient, authed_user: dict):
+    """A well-formed UUID that does not exist returns 404 (not 500)."""
+    token = authed_user["access_token"]
+    headers = {"Authorization": f"Bearer {token}"}
+    missing = "00000000-0000-0000-0000-000000000000"
+    r = await client.get(f"/api/v1/trips/{missing}", headers=headers)
+    assert r.status_code == 404, r.text

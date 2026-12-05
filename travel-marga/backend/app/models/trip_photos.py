@@ -4,6 +4,7 @@ Geo-tagged photo vault that automatically matches photos to activities.
 """
 
 from __future__ import annotations
+from sqlalchemy import Uuid
 
 from datetime import datetime
 from typing import Any
@@ -25,16 +26,16 @@ class TripPhoto(Base):
 
     id: Mapped[str] = id_column()
     trip_id: Mapped[str] = mapped_column(
-        String(36), ForeignKey("trips.id", ondelete="CASCADE"), index=True, nullable=False
+        Uuid(as_uuid=False), ForeignKey("trips.id", ondelete="CASCADE"), index=True, nullable=False
     )
     user_id: Mapped[str] = mapped_column(
-        String(36), ForeignKey("users.id", ondelete="CASCADE"), index=True, nullable=False
+        Uuid(as_uuid=False), ForeignKey("users.id", ondelete="CASCADE"), index=True, nullable=False
     )
     activity_id: Mapped[str | None] = mapped_column(
-        String(36), ForeignKey("activities.id", ondelete="SET NULL"), nullable=True, index=True
+        Uuid(as_uuid=False), ForeignKey("activities.id", ondelete="SET NULL"), nullable=True, index=True
     )
     day_id: Mapped[str | None] = mapped_column(
-        String(36), ForeignKey("days.id", ondelete="SET NULL"), nullable=True, index=True
+        Uuid(as_uuid=False), ForeignKey("days.id", ondelete="SET NULL"), nullable=True, index=True
     )
     photo_url: Mapped[str] = mapped_column(String(1000), nullable=False)
     caption: Mapped[str | None] = mapped_column(Text, nullable=True)

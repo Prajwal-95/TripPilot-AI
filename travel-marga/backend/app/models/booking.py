@@ -7,11 +7,12 @@ from decimal import Decimal
 from enum import StrEnum
 from typing import Any
 
-from sqlalchemy import JSON, DateTime, Date, Enum, Index, String, Text
+from sqlalchemy import JSON, DateTime, Date, Index, String, Text
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.models.base import (
     Base,
+    enum_type,
     fk_column,
     id_column,
     ts_column,
@@ -45,12 +46,12 @@ class Booking(Base):
     trip_id: Mapped[str] = fk_column("trips.id")
     created_by: Mapped[str] = fk_column("users.id")
     booking_type: Mapped[BookingType] = mapped_column(
-        Enum(BookingType, name="booking_type"), nullable=False
+        enum_type(BookingType), nullable=False
     )
     provider_name: Mapped[str] = mapped_column(String(128), nullable=False)
     confirmation_code: Mapped[str] = mapped_column(String(64), nullable=False, index=True)
     status: Mapped[BookingStatus] = mapped_column(
-        Enum(BookingStatus, name="booking_status"),
+        enum_type(BookingStatus),
         nullable=False,
         default=BookingStatus.CONFIRMED,
     )

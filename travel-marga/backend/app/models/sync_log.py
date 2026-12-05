@@ -4,6 +4,7 @@ Tracks mutation operations for conflict resolution and offline reconciliation.
 """
 
 from __future__ import annotations
+from sqlalchemy import Uuid
 
 from datetime import datetime, timezone
 from typing import Any
@@ -27,11 +28,11 @@ class SyncLog(Base):
     id: Mapped[str] = id_column()
     trip_id: Mapped[str] = fk_column("trips.id")
     user_id: Mapped[str | None] = mapped_column(
-        String(36), ForeignKey("users.id", ondelete="SET NULL"), nullable=True, index=True
+        Uuid(as_uuid=False), ForeignKey("users.id", ondelete="SET NULL"), nullable=True, index=True
     )
     operation: Mapped[str] = mapped_column(String(50), nullable=False)  # create, update, delete
     entity_type: Mapped[str] = mapped_column(String(50), nullable=False)  # activity, expense, etc.
-    entity_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
+    entity_id: Mapped[str | None] = mapped_column(Uuid(as_uuid=False), nullable=True)
     client_timestamp: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     server_timestamp: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, default=lambda: datetime.now(timezone.utc)

@@ -4,13 +4,14 @@ from __future__ import annotations
 
 from enum import StrEnum
 
-from sqlalchemy import Enum as SAEnum, UniqueConstraint
+from sqlalchemy import UniqueConstraint
 from sqlalchemy import String
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.models.base import (
     Base,
     created_at_column,
+    enum_type,
     fk_column,
     id_column,
     updated_at_column,
@@ -32,7 +33,7 @@ class JoinRequest(Base):
     user_id: Mapped[str] = fk_column("users.id")
     invite_id: Mapped[str] = fk_column("invites.id")
     status: Mapped[JoinRequestStatus] = mapped_column(
-        SAEnum(JoinRequestStatus),
+        enum_type(JoinRequestStatus),
         nullable=False,
         default=JoinRequestStatus.PENDING,
     )

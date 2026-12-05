@@ -1,6 +1,7 @@
 """Splitwise-style group expenses (shared trip spending + settlements)."""
 
 from __future__ import annotations
+from sqlalchemy import Uuid
 
 from datetime import datetime
 from decimal import Decimal
@@ -22,7 +23,7 @@ class TripExpense(Base):
 
     id: Mapped[str] = id_column()
     trip_id: Mapped[str] = fk_column("trips.id")
-    paid_by_id: Mapped[str] = mapped_column(String(36), index=True, nullable=False)
+    paid_by_id: Mapped[str] = mapped_column(Uuid(as_uuid=False), index=True, nullable=False)
     paid_by_name: Mapped[str] = mapped_column(String(255), nullable=False)
     title: Mapped[str] = mapped_column(String(255), nullable=False)
     category: Mapped[str] = mapped_column(String(30), nullable=False, default="other")

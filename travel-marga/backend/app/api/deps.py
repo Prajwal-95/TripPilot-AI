@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import uuid
 from collections.abc import Callable
 from typing import Annotated, Any
 
@@ -163,6 +164,25 @@ def get_supabase_service_client_dep():
 # ---------------------------------------------------------------------------
 
 
+def is_valid_uuid(value: str) -> bool:
+    """Return ``True`` when ``value`` is a well-formed UUID string.
+
+    Trip ids are stored as native ``uuid`` columns in the live (Supabase/
+    Postgres) database.  Passing a non-UUID string (e.g. a stale mock id like
+    ``trip_1796484434534`` left over from offline/demo mode) to such a column
+    raises a Postgres ``invalid input syntax for type uuid`` ``DataError`` which
+    surfaces as an unhandled ``500``.  Guarding the format up front lets us
+    return a clean ``404 Not Found`` instead.
+    """
+    if not value:
+        return False
+    try:
+        uuid.UUID(str(value))
+    except (ValueError, AttributeError, TypeError):
+        return False
+    return True
+
+
 def require_role(min_role: str) -> Callable[..., Any]:
     """Return a FastAPI dependency that requires the caller to have at least
     ``min_role`` on the trip identified by the ``trip_id`` path parameter.
@@ -190,6 +210,14 @@ def require_role(min_role: str) -> Callable[..., Any]:
 
         trip_id = request.path_params.get("trip_id", "")
         if not trip_id:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="Trip not found",
+            )
+
+        # Reject non-UUID ids (e.g. stale ``trip_*`` mock ids) before they reach
+        # the Postgres ``uuid`` column and trigger a 500 ``DataError``.
+        if not is_valid_uuid(trip_id):
             raise HTTPException(
                 status_code=status.HTTP_404_NOT_FOUND,
                 detail="Trip not found",

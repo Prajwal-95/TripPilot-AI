@@ -6,6 +6,7 @@ check off.
 """
 
 from __future__ import annotations
+from sqlalchemy import Uuid
 
 from sqlalchemy import Boolean, CheckConstraint, Integer, String, Text
 from sqlalchemy.orm import Mapped, mapped_column
@@ -19,13 +20,13 @@ class TripPackingItem(Base):
     id: Mapped[str] = id_column()
     trip_id: Mapped[str] = fk_column("trips.id")
     scope: Mapped[str] = mapped_column(String(16), nullable=False, default="personal")
-    owner_user_id: Mapped[str | None] = mapped_column(String(36), index=True, nullable=True)
-    created_by_id: Mapped[str] = mapped_column(String(36), nullable=False)
+    owner_user_id: Mapped[str | None] = mapped_column(Uuid(as_uuid=False), index=True, nullable=True)
+    created_by_id: Mapped[str] = mapped_column(Uuid(as_uuid=False), nullable=False)
     category: Mapped[str] = mapped_column(String(32), nullable=False, default="essentials")
     item_name: Mapped[str] = mapped_column(Text, nullable=False)
     quantity: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
     is_packed: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
-    claimed_by_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
+    claimed_by_id: Mapped[str | None] = mapped_column(Uuid(as_uuid=False), nullable=True)
     claimed_by_name: Mapped[str | None] = mapped_column(String(255), nullable=True)
     created_at = ts_column()
 

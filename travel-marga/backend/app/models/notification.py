@@ -1,6 +1,7 @@
 """Real-time notifications dispatched over WebSocket."""
 
 from __future__ import annotations
+from sqlalchemy import Uuid
 
 import sqlalchemy as sa
 from sqlalchemy import JSON, Boolean, String
@@ -19,10 +20,10 @@ class Notification(Base):
 
     id: Mapped[str] = id_column()
     user_id: Mapped[str] = mapped_column(
-        String(36), sa.ForeignKey("users.id", ondelete="CASCADE"), index=True, nullable=False
+        Uuid(as_uuid=False), sa.ForeignKey("users.id", ondelete="CASCADE"), index=True, nullable=False
     )
     trip_id: Mapped[str | None] = mapped_column(
-        String(36), sa.ForeignKey("trips.id", ondelete="CASCADE"), index=True, nullable=True
+        Uuid(as_uuid=False), sa.ForeignKey("trips.id", ondelete="CASCADE"), index=True, nullable=True
     )
     event_type: Mapped[str] = mapped_column(String(64), nullable=False)
     payload: Mapped[dict] = mapped_column(JSON, default=dict, nullable=False)

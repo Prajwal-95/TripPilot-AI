@@ -1,6 +1,7 @@
 """Trip comments on days/activities."""
 
 from __future__ import annotations
+from sqlalchemy import Uuid
 
 import enum
 from datetime import datetime
@@ -12,6 +13,7 @@ from sqlalchemy.orm import Mapped, mapped_column
 from app.models.base import (
     Base,
     created_at_column,
+    enum_type,
     id_column,
     ts_nullable_column,
     updated_at_column,
@@ -28,15 +30,15 @@ class Comment(Base):
 
     id: Mapped[str] = id_column()
     trip_id: Mapped[str] = mapped_column(
-        String(36), sa.ForeignKey("trips.id", ondelete="CASCADE"), index=True, nullable=False
+        Uuid(as_uuid=False), sa.ForeignKey("trips.id", ondelete="CASCADE"), index=True, nullable=False
     )
     user_id: Mapped[str] = mapped_column(
-        String(36), sa.ForeignKey("users.id", ondelete="CASCADE"), index=True, nullable=False
+        Uuid(as_uuid=False), sa.ForeignKey("users.id", ondelete="CASCADE"), index=True, nullable=False
     )
     target_type: Mapped[CommentTargetType] = mapped_column(
-        sa.Enum(CommentTargetType, name="comment_target_type"), nullable=False
+        enum_type(CommentTargetType), nullable=False
     )
-    target_id: Mapped[str] = mapped_column(String(36), index=True, nullable=False)
+    target_id: Mapped[str] = mapped_column(Uuid(as_uuid=False), index=True, nullable=False)
     content: Mapped[str] = mapped_column(Text, nullable=False)
     deleted_at: Mapped[datetime | None] = ts_nullable_column()
     created_at = created_at_column()

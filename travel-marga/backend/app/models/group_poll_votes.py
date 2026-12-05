@@ -1,6 +1,7 @@
 """A single user's vote on a :class:`GroupPollOption`."""
 
 from __future__ import annotations
+from sqlalchemy import Uuid
 
 from sqlalchemy import String, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column
@@ -14,7 +15,7 @@ class GroupPollVote(Base):
     id: Mapped[str] = id_column()
     poll_id: Mapped[str] = fk_column("group_polls.id")
     option_id: Mapped[str] = fk_column("group_poll_options.id")
-    user_id: Mapped[str] = mapped_column(String(36), index=True, nullable=False)
+    user_id: Mapped[str] = mapped_column(Uuid(as_uuid=False), index=True, nullable=False)
     user_name: Mapped[str] = mapped_column(String(255), nullable=False)
     created_at = ts_column()
 

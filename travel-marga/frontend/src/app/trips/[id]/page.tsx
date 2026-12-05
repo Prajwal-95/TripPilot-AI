@@ -100,6 +100,17 @@ function formatCost(minor: number, currency: string): string {
   }).format((minor || 0) / 100)
 }
 
+/**
+ * True when ``id`` looks like a real UUID (the format every persisted trip id
+ * uses). Legacy mock ids such as ``trip_1796484434534`` return ``false`` so the
+ * page can short-circuit to a clean "Trip not found" without a network call.
+ */
+function isUuidLike(id: string): boolean {
+  return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
+    (id || '').trim(),
+  )
+}
+
 function to12h(time: string): string {
   const [hRaw, mRaw] = (time || '00:00').split(':')
   let h = parseInt(hRaw, 10)
@@ -677,6 +688,7 @@ export default function TripDetailPage() {
   )
 
   const loadItinerary = useCallback(async () => {
+    if (!isUuidLike(tripId)) return
     setLoadError(null)
     try {
       const it = await api.getItinerary(tripId)
@@ -689,7 +701,7 @@ export default function TripDetailPage() {
   }, [tripId])
 
   const loadVotes = useCallback(async () => {
-    if (!tripId) return
+    if (!isUuidLike(tripId)) return
     try {
       const rows = await api.getActivityVotes(tripId)
       const map: Record<string, { upvotes: number; downvotes: number; user_vote: number }> = {}
@@ -702,7 +714,7 @@ export default function TripDetailPage() {
 
   // Live activity-vote updates via Supabase Realtime.
   useEffect(() => {
-    if (!tripId) return
+    if (!isUuidLike(tripId)) return
     loadVotes()
     const channel = supabase
       .channel(`activity-votes-${tripId}`)
@@ -718,6 +730,15 @@ export default function TripDetailPage() {
   const loadAll = useCallback(async () => {
     setLoading(true)
     setLoadError(null)
+    // Short-circuit legacy mock ids (e.g. ``trip_1796484434534`` left over from
+    // offline/demo mode). They are not real UUIDs and can never resolve to a
+    // trip, so skip the network call and show a clean not-found state.
+    if (!isUuidLike(tripId)) {
+      setTrip(null)
+      setLoadError('Trip not found')
+      setLoading(false)
+      return
+    }
     try {
       const t = await api.getTrip(tripId).catch(() => null)
       if (!t) {

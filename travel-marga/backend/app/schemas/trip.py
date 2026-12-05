@@ -43,6 +43,10 @@ class CreateTripRequest(BaseModel):
     budget_minor: int = Field(default=100000, gt=0)
     currency: str = "USD"
     preferences: Preferences = Field(default_factory=Preferences)
+    # Mirrored into ``preferences`` by the handler so older clients that send a
+    # top-level cap still work. Without this field ``extra="forbid"`` rejects the
+    # request with a 422.
+    max_places_per_day: int | None = Field(default=None, ge=1, le=8)
 
     @field_validator("end_date")
     @classmethod

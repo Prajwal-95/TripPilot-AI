@@ -1,6 +1,7 @@
 """Budget categories for trip expense tracking."""
 
 from __future__ import annotations
+from sqlalchemy import Uuid
 
 from sqlalchemy import ForeignKey, Numeric, String
 from sqlalchemy.orm import Mapped, mapped_column
@@ -17,7 +18,7 @@ class BudgetCategory(Base):
 
     id: Mapped[str] = id_column()
     trip_id: Mapped[str] = mapped_column(
-        String(36), ForeignKey("trips.id", ondelete="CASCADE"), index=True, nullable=False
+        Uuid(as_uuid=False), ForeignKey("trips.id", ondelete="CASCADE"), index=True, nullable=False
     )
     name: Mapped[str] = mapped_column(String(64), nullable=False)
     allocated_amount: Mapped[int] = mapped_column(Numeric(12, 2), nullable=False, default=0)

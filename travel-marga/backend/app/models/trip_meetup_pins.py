@@ -7,6 +7,7 @@ co-traveler's screen).
 """
 
 from __future__ import annotations
+from sqlalchemy import Uuid
 
 from datetime import datetime
 
@@ -20,7 +21,7 @@ class TripMeetupPin(Base):
     __tablename__ = "trip_meetup_pins"
 
     trip_id: Mapped[str] = mapped_column(
-        String(36), ForeignKey("trips.id", ondelete="CASCADE"), primary_key=True
+        Uuid(as_uuid=False), ForeignKey("trips.id", ondelete="CASCADE"), primary_key=True
     )
     place_name: Mapped[str] = mapped_column(String(300), nullable=False)
     landmark_note: Mapped[str | None] = mapped_column(String(500), nullable=True)
@@ -29,7 +30,7 @@ class TripMeetupPin(Base):
     meet_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     # No DB-level FK to the user table (mirrors TripSafetyCheckin): the
     # SQLAlchemy user table is `users` while the Supabase schema uses `profiles`.
-    pinned_by_id: Mapped[str] = mapped_column(String(36), nullable=False)
+    pinned_by_id: Mapped[str] = mapped_column(Uuid(as_uuid=False), nullable=False)
     pinned_by_name: Mapped[str] = mapped_column(String(255), nullable=False)
     is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
     updated_at = updated_at_column()

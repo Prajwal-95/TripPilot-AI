@@ -291,29 +291,10 @@ class ApiClient {
   }
 
   async createTrip(data: CreateTripRequest): Promise<Trip> {
-    return this.withMock(
-      () => this.request<Trip>('/trips', { method: 'POST', body: JSON.stringify(data) }),
-      () => {
-        const newTrip: Trip = {
-          id: `trip_${Date.now()}`,
-          owner_id: '',
-          title: data.title,
-          destination: data.destination,
-          start_date: data.start_date,
-          end_date: data.end_date,
-          travelers: data.travelers,
-          budget_minor: data.budget_minor,
-          currency: data.currency,
-          preferences: data.preferences,
-          member_count: 1,
-          caller_role: 'owner',
-          created_at: new Date().toISOString(),
-          updated_at: new Date().toISOString(),
-        };
-        MOCK_TRIPS.unshift(newTrip);
-        return newTrip;
-      }
-    );
+    // No mock fallback: a failed creation must surface to the UI instead of
+    // returning a fake ``trip_<timestamp>`` id (which then 500s on
+    // /generate-itinerary with an invalid uuid).
+    return this.request<Trip>('/trips', { method: 'POST', body: JSON.stringify(data) });
   }
 
   async updateTrip(tripId: string, data: Partial<CreateTripRequest>): Promise<Trip> {

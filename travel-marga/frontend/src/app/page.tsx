@@ -7,17 +7,11 @@ export default function Home() {
   const router = useRouter();
 
   useEffect(() => {
-    const token = typeof window !== 'undefined' ? localStorage.getItem('travel-marga_auth_token') : null;
-    const hasSessionCookie =
-      typeof document !== 'undefined' &&
-      document.cookie.split(';').some((c) => c.trim().startsWith('travel-marga_session='));
-
-    // Require a real auth token; stale user-only/session-only state should not skip login.
-    if (token || hasSessionCookie) {
-      router.replace('/dashboard');
-    } else {
-      router.replace('/login');
-    }
+    // Always start at the login experience so the intro animation plays and the
+    // sign-in form is shown. Authenticated users get a "Go to Dashboard" shortcut
+    // on the login screen instead of being bounced straight to the dashboard
+    // (which previously cut the animation off mid-way).
+    router.replace('/login');
   }, [router]);
 
   return null;

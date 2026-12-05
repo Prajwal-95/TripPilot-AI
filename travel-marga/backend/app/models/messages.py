@@ -1,6 +1,7 @@
 """Trip chat messages (threaded, per-trip)."""
 
 from __future__ import annotations
+from sqlalchemy import Uuid
 
 from datetime import datetime
 
@@ -21,19 +22,19 @@ class Message(Base):
 
     id: Mapped[str] = id_column()
     trip_id: Mapped[str] = mapped_column(
-        String(36),
+        Uuid(as_uuid=False),
         ForeignKey("trips.id", ondelete="CASCADE"),
         index=True,
         nullable=False,
     )
     user_id: Mapped[str] = mapped_column(
-        String(36),
+        Uuid(as_uuid=False),
         ForeignKey("users.id", ondelete="CASCADE"),
         index=True,
         nullable=False,
     )
     parent_id: Mapped[str | None] = mapped_column(
-        String(36),
+        Uuid(as_uuid=False),
         ForeignKey("messages.id", ondelete="CASCADE"),
         index=True,
         nullable=True,

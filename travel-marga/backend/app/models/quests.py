@@ -4,6 +4,7 @@ Members can complete themed quests with point rewards and photo verification.
 """
 
 from __future__ import annotations
+from sqlalchemy import Uuid
 
 from datetime import datetime
 
@@ -30,11 +31,11 @@ class TripQuest(Base):
     description: Mapped[str | None] = mapped_column(Text, nullable=True)
     points: Mapped[int] = mapped_column(Integer, nullable=False, default=10)
     completed_by: Mapped[str | None] = mapped_column(
-        String(36), ForeignKey("users.id", ondelete="SET NULL"), nullable=True, index=True
+        Uuid(as_uuid=False), ForeignKey("users.id", ondelete="SET NULL"), nullable=True, index=True
     )
     completed_at: Mapped[datetime | None] = ts_nullable_column()
     verification_photo_id: Mapped[str | None] = mapped_column(
-        String(36), ForeignKey("trip_photos.id", ondelete="SET NULL"), nullable=True, index=True
+        Uuid(as_uuid=False), ForeignKey("trip_photos.id", ondelete="SET NULL"), nullable=True, index=True
     )
     created_at = created_at_column()
 

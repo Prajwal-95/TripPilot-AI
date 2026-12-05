@@ -7,6 +7,7 @@ are invalidated too.
 """
 
 from __future__ import annotations
+from sqlalchemy import Uuid
 
 from datetime import datetime
 
@@ -20,8 +21,8 @@ class RefreshToken(Base):
     __tablename__ = "refresh_tokens"
 
     id: Mapped[str] = id_column()
-    user_id: Mapped[str] = mapped_column(String(36), index=True, nullable=False)
-    family_id: Mapped[str] = mapped_column(String(36), index=True, nullable=False)
+    user_id: Mapped[str] = mapped_column(Uuid(as_uuid=False), index=True, nullable=False)
+    family_id: Mapped[str] = mapped_column(Uuid(as_uuid=False), index=True, nullable=False)
     token_hash: Mapped[str] = mapped_column(String(64), unique=True, index=True, nullable=False)
     expires_at: Mapped[datetime] = ts_column()
     revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)

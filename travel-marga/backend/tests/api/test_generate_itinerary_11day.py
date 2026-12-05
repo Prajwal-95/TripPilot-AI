@@ -19,9 +19,9 @@ from app.models.days import Day
 from app.models.itinerary_versions import ItineraryVersion
 from app.models.trips import Trip
 
-USER = {"id": "user-1", "email": "alice@example.com"}
+USER = {"id": "11111111-1111-1111-1111-111111111111", "email": "alice@example.com"}
 TRIP = {
-    "id": "trip-1",
+    "id": "22222222-2222-2222-2222-222222222222",
     "owner_id": USER["id"],
     "deleted_at": None,
     "title": "Long Trip",
@@ -167,7 +167,7 @@ class _FakeQuery:
                         code="400",
                     ),
                 )
-            return SimpleNamespace(data={"id": "version-1"}, error=None)
+            return SimpleNamespace(data={"id": "33333333-3333-3333-3333-333333333333"}, error=None)
         return SimpleNamespace(data=[], error=None)
 
 
@@ -284,12 +284,12 @@ async def test_generate_itinerary_11_days_end_to_end(
     monkeypatch.setattr(trips_module, "enrich_activity_locations", no_geo_enrichment)
 
     res = await client.post(
-        "/api/v1/trips/trip-1/generate-itinerary",
+        "/api/v1/trips/22222222-2222-2222-2222-222222222222/generate-itinerary",
         json={},
         headers={"Authorization": "Bearer test", "X-Groq-Api-Key": "test-key"},
     )
     assert res.status_code == 200, res.text
-    assert res.json()["version_id"] == "version-1"
+    assert res.json()["version_id"] == "33333333-3333-3333-3333-333333333333"
     assert len(provider.calls) == 3, provider.calls
 
     stored_days = api_overrides.store["days"]
@@ -340,7 +340,7 @@ async def test_generate_itinerary_11_days_end_to_end(
     # This is where lowercase source='ai' previously raised LookupError (500).
     await _seed_db_from_fake_store(session, api_overrides, res.json()["version_id"])
     loaded = await client.get(
-        "/api/v1/trips/trip-1/itinerary",
+        "/api/v1/trips/22222222-2222-2222-2222-222222222222/itinerary",
         headers={"Authorization": "Bearer test"},
     )
     assert loaded.status_code == 200, loaded.text
@@ -374,7 +374,7 @@ async def test_generate_itinerary_respects_max_places_per_day(
     monkeypatch.setattr(trips_module, "enrich_activity_locations", no_geo_enrichment)
 
     res = await client.post(
-        "/api/v1/trips/trip-1/generate-itinerary",
+        "/api/v1/trips/22222222-2222-2222-2222-222222222222/generate-itinerary",
         json={"max_places_per_day": 2},
         headers={"Authorization": "Bearer test", "X-Groq-Api-Key": "test-key"},
     )
@@ -404,7 +404,7 @@ async def test_get_itinerary_unexpected_error_has_exact_exception(
     monkeypatch.setattr(itinerary_module.ItineraryService, "get_current", boom)
 
     res = await client.get(
-        "/api/v1/trips/trip-1/itinerary",
+        "/api/v1/trips/22222222-2222-2222-2222-222222222222/itinerary",
         headers={"Authorization": "Bearer test"},
     )
     assert res.status_code == 500
@@ -423,7 +423,7 @@ async def test_source_check_constraint_falls_back_to_alembic_casing(
     )
 
     res = await client.post(
-        "/api/v1/trips/trip-1/generate-itinerary",
+        "/api/v1/trips/22222222-2222-2222-2222-222222222222/generate-itinerary",
         json={},
         headers={"Authorization": "Bearer test", "X-Groq-Api-Key": "test-key"},
     )
@@ -449,7 +449,7 @@ async def test_source_api_error_falls_back_to_alembic_casing(
     )
 
     res = await client.post(
-        "/api/v1/trips/trip-1/generate-itinerary",
+        "/api/v1/trips/22222222-2222-2222-2222-222222222222/generate-itinerary",
         json={},
         headers={"Authorization": "Bearer test", "X-Groq-Api-Key": "test-key"},
     )
@@ -480,7 +480,7 @@ async def test_failed_activity_insert_logs_exact_step(
     )
 
     res = await client.post(
-        "/api/v1/trips/trip-1/generate-itinerary",
+        "/api/v1/trips/22222222-2222-2222-2222-222222222222/generate-itinerary",
         json={},
         headers={"Authorization": "Bearer test", "X-Groq-Api-Key": "test-key"},
     )
@@ -502,7 +502,7 @@ async def test_raised_supabase_api_error_is_labelled_with_step(
     )
 
     res = await client.post(
-        "/api/v1/trips/trip-1/generate-itinerary",
+        "/api/v1/trips/22222222-2222-2222-2222-222222222222/generate-itinerary",
         json={},
         headers={"Authorization": "Bearer test", "X-Groq-Api-Key": "test-key"},
     )
@@ -528,7 +528,7 @@ async def test_unexpected_error_prints_traceback_and_returns_clean_json(
     )
 
     res = await client.post(
-        "/api/v1/trips/trip-1/generate-itinerary",
+        "/api/v1/trips/22222222-2222-2222-2222-222222222222/generate-itinerary",
         json={},
         headers={"Authorization": "Bearer test", "X-Groq-Api-Key": "test-key"},
     )
@@ -559,7 +559,7 @@ async def test_expected_http_error_is_not_reported_as_unexpected(
     )
 
     res = await client.post(
-        "/api/v1/trips/trip-1/generate-itinerary",
+        "/api/v1/trips/22222222-2222-2222-2222-222222222222/generate-itinerary",
         json={},
         headers={"Authorization": "Bearer test"},
     )

@@ -39,13 +39,13 @@ async def audit_setup(session: AsyncSession):
 async def test_audit_record_event_writes_row(session: AsyncSession, audit_setup):
     s = audit_setup
     svc = AuditService(session)
-    entry = await svc.record_audit_event(s["trip_id"], s["owner_id"], "activity_added", "activity", "a1", {"x": 1})
+    entry = await svc.record_audit_event(s["trip_id"], s["owner_id"], "activity_added", "activity", "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa", {"x": 1})
     await session.commit()
     assert entry.trip_id == s["trip_id"]
     assert entry.user_id == s["owner_id"]
     assert entry.action == "activity_added"
     assert entry.entity_type == "activity"
-    assert entry.entity_id == "a1"
+    assert entry.entity_id == "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa"
     assert entry.diff == {"x": 1}
 
 
@@ -54,7 +54,7 @@ async def test_audit_list_pagination(client: AsyncClient, audit_setup, session: 
     s = audit_setup
     svc = AuditService(session)
     for i in range(3):
-        await svc.record_audit_event(s["trip_id"], s["owner_id"], f"action_{i}", "entity", str(i), {})
+        await svc.record_audit_event(s["trip_id"], s["owner_id"], f"action_{i}", "entity", f"{i:08d}-2222-2222-2222-222222222222", {})
     await session.commit()
     r = await client.get(f"/api/v1/trips/{s['trip_id']}/audit-log?page=1&per_page=2", headers={"Authorization": f"Bearer {s['tokens']['owner']}"})
     assert r.status_code == 200
@@ -66,7 +66,7 @@ async def test_audit_list_pagination(client: AsyncClient, audit_setup, session: 
 async def test_audit_filter_by_actor_id(client: AsyncClient, audit_setup, session: AsyncSession):
     s = audit_setup
     svc = AuditService(session)
-    await svc.record_audit_event(s["trip_id"], s["owner_id"], "budget_updated", "budget", "b1", {})
+    await svc.record_audit_event(s["trip_id"], s["owner_id"], "budget_updated", "budget", "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb", {})
     await session.commit()
     r = await client.get(f"/api/v1/trips/{s['trip_id']}/audit-log?actor_id={s['owner_id']}", headers={"Authorization": f"Bearer {s['tokens']['owner']}"})
     assert r.status_code == 200
@@ -76,8 +76,8 @@ async def test_audit_filter_by_actor_id(client: AsyncClient, audit_setup, sessio
 async def test_audit_filter_by_action(client: AsyncClient, audit_setup, session: AsyncSession):
     s = audit_setup
     svc = AuditService(session)
-    await svc.record_audit_event(s["trip_id"], s["owner_id"], "activity_added", "activity", "a1", {})
-    await svc.record_audit_event(s["trip_id"], s["owner_id"], "budget_updated", "budget", "b1", {})
+    await svc.record_audit_event(s["trip_id"], s["owner_id"], "activity_added", "activity", "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa", {})
+    await svc.record_audit_event(s["trip_id"], s["owner_id"], "budget_updated", "budget", "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb", {})
     await session.commit()
     r = await client.get(f"/api/v1/trips/{s['trip_id']}/audit-log?action=activity_added", headers={"Authorization": f"Bearer {s['tokens']['owner']}"})
     assert r.status_code == 200

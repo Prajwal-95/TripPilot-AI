@@ -1,6 +1,6 @@
 ﻿'use client';
 
-import { useState, useCallback, useEffect } from 'react';
+import { useState, useCallback } from 'react';
 import Link from 'next/link';
 import { Eye, EyeOff, Mail, Lock, Plane, ArrowRight } from 'lucide-react';
 import { useAuth } from '@/context/auth-context';
@@ -19,7 +19,7 @@ export function LoginForm({
   onPasswordBlur,
 }: LoginFormProps) {
   const router = useRouter();
-  const { login, isAuthenticated, isReady } = useAuth();
+  const { login } = useAuth();
 
   const searchParams = useSearchParams();
   const redirectParam = searchParams.get('redirect');
@@ -32,15 +32,6 @@ export function LoginForm({
   const [agreed, setAgreed] = useState(false);
   const [error, setError] = useState('');
   const [isLoading, setIsLoading] = useState(false);
-
-  useEffect(
-    () => {
-      if (isReady && isAuthenticated) {
-        router.replace(redirectTo);
-      }
-    },
-    [isReady, isAuthenticated, redirectTo, router]
-  );
 
   const handleSubmit = useCallback(
     async (e: React.FormEvent) => {

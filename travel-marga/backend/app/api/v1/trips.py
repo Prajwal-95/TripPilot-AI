@@ -17,7 +17,7 @@ from typing import Any, Literal
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response, status
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
-from app.api.deps import get_current_user, get_supabase_service_client_dep, require_role
+from app.api.deps import get_current_user, get_supabase_service_client_dep, is_valid_uuid, require_role
 from app.core.config import settings
 from app.core.database import get_db
 from app.core.errors import NotFoundError
@@ -186,6 +186,11 @@ async def get_trip(
     db=Depends(get_db),
     supabase=Depends(get_supabase_service_client_dep),
 ) -> Any:
+    # Reject non-UUID ids (e.g. stale ``trip_*`` mock ids) before they reach the
+    # Postgres ``uuid`` column and surface as a 500 ``DataError``.
+    if not is_valid_uuid(trip_id):
+        raise HTTPException(status_code=404, detail="Trip not found")
+
     svc = TripService(db)
     try:
         trip = await svc.get(trip_id)
@@ -205,7 +210,7 @@ async def get_trip(
 
     # Fallback: Supabase-backed trip (e.g. created via a Supabase store).
     trip_resp = await run_supabase(
-        lambda: supabase.from_("trips").select("*").eq("id", trip_id).is_("deleted_at", "null").single().execute()
+        lambda: supabase.from_("trips").select("*").eq("id", trip_id).is_("deleted_at", "null").maybe_single().execute()
     )
     t = trip_resp.data if trip_resp else None
     if not t:
@@ -232,6 +237,8 @@ async def update_trip(
     user: dict = Depends(get_current_user),
     db=Depends(get_db),
 ) -> Any:
+    if not is_valid_uuid(trip_id):
+        raise HTTPException(status_code=404, detail="Trip not found")
     svc = TripService(db)
     try:
         trip = await svc.get(trip_id)
@@ -342,6 +349,8 @@ async def delete_trip(
     user: dict = Depends(get_current_user),
     db=Depends(get_db),
 ) -> Response:
+    if not is_valid_uuid(trip_id):
+        raise HTTPException(status_code=404, detail="Trip not found")
     svc = TripService(db)
     try:
         trip = await svc.get(trip_id)

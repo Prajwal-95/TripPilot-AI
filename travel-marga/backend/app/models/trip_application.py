@@ -1,6 +1,7 @@
 """Trip join applications (applicant -> host)."""
 
 from __future__ import annotations
+from sqlalchemy import Uuid
 
 from datetime import datetime
 from typing import Any
@@ -16,10 +17,10 @@ class TripApplication(Base):
 
     id: Mapped[str] = id_column()
     trip_id: Mapped[str] = mapped_column(
-        String(36), ForeignKey("trips.id", ondelete="CASCADE"), nullable=False, index=True
+        Uuid(as_uuid=False), ForeignKey("trips.id", ondelete="CASCADE"), nullable=False, index=True
     )
     applicant_id: Mapped[str] = mapped_column(
-        String(36), nullable=False, index=True
+        Uuid(as_uuid=False), nullable=False, index=True
     )
     applicant_name: Mapped[str] = mapped_column(String(120), nullable=False, default="")
     applicant_email: Mapped[str] = mapped_column(String(255), nullable=False, default="")

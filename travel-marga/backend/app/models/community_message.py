@@ -1,6 +1,7 @@
 """Community chat messages (general real-time room)."""
 
 from __future__ import annotations
+from sqlalchemy import Uuid
 
 from datetime import datetime
 from typing import Any
@@ -16,7 +17,7 @@ class CommunityMessage(Base):
 
     id: Mapped[str] = id_column()
     sender_id: Mapped[str] = mapped_column(
-        String(36), nullable=False, index=True
+        Uuid(as_uuid=False), nullable=False, index=True
     )
     sender_name: Mapped[str] = mapped_column(String(120), nullable=False, default="")
     sender_avatar: Mapped[str | None] = mapped_column(String(500), nullable=True)
@@ -26,7 +27,7 @@ class CommunityMessage(Base):
     )
     content: Mapped[str] = mapped_column(Text, nullable=False, default="")
     trip_id: Mapped[str | None] = mapped_column(
-        String(36), ForeignKey("trips.id", ondelete="CASCADE"), nullable=True, index=True
+        Uuid(as_uuid=False), ForeignKey("trips.id", ondelete="CASCADE"), nullable=True, index=True
     )
     created_at = created_at_column()
     updated_at = updated_at_column()

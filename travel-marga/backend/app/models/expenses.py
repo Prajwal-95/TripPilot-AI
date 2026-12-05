@@ -1,6 +1,7 @@
 """Expenses (shared group spending)."""
 
 from __future__ import annotations
+from sqlalchemy import Uuid
 
 from datetime import date, datetime
 
@@ -28,7 +29,7 @@ class Expense(Base):
 
     id: Mapped[str] = id_column()
     trip_id: Mapped[str] = fk_column("trips.id")
-    paid_by_user_id: Mapped[str] = mapped_column(String(36), index=True, nullable=False)
+    paid_by_user_id: Mapped[str] = mapped_column(Uuid(as_uuid=False), index=True, nullable=False)
     description: Mapped[str] = mapped_column(String(200), nullable=False)
     amount_minor: Mapped[int] = money_column()
     currency: Mapped[str] = mapped_column(String(3), nullable=False, default="USD")
