@@ -116,6 +116,18 @@ const story = {
 const expenseSummary = { trip_id: TRIP_ID, currency: 'INR', total_spend: 0, category_breakdown: {}, member_balances: [], settlements: [], expenses: [] };
 const packingList = { personal_items: [], group_items: [] };
 const groupChat = { trip_id: TRIP_ID, member_count: 3, members: [], messages: [] };
+const safetyBriefing = {
+  destination: 'Mumbai, India',
+  focus: 'general',
+  group_preference: 'both',
+  ladies_only_tailored: false,
+  generated_at: '2026-06-01T00:00:00Z',
+  source: 'llm',
+  common_scams: [{ title: 'Unmetered taxi', how_it_works: 'Driver refuses the meter.', how_to_avoid: 'Use a verified app.' }],
+  cultural_etiquette: [{ title: 'Temple dress', detail: 'Cover shoulders and knees.' }],
+  transport_and_women_safety: [{ title: 'Use ride-hailing apps', detail: 'Share your trip with the group.' }],
+  money_and_tipping: [{ title: 'UPI & cash', detail: 'UPI is everywhere; carry some cash.' }],
+};
 
 async function json(page: any, pattern: string, body: unknown, status = 200) {
   await page.route(pattern, async (route: Route) => {
@@ -175,6 +187,7 @@ async function installMocks(page: any) {
   await json(page, t('live/apply-reorganization'), { day_number: 1, updated_count: 1, moved_count: 0, applied: true });
   await json(page, t('live/cab-card'), { english: 'Please take me to the Gateway of India', local: 'कृपया मुझे गेटवे ऑफ इंडिया ले चलें', phonetic: 'Kripya mujhe Gateway of India le chalें', language: 'Hindi' });
   await json(page, t('story/generate'), story);
+  await json(page, t('safety-briefing/generate'), safetyBriefing);
   await json(page, t('split'), expenseSummary);
   await json(page, t('split/settle'), {});
   await json(page, t('settlement'), { trip_id: TRIP_ID, net_balances: {}, transfers: [] });
@@ -310,6 +323,15 @@ for (const vp of VIEWPORTS) {
       expect(await textarea.inputValue()).toContain('Slide 1');
       await expect(page.getByRole('button', { name: /Copy to Clipboard/ }).first()).toBeVisible();
       await page.getByRole('button', { name: /Close story generator/ }).click();
+
+      // --- Safety & Scam Guide ("Know Before You Go") ---
+      await page.getByRole('button', { name: /Safety & Scam Guide/ }).first().click();
+      await expect(page.getByText('Common Scams & How to Avoid Them').first()).toBeVisible({ timeout: 8000 });
+      await expect(page.getByText('Cultural Etiquette & Dress Code').first()).toBeVisible();
+      await expect(page.getByText('Safe Transit & Personal Security').first()).toBeVisible();
+      await expect(page.getByText('Money, Cash & Tipping').first()).toBeVisible();
+      await expect(page.getByRole('button', { name: /Share Summary to Group Chat/ }).first()).toBeVisible();
+      await page.getByRole('button', { name: /Close safety guide/ }).click();
 
       // --- Expense Splitter / Smart Packing render inline ---
       await expect(page.getByText(/Expense/i).first()).toBeVisible();

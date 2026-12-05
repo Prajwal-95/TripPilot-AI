@@ -54,6 +54,8 @@ import type {
   StoryGenerateResponse,
   StoryFormat,
   StoryTone,
+  SafetyBriefingResponse,
+  SafetyBriefingFocus,
 } from '@/types/api';
 
 import {
@@ -881,6 +883,17 @@ class ApiClient {
     return this.request<StoryGenerateResponse>(`/trips/${tripId}/story/generate`, {
       method: 'POST',
       body: JSON.stringify(data),
+    });
+  }
+
+  // ---- AI Local Scam, Etiquette & Safety Briefing (members only) ----
+  async generateSafetyBriefing(
+    tripId: string,
+    focus?: SafetyBriefingFocus | null
+  ): Promise<SafetyBriefingResponse> {
+    return this.request<SafetyBriefingResponse>(`/trips/${tripId}/safety-briefing/generate`, {
+      method: 'POST',
+      body: JSON.stringify({ focus: focus ?? null }),
     });
   }
 

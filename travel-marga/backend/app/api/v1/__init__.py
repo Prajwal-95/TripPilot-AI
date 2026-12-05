@@ -110,6 +110,10 @@ router.include_router(live_weather_router, prefix="/trips", tags=["live-weather"
 from app.api.v1.trip_story import router as trip_story_router
 router.include_router(trip_story_router, prefix="/trips", tags=["trip-story"])
 
+# AI Local Scam, Etiquette & Safety Briefing (members only)
+from app.api.v1.safety_briefing import router as safety_briefing_router
+router.include_router(safety_briefing_router, prefix="/trips", tags=["safety-briefing"])
+
 # Phase A: Presence (mounted under /trips below)
 from app.api.v1 import presence
 

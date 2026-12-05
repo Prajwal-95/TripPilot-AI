@@ -18,6 +18,7 @@ import { TripPackingList } from '@/components/workspace/TripPackingList'
 import { LiveTripMode } from '@/components/workspace/LiveTripMode'
 import { TripWeatherCard } from '@/components/workspace/TripWeatherCard'
 import { TripStoryGenerator } from '@/components/workspace/TripStoryGenerator'
+import { TripSafetyBriefing } from '@/components/workspace/TripSafetyBriefing'
 import { SharedDriveCard } from '@/components/workspace/SharedDriveCard'
 import {
   ArrowLeft,
@@ -42,6 +43,7 @@ import {
   Share2,
   Mail,
   ShieldAlert,
+  ShieldCheck,
 } from 'lucide-react'
 import { InteractiveMap } from '@/components/workspace/interactive-map'
 import { googleMapsUrl, hasCoordinates } from '@/lib/maps'
@@ -597,6 +599,9 @@ export default function TripDetailPage() {
 
   // AI Trip Story & Captions drawer open state.
   const [storyOpen, setStoryOpen] = useState(false)
+
+  // AI Local Scam, Etiquette & Safety Briefing drawer open state.
+  const [safetyBriefingOpen, setSafetyBriefingOpen] = useState(false)
 
   // Live destination weather (Open-Meteo, members only).
   const [liveWeather, setLiveWeather] = useState<LiveWeatherResponse | null>(null)
@@ -1238,6 +1243,16 @@ export default function TripDetailPage() {
                     <Sparkles size={16} /> Trip Story &amp; Captions
                   </Button>
                 )}
+                {trip && user && ['owner', 'host', 'editor', 'member'].includes(trip.caller_role ?? '') && (
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    onClick={() => setSafetyBriefingOpen(true)}
+                    className="flex-shrink-0"
+                  >
+                    <ShieldCheck size={16} /> Safety &amp; Scam Guide
+                  </Button>
+                )}
               {(dayList ?? []).length > 0 ? (
                 <div className="flex flex-col sm:flex-row sm:items-center sm:flex-wrap gap-3">
                   {paceSelector}
@@ -1377,6 +1392,7 @@ export default function TripDetailPage() {
               open={liveModeOpen}
               onClose={() => setLiveModeOpen(false)}
               onItineraryChanged={loadItinerary}
+              onOpenSafetyBriefing={() => setSafetyBriefingOpen(true)}
             />
           )}
 
@@ -1387,6 +1403,15 @@ export default function TripDetailPage() {
               hasDriveLink={Boolean(trip.shared_drive_url)}
               open={storyOpen}
               onClose={() => setStoryOpen(false)}
+            />
+          )}
+
+          {/* AI Local Scam, Etiquette & Safety Briefing (members only) */}
+          {trip && user && ['owner', 'host', 'editor', 'member'].includes(trip.caller_role ?? '') && (
+            <TripSafetyBriefing
+              tripId={trip.id}
+              open={safetyBriefingOpen}
+              onClose={() => setSafetyBriefingOpen(false)}
             />
           )}
 

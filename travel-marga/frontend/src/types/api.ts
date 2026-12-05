@@ -452,6 +452,32 @@ export interface StoryGenerateResponse {
   word_count: number;
 }
 
+export type SafetyBriefingFocus = 'general' | 'ladies_only' | 'solo' | 'nightlife';
+
+export interface SafetyScam {
+  title: string;
+  how_it_works: string;
+  how_to_avoid: string;
+}
+
+export interface SafetyTip {
+  title: string;
+  detail: string;
+}
+
+export interface SafetyBriefingResponse {
+  destination: string;
+  focus: SafetyBriefingFocus;
+  group_preference: GroupPreference;
+  ladies_only_tailored: boolean;
+  generated_at: string;
+  source: 'llm' | 'fallback';
+  common_scams: SafetyScam[];
+  cultural_etiquette: SafetyTip[];
+  transport_and_women_safety: SafetyTip[];
+  money_and_tipping: SafetyTip[];
+}
+
 export interface Booking {
   id: string;
   trip_id: string;

@@ -21,6 +21,7 @@ import {
   Star,
   ArrowRight,
   Bell,
+  ShieldCheck,
 } from 'lucide-react';
 import { api } from '@/lib/api-client';
 import { createBrowserClient } from '@/lib/supabase';
@@ -50,6 +51,7 @@ interface LiveTripModeProps {
   open: boolean;
   onClose: () => void;
   onItineraryChanged?: () => void;
+  onOpenSafetyBriefing?: () => void;
 }
 
 const STATUS_META: Record<SafetyStatus, { label: string; short: string; Icon: React.ComponentType<{ size?: number; className?: string }>; badge: string; btn: string }> = {
@@ -135,6 +137,7 @@ export function LiveTripMode({
   open,
   onClose,
   onItineraryChanged,
+  onOpenSafetyBriefing,
 }: LiveTripModeProps) {
   const supabase = useMemo(() => createBrowserClient(), []);
   const [status, setStatus] = useState<LiveStatusResponse | null>(null);
@@ -429,6 +432,17 @@ export function LiveTripMode({
           {/* Live destination weather */}
           {(liveWeather || weatherLoading) && (
             <TripWeatherCard weather={liveWeather} loading={weatherLoading} />
+          )}
+
+          {/* Quick link: Know Before You Go safety & scam guide */}
+          {onOpenSafetyBriefing && (
+            <button
+              type="button"
+              onClick={onOpenSafetyBriefing}
+              className="w-full inline-flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-xl border border-emerald-200 bg-emerald-50 text-emerald-700 text-[13px] font-bold hover:bg-emerald-100 transition-colors"
+            >
+              <ShieldCheck size={16} className="shrink-0" /> Know Before You Go — Safety &amp; Scam Guide
+            </button>
           )}
 
           {/* Adaptive GPS tracking */}

@@ -734,6 +734,8 @@ MATRIX = [
     ("GET", "/live-weather", None, _CHAT_READ),
     # 145. POST generate AI trip story / social caption (MEMBER+; 200)
     ("POST", "/story/generate", {"format": "instagram", "tone": "adventurous"}, _CHAT_READ),
+    # 146. POST generate AI local scam, etiquette & safety briefing (MEMBER+; 200)
+    ("POST", "/safety-briefing/generate", {"focus": "general"}, _CHAT_READ),
 ]
 
 
