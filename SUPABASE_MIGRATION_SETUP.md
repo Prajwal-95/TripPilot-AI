@@ -38,6 +38,7 @@ If you are upgrading an older database rather than starting fresh, apply these *
 6. `supabase/patch_live_safety.sql` — `trip_safety_checkins` (Live Trip Mode + one-tap check-ins)
 7. `supabase/patch_drive_and_profiles.sql` — `shared_drive_url` / `shared_drive_label` on `trips` + `traveler_profiles`
 8. `supabase/patch_adaptive_gps.sql` — `priority` column on `activities` + `trip_live_locations` (Live GPS adaptive re-optimization)
+9. `supabase/patch_meetup_pin.sql` — `trip_meetup_pins` (Meetup Point & Live Countdown pin, members-only RLS + Realtime)
 
 ## 3. Environment Variables
 

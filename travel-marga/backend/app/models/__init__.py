@@ -49,6 +49,7 @@ from app.models.group_poll_votes import GroupPollVote  # noqa: F401
 from app.models.trip_packing_items import TripPackingItem  # noqa: F401
 from app.models.trip_safety_checkins import TripSafetyCheckin  # noqa: F401
 from app.models.trip_live_locations import TripLiveLocation  # noqa: F401
+from app.models.trip_meetup_pins import TripMeetupPin  # noqa: F401
 from app.models.traveler_profiles import TravelerProfile  # noqa: F401
 
 __all__ = [
@@ -107,5 +108,6 @@ __all__ = [
     "TripPackingItem",
     "TripSafetyCheckin",
     "TripLiveLocation",
+    "TripMeetupPin",
     "TravelerProfile",
 ]

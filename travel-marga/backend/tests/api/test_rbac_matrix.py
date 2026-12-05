@@ -736,6 +736,12 @@ MATRIX = [
     ("POST", "/story/generate", {"format": "instagram", "tone": "adventurous"}, _CHAT_READ),
     # 146. POST generate AI local scam, etiquette & safety briefing (MEMBER+; 200)
     ("POST", "/safety-briefing/generate", {"focus": "general"}, _CHAT_READ),
+    # 147. GET active meetup pin (MEMBER+; 200)
+    ("GET", "/meetup", None, _CHAT_READ),
+    # 148. PUT pin / update the meetup point (EDITOR+; 200)
+    ("PUT", "/meetup", {"place_name": "Main Gate", "minutes_from_now": 15}, _EDITOR_WRITE),
+    # 149. DELETE clear the meetup pin (EDITOR+; 200)
+    ("DELETE", "/meetup", None, _EDITOR_WRITE),
 ]
 
 

@@ -704,6 +704,47 @@ BEGIN
 END $$;
 
 -- ---------------------------------------------------------------------------
+-- 17h3. trip_meetup_pins (one active "Meetup Point & Live Countdown" per trip)
+--        Members read; editors/hosts pin, update, or clear. See
+--        patch_meetup_pin.sql. Realtime-enabled for the live countdown banner.
+-- ---------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS trip_meetup_pins (
+  trip_id UUID PRIMARY KEY REFERENCES trips(id) ON DELETE CASCADE,
+  place_name TEXT NOT NULL,
+  landmark_note TEXT,
+  lat DOUBLE PRECISION,
+  lng DOUBLE PRECISION,
+  meet_at TIMESTAMPTZ NOT NULL,
+  pinned_by_id UUID NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
+  pinned_by_name TEXT NOT NULL,
+  is_active BOOLEAN NOT NULL DEFAULT true,
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+ALTER TABLE trip_meetup_pins ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS "Trip members can view meetup pin" ON trip_meetup_pins;
+CREATE POLICY "Trip members can view meetup pin" ON trip_meetup_pins
+  FOR SELECT USING (is_trip_member(trip_id, auth.uid(), 'member'));
+DROP POLICY IF EXISTS "Trip editors can insert meetup pin" ON trip_meetup_pins;
+CREATE POLICY "Trip editors can insert meetup pin" ON trip_meetup_pins
+  FOR INSERT WITH CHECK (is_trip_member(trip_id, auth.uid(), 'editor'));
+DROP POLICY IF EXISTS "Trip editors can update meetup pin" ON trip_meetup_pins;
+CREATE POLICY "Trip editors can update meetup pin" ON trip_meetup_pins
+  FOR UPDATE USING (is_trip_member(trip_id, auth.uid(), 'editor'))
+  WITH CHECK (is_trip_member(trip_id, auth.uid(), 'editor'));
+DROP POLICY IF EXISTS "Trip editors can delete meetup pin" ON trip_meetup_pins;
+CREATE POLICY "Trip editors can delete meetup pin" ON trip_meetup_pins
+  FOR DELETE USING (is_trip_member(trip_id, auth.uid(), 'editor'));
+
+DO $$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_publication_tables WHERE pubname = 'supabase_realtime' AND schemaname = 'public' AND tablename = 'trip_meetup_pins') THEN
+    ALTER PUBLICATION supabase_realtime ADD TABLE trip_meetup_pins;
+  END IF;
+END $$;
+
+-- ---------------------------------------------------------------------------
 -- 17i. traveler_profiles (verified traveler cards & trust badges)
 --       Public-readable; only the owner may edit their row.
 -- ---------------------------------------------------------------------------

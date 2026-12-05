@@ -56,6 +56,8 @@ import type {
   StoryTone,
   SafetyBriefingResponse,
   SafetyBriefingFocus,
+  MeetupResponse,
+  MeetupPinInput,
 } from '@/types/api';
 
 import {
@@ -894,6 +896,24 @@ class ApiClient {
     return this.request<SafetyBriefingResponse>(`/trips/${tripId}/safety-briefing/generate`, {
       method: 'POST',
       body: JSON.stringify({ focus: focus ?? null }),
+    });
+  }
+
+  // ---- Meetup Point & Live Countdown pin ----
+  async getMeetup(tripId: string): Promise<MeetupResponse> {
+    return this.request<MeetupResponse>(`/trips/${tripId}/meetup`);
+  }
+
+  async putMeetup(tripId: string, data: MeetupPinInput): Promise<MeetupResponse> {
+    return this.request<MeetupResponse>(`/trips/${tripId}/meetup`, {
+      method: 'PUT',
+      body: JSON.stringify(data),
+    });
+  }
+
+  async deleteMeetup(tripId: string): Promise<MeetupResponse> {
+    return this.request<MeetupResponse>(`/trips/${tripId}/meetup`, {
+      method: 'DELETE',
     });
   }
 

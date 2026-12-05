@@ -128,6 +128,21 @@ const safetyBriefing = {
   transport_and_women_safety: [{ title: 'Use ride-hailing apps', detail: 'Share your trip with the group.' }],
   money_and_tipping: [{ title: 'UPI & cash', detail: 'UPI is everywhere; carry some cash.' }],
 };
+const meetupActive = {
+  active: true,
+  meetup: {
+    trip_id: TRIP_ID,
+    place_name: 'Colaba Causeway Clock Tower',
+    landmark_note: 'By the blue clock',
+    lat: 18.91,
+    lng: 72.83,
+    meet_at: new Date(Date.now() + 25 * 60 * 1000).toISOString(),
+    pinned_by_id: 'u_ana',
+    pinned_by_name: 'Ana',
+    is_active: true,
+    updated_at: new Date().toISOString(),
+  },
+};
 
 async function json(page: any, pattern: string, body: unknown, status = 200) {
   await page.route(pattern, async (route: Route) => {
@@ -188,6 +203,7 @@ async function installMocks(page: any) {
   await json(page, t('live/cab-card'), { english: 'Please take me to the Gateway of India', local: 'कृपया मुझे गेटवे ऑफ इंडिया ले चलें', phonetic: 'Kripya mujhe Gateway of India le chalें', language: 'Hindi' });
   await json(page, t('story/generate'), story);
   await json(page, t('safety-briefing/generate'), safetyBriefing);
+  await json(page, t('meetup'), meetupActive);
   await json(page, t('split'), expenseSummary);
   await json(page, t('split/settle'), {});
   await json(page, t('settlement'), { trip_id: TRIP_ID, net_balances: {}, transfers: [] });
@@ -332,6 +348,16 @@ for (const vp of VIEWPORTS) {
       await expect(page.getByText('Money, Cash & Tipping').first()).toBeVisible();
       await expect(page.getByRole('button', { name: /Share Summary to Group Chat/ }).first()).toBeVisible();
       await page.getByRole('button', { name: /Close safety guide/ }).click();
+
+      // --- Meetup Point & Live Countdown pin ---
+      await expect(page.getByText('Colaba Causeway Clock Tower').first()).toBeVisible();
+      await expect(page.getByText(/Meet in|Meetup time!/).first()).toBeVisible();
+      await expect(page.getByRole('link', { name: /Walking Directions/ }).first()).toBeVisible();
+      // Editor quick-pin / edit composer with time presets.
+      await page.getByRole('button', { name: /^Edit$/ }).first().click();
+      await expect(page.getByRole('button', { name: /In 15m/ }).first()).toBeVisible();
+      await expect(page.getByRole('button', { name: /In 1h/ }).first()).toBeVisible();
+      await page.getByRole('button', { name: /Close meetup composer/ }).click();
 
       // --- Expense Splitter / Smart Packing render inline ---
       await expect(page.getByText(/Expense/i).first()).toBeVisible();

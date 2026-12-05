@@ -19,6 +19,7 @@ import { LiveTripMode } from '@/components/workspace/LiveTripMode'
 import { TripWeatherCard } from '@/components/workspace/TripWeatherCard'
 import { TripStoryGenerator } from '@/components/workspace/TripStoryGenerator'
 import { TripSafetyBriefing } from '@/components/workspace/TripSafetyBriefing'
+import { MeetupPinBanner } from '@/components/workspace/MeetupPinBanner'
 import { SharedDriveCard } from '@/components/workspace/SharedDriveCard'
 import {
   ArrowLeft,
@@ -1344,6 +1345,23 @@ export default function TripDetailPage() {
             </div>
           )}
 
+          {/* Meetup Point & Live Countdown pin (members only) */}
+          {trip && user && ['owner', 'host', 'editor', 'member'].includes(trip.caller_role ?? '') && (
+            <div className="mb-6">
+              <MeetupPinBanner
+                tripId={trip.id}
+                destination={trip.destination}
+                canEdit={['owner', 'host', 'editor'].includes(trip.caller_role ?? '')}
+                currentUserId={user.id}
+                stops={(dayList[0]?.activities ?? [])
+                  .slice()
+                  .sort((a, b) => a.position - b.position)
+                  .map((a) => ({ name: a.name, lat: a.lat, lng: a.lng }))}
+                compact
+              />
+            </div>
+          )}
+
           {trip && user && trip.owner_id === user.id && (
             <div className="mb-6">
               <HostReviewPanel tripId={trip.id} />
@@ -1352,7 +1370,7 @@ export default function TripDetailPage() {
 
           {/* Private, members-only trip group chat (floating drawer) */}
           {trip && user && ['owner', 'host', 'editor', 'member'].includes(trip.caller_role ?? '') && (
-            <TripGroupChat tripId={trip.id} isMember isOwner={(trip.caller_role ?? '') === 'owner'} />
+            <TripGroupChat tripId={trip.id} isMember isOwner={(trip.caller_role ?? '') === 'owner'} destination={trip.destination} />
           )}
 
           {/* Splitwise-style group expense splitter & budget tracker (members only) */}

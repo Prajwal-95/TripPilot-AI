@@ -114,6 +114,10 @@ router.include_router(trip_story_router, prefix="/trips", tags=["trip-story"])
 from app.api.v1.safety_briefing import router as safety_briefing_router
 router.include_router(safety_briefing_router, prefix="/trips", tags=["safety-briefing"])
 
+# Meetup Point & Live Countdown pin (members read; editors/hosts pin/clear)
+from app.api.v1.meetup import router as meetup_router
+router.include_router(meetup_router, prefix="/trips", tags=["meetup"])
+
 # Phase A: Presence (mounted under /trips below)
 from app.api.v1 import presence
 

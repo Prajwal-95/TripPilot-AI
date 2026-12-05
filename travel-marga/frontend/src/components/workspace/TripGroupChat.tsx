@@ -18,6 +18,7 @@ import { api } from '@/lib/api-client';
 import { createBrowserClient } from '@/lib/supabase';
 import { useAuth } from '@/context/auth-context';
 import { TripPollsPanel } from '@/components/workspace/TripPollsPanel';
+import { MeetupPinBanner } from '@/components/workspace/MeetupPinBanner';
 import type { GroupChatMember, GroupChatMessage } from '@/types/api';
 
 interface TripGroupChatProps {
@@ -26,6 +27,8 @@ interface TripGroupChatProps {
   isMember: boolean;
   /** Whether the current user is the trip owner (may close any poll). */
   isOwner?: boolean;
+  /** Trip destination — used for the meetup walking-directions fallback. */
+  destination?: string;
 }
 
 const MEMBER_ROLE_LABEL: Record<string, string> = {
@@ -44,7 +47,7 @@ const MEMBER_ROLE_LABEL: Record<string, string> = {
  * filtered to this trip, and shows an unread badge when messages arrive while
  * the drawer is closed.
  */
-export function TripGroupChat({ tripId, isMember, isOwner = false }: TripGroupChatProps) {
+export function TripGroupChat({ tripId, isMember, isOwner = false, destination }: TripGroupChatProps) {
   const { user } = useAuth();
   const supabase = useMemo(() => createBrowserClient(), []);
   const channelRef = useRef<any>(null);
@@ -140,6 +143,8 @@ export function TripGroupChat({ tripId, isMember, isOwner = false }: TripGroupCh
   if (!isMember) return null;
 
   const memberCount = members.length;
+  const myRole = members.find((m) => m.user_id === user?.id)?.role;
+  const canEditMeetup = isOwner || (myRole ? ['owner', 'host', 'editor'].includes(myRole) : false);
 
   return (
     <>
@@ -218,6 +223,17 @@ export function TripGroupChat({ tripId, isMember, isOwner = false }: TripGroupCh
                   ))}
                 </div>
               )}
+            </div>
+
+            {/* Meetup Point & Live Countdown pin */}
+            <div className="px-4 pt-3">
+              <MeetupPinBanner
+                tripId={tripId}
+                destination={destination}
+                canEdit={canEditMeetup}
+                currentUserId={user?.id}
+                compact
+              />
             </div>
 
             {/* Interactive group polls */}

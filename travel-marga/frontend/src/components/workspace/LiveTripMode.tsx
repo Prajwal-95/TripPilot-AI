@@ -27,6 +27,7 @@ import { api } from '@/lib/api-client';
 import { createBrowserClient } from '@/lib/supabase';
 import { googleMapsUrl } from '@/lib/maps';
 import { TripWeatherCard } from '@/components/workspace/TripWeatherCard';
+import { MeetupPinBanner } from '@/components/workspace/MeetupPinBanner';
 import type {
   Day,
   LiveStatusResponse,
@@ -429,6 +430,15 @@ export function LiveTripMode({
         )}
 
         <div className="p-4 space-y-5">
+          {/* Meetup Point & Live Countdown pin */}
+          <MeetupPinBanner
+            tripId={tripId}
+            destination={destination}
+            canEdit={canEdit}
+            currentUserId={currentUserId}
+            stops={stops.map((s) => ({ name: s.name, lat: s.lat, lng: s.lng }))}
+          />
+
           {/* Live destination weather */}
           {(liveWeather || weatherLoading) && (
             <TripWeatherCard weather={liveWeather} loading={weatherLoading} />

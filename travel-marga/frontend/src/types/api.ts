@@ -478,6 +478,33 @@ export interface SafetyBriefingResponse {
   money_and_tipping: SafetyTip[];
 }
 
+export interface MeetupPin {
+  trip_id: string;
+  place_name: string;
+  landmark_note: string | null;
+  lat: number | null;
+  lng: number | null;
+  meet_at: string;
+  pinned_by_id: string;
+  pinned_by_name: string;
+  is_active: boolean;
+  updated_at: string;
+}
+
+export interface MeetupResponse {
+  active: boolean;
+  meetup: MeetupPin | null;
+}
+
+export interface MeetupPinInput {
+  place_name: string;
+  landmark_note?: string | null;
+  lat?: number | null;
+  lng?: number | null;
+  meet_at_iso?: string | null;
+  minutes_from_now?: number | null;
+}
+
 export interface Booking {
   id: string;
   trip_id: string;
