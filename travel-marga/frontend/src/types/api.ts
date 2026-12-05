@@ -505,6 +505,40 @@ export interface MeetupPinInput {
   minutes_from_now?: number | null;
 }
 
+export type DietaryFilter = 'all' | 'veg' | 'non_veg' | 'street_food';
+export type DishDietaryTag = 'veg' | 'non_veg' | 'eggetarian';
+export type SpiceLevel = 'Mild' | 'Medium' | 'Spicy';
+export type MealTime = 'Breakfast' | 'Lunch' | 'Snack' | 'Dinner';
+export type PriceTier = 'Budget' | 'Mid-Range' | 'Fine Dining';
+
+export interface MustTryDish {
+  name: string;
+  description: string;
+  dietary_tag: DishDietaryTag;
+  spice_level: SpiceLevel;
+  best_time: MealTime;
+  estimated_price: string;
+}
+
+export interface RecommendedSpot {
+  spot_name: string;
+  specialty_dish: string;
+  neighborhood: string;
+  price_tier: PriceTier;
+  dietary_tag: DishDietaryTag;
+  why_go: string;
+}
+
+export interface LocalFoodGuideResponse {
+  destination: string;
+  day_number: number | null;
+  dietary: DietaryFilter;
+  generated_at: string;
+  source: 'llm' | 'fallback';
+  must_try_dishes: MustTryDish[];
+  recommended_spots: RecommendedSpot[];
+}
+
 export interface Booking {
   id: string;
   trip_id: string;

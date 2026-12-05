@@ -143,6 +143,21 @@ const meetupActive = {
     updated_at: new Date().toISOString(),
   },
 };
+const localFoodGuide = {
+  destination: 'Mumbai, India',
+  day_number: null,
+  dietary: 'all',
+  generated_at: new Date().toISOString(),
+  source: 'llm',
+  must_try_dishes: [
+    { name: 'Pav Bhaji', description: 'Buttered mashed-veg curry with pav buns.', dietary_tag: 'veg', spice_level: 'Medium', best_time: 'Snack', estimated_price: '₹60–₹120' },
+    { name: 'Bombay Duck Fry', description: 'Crisp fried fish, a coastal classic.', dietary_tag: 'non_veg', spice_level: 'Spicy', best_time: 'Dinner', estimated_price: '₹250–₹400' },
+  ],
+  recommended_spots: [
+    { spot_name: 'Sardar Pav Bhaji', specialty_dish: 'Pav Bhaji', neighborhood: 'Kala Ghoda', price_tier: 'Budget', dietary_tag: 'veg', why_go: 'Legendary local institution near the art district.' },
+    { spot_name: 'Mahesh Lunch Home', specialty_dish: 'Bombay Duck', neighborhood: 'Fort', price_tier: 'Mid-Range', dietary_tag: 'non_veg', why_go: 'Authentic coastal seafood close to your route.' },
+  ],
+};
 
 async function json(page: any, pattern: string, body: unknown, status = 200) {
   await page.route(pattern, async (route: Route) => {
@@ -204,6 +219,7 @@ async function installMocks(page: any) {
   await json(page, t('story/generate'), story);
   await json(page, t('safety-briefing/generate'), safetyBriefing);
   await json(page, t('meetup'), meetupActive);
+  await json(page, t('local-food/generate'), localFoodGuide);
   await json(page, t('split'), expenseSummary);
   await json(page, t('split/settle'), {});
   await json(page, t('settlement'), { trip_id: TRIP_ID, net_balances: {}, transfers: [] });
@@ -358,6 +374,16 @@ for (const vp of VIEWPORTS) {
       await expect(page.getByRole('button', { name: /In 15m/ }).first()).toBeVisible();
       await expect(page.getByRole('button', { name: /In 1h/ }).first()).toBeVisible();
       await page.getByRole('button', { name: /Close meetup composer/ }).click();
+
+      // --- Local Food & Must-Try Dishes drawer ---
+      await page.getByRole('button', { name: /^Local Food$/ }).first().click();
+      await expect(page.getByText('Must-Try Local Dishes').first()).toBeVisible({ timeout: 8000 });
+      await expect(page.getByText('Where to Eat Near Your Route').first()).toBeVisible();
+      await expect(page.getByText('Sardar Pav Bhaji').first()).toBeVisible();
+      await expect(page.getByText('Pav Bhaji').first()).toBeVisible();
+      await expect(page.getByRole('link', { name: /Open in Google Maps/ }).first()).toBeVisible();
+      await expect(page.getByRole('button', { name: /\+ Add to Day 1/ }).first()).toBeVisible();
+      await page.getByRole('button', { name: /Close local food guide/ }).click();
 
       // --- Expense Splitter / Smart Packing render inline ---
       await expect(page.getByText(/Expense/i).first()).toBeVisible();

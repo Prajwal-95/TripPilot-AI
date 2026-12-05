@@ -742,6 +742,8 @@ MATRIX = [
     ("PUT", "/meetup", {"place_name": "Main Gate", "minutes_from_now": 15}, _EDITOR_WRITE),
     # 149. DELETE clear the meetup pin (EDITOR+; 200)
     ("DELETE", "/meetup", None, _EDITOR_WRITE),
+    # 150. POST generate AI local food & must-try dishes guide (MEMBER+; 200)
+    ("POST", "/local-food/generate", {"dietary": "all"}, _CHAT_READ),
 ]
 
 

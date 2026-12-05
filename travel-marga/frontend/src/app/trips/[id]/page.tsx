@@ -19,6 +19,7 @@ import { LiveTripMode } from '@/components/workspace/LiveTripMode'
 import { TripWeatherCard } from '@/components/workspace/TripWeatherCard'
 import { TripStoryGenerator } from '@/components/workspace/TripStoryGenerator'
 import { TripSafetyBriefing } from '@/components/workspace/TripSafetyBriefing'
+import { TripLocalFoodDrawer } from '@/components/workspace/TripLocalFoodDrawer'
 import { MeetupPinBanner } from '@/components/workspace/MeetupPinBanner'
 import { SharedDriveCard } from '@/components/workspace/SharedDriveCard'
 import {
@@ -45,6 +46,7 @@ import {
   Mail,
   ShieldAlert,
   ShieldCheck,
+  UtensilsCrossed,
 } from 'lucide-react'
 import { InteractiveMap } from '@/components/workspace/interactive-map'
 import { googleMapsUrl, hasCoordinates } from '@/lib/maps'
@@ -164,6 +166,7 @@ interface DayContainerProps {
   onAddActivity: (dayId: string) => void
   onOptimizeDay: (dayId: string) => void
   onRerollDay: (day: Day, userFeedback?: string) => void
+  onOpenFood?: (dayNumber: number) => void
   availableDays: { id: string; label: string }[]
   userRole?: string
   isRerollingDay?: boolean
@@ -188,6 +191,7 @@ function DayContainer({
   onAddActivity,
   onOptimizeDay,
   onRerollDay,
+  onOpenFood,
   availableDays,
   userRole = 'owner',
   isRerollingDay,
@@ -379,6 +383,17 @@ function DayContainer({
               <Route size={14} className="shrink-0" aria-hidden="true" />
               View Full Day Route
             </a>
+          )}
+          {onOpenFood && (
+            <button
+              type="button"
+              onClick={() => onOpenFood(day.day_index)}
+              title={`Local food near Day ${day.day_index} route`}
+              className="inline-flex items-center gap-1.5 text-xs font-medium text-terracotta-600 hover:text-terracotta-700 hover:underline transition-colors"
+            >
+              <UtensilsCrossed size={14} className="shrink-0" aria-hidden="true" />
+              Food Nearby
+            </button>
           )}
         </div>
       </div>
@@ -603,6 +618,10 @@ export default function TripDetailPage() {
 
   // AI Local Scam, Etiquette & Safety Briefing drawer open state.
   const [safetyBriefingOpen, setSafetyBriefingOpen] = useState(false)
+
+  // AI Local Food & Must-Try Dishes drawer open state (null day = entire trip).
+  const [localFoodOpen, setLocalFoodOpen] = useState(false)
+  const [localFoodDay, setLocalFoodDay] = useState<number | null>(null)
 
   // Live destination weather (Open-Meteo, members only).
   const [liveWeather, setLiveWeather] = useState<LiveWeatherResponse | null>(null)
@@ -1254,6 +1273,16 @@ export default function TripDetailPage() {
                     <ShieldCheck size={16} /> Safety &amp; Scam Guide
                   </Button>
                 )}
+                {trip && user && ['owner', 'host', 'editor', 'member'].includes(trip.caller_role ?? '') && (
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    onClick={() => { setLocalFoodDay(null); setLocalFoodOpen(true); }}
+                    className="flex-shrink-0"
+                  >
+                    <UtensilsCrossed size={16} /> Local Food
+                  </Button>
+                )}
               {(dayList ?? []).length > 0 ? (
                 <div className="flex flex-col sm:flex-row sm:items-center sm:flex-wrap gap-3">
                   {paceSelector}
@@ -1433,6 +1462,20 @@ export default function TripDetailPage() {
             />
           )}
 
+          {/* AI Local Food & Must-Try Dishes Guide (members only) */}
+          {trip && user && ['owner', 'host', 'editor', 'member'].includes(trip.caller_role ?? '') && (
+            <TripLocalFoodDrawer
+              tripId={trip.id}
+              destination={trip.destination}
+              days={dayList.map((d) => ({ id: d.id, day_index: d.day_index }))}
+              canEdit={['owner', 'host', 'editor'].includes(trip.caller_role ?? '')}
+              initialDayNumber={localFoodDay}
+              open={localFoodOpen}
+              onClose={() => setLocalFoodOpen(false)}
+              onAddedToDay={loadItinerary}
+            />
+          )}
+
           {/* Save Status Indicator */}
           {saveStatus !== 'idle' && (
             <div className="mb-4 flex items-center justify-center gap-2 text-sm">
@@ -1563,6 +1606,7 @@ export default function TripDetailPage() {
                     onAddActivity={handleAddLocation}
                     onOptimizeDay={handleOptimizeDay}
                     onRerollDay={handleRerollDay}
+                    onOpenFood={(n) => { setLocalFoodDay(n); setLocalFoodOpen(true); }}
                     availableDays={availableDays}
                     userRole={trip.caller_role ?? 'owner'}
                     isRerollingDay={rerollingDayId === day.id}

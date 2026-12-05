@@ -58,6 +58,8 @@ import type {
   SafetyBriefingFocus,
   MeetupResponse,
   MeetupPinInput,
+  LocalFoodGuideResponse,
+  DietaryFilter,
 } from '@/types/api';
 
 import {
@@ -914,6 +916,20 @@ class ApiClient {
   async deleteMeetup(tripId: string): Promise<MeetupResponse> {
     return this.request<MeetupResponse>(`/trips/${tripId}/meetup`, {
       method: 'DELETE',
+    });
+  }
+
+  // ---- AI Local Food & Must-Try Dishes Guide (members only) ----
+  async generateLocalFood(
+    tripId: string,
+    data: { day_number?: number | null; dietary?: DietaryFilter }
+  ): Promise<LocalFoodGuideResponse> {
+    return this.request<LocalFoodGuideResponse>(`/trips/${tripId}/local-food/generate`, {
+      method: 'POST',
+      body: JSON.stringify({
+        day_number: data.day_number ?? null,
+        dietary: data.dietary ?? 'all',
+      }),
     });
   }
 

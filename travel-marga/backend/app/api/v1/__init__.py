@@ -118,6 +118,10 @@ router.include_router(safety_briefing_router, prefix="/trips", tags=["safety-bri
 from app.api.v1.meetup import router as meetup_router
 router.include_router(meetup_router, prefix="/trips", tags=["meetup"])
 
+# AI Local Food & Must-Try Dishes Guide (members only)
+from app.api.v1.local_food import router as local_food_router
+router.include_router(local_food_router, prefix="/trips", tags=["local-food"])
+
 # Phase A: Presence (mounted under /trips below)
 from app.api.v1 import presence
 
