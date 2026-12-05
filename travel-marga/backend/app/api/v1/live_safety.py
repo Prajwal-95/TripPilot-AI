@@ -14,7 +14,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from fastapi import APIRouter, Depends, status
+from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -24,7 +24,13 @@ from app.core.logging import get_logger
 from app.core.supabase import run_supabase
 from app.models.trips import Trip
 from app.models.users import User
-from app.schemas.live_safety import CabCardRequest, CheckinRequest
+from app.schemas.live_safety import (
+    ApplyReorganizationRequest,
+    CabCardRequest,
+    CheckinRequest,
+    LocationPingRequest,
+    ReorganizeRequest,
+)
 from app.services.live_safety_service import LiveSafetyService, announcement_text
 
 logger = get_logger(__name__)
@@ -130,3 +136,81 @@ async def cab_card(
         address=body.address,
         destination=destination,
     )
+
+
+@router.post(
+    "/{trip_id}/live/location-ping",
+    response_model=dict[str, Any],
+    summary="Report live GPS + clock; detect schedule delay (members only)",
+)
+async def location_ping(
+    trip_id: str,
+    body: LocationPingRequest,
+    member: CurrentUser = Depends(require_role("member")),
+    db: AsyncSession = Depends(get_db),
+) -> Any:
+    svc = LiveSafetyService(db)
+    user_id = member["user_id"]
+    user_name = await _display_name(db, user_id)
+    result = await svc.location_ping(
+        trip_id,
+        user_id=user_id,
+        user_name=user_name,
+        lat=body.lat,
+        lng=body.lng,
+        current_time_iso=body.current_time_iso,
+        day_number=body.day_number,
+        accuracy_m=body.accuracy_m,
+    )
+    await db.commit()
+    return result
+
+
+@router.post(
+    "/{trip_id}/live/reorganize",
+    response_model=dict[str, Any],
+    summary="Preview a priority-aware AI re-organization (members only)",
+)
+async def reorganize(
+    trip_id: str,
+    body: ReorganizeRequest,
+    member: CurrentUser = Depends(require_role("member")),
+    db: AsyncSession = Depends(get_db),
+) -> Any:
+    svc = LiveSafetyService(db)
+    destination = await _destination(db, trip_id)
+    return await svc.reorganize(
+        trip_id,
+        lat=body.lat,
+        lng=body.lng,
+        current_time_iso=body.current_time_iso,
+        day_number=body.day_number,
+        visited_activity_ids=body.visited_activity_ids,
+        delay_minutes=body.delay_minutes,
+        destination=destination,
+    )
+
+
+@router.post(
+    "/{trip_id}/live/apply-reorganization",
+    response_model=dict[str, Any],
+    summary="Apply an accepted re-organized schedule (editors only)",
+)
+async def apply_reorganization(
+    trip_id: str,
+    body: ApplyReorganizationRequest,
+    editor: CurrentUser = Depends(require_role("editor")),
+    db: AsyncSession = Depends(get_db),
+) -> Any:
+    svc = LiveSafetyService(db)
+    try:
+        result = await svc.apply_reorganization(
+            trip_id,
+            day_number=body.day_number,
+            updated_today_activities=body.updated_today_activities,
+            moved_to_tomorrow=body.moved_to_tomorrow,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    await db.commit()
+    return result

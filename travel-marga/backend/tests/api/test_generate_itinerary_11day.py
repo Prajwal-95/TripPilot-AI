@@ -46,7 +46,7 @@ DAY_KEYS = {
 ACTIVITY_KEYS = {
     "id", "day_id", "position", "name", "category", "start_time",
     "duration_min", "estimated_cost_minor", "location_name", "lat", "lng",
-    "location_unverified", "notes", "version", "created_at", "updated_at",
+    "location_unverified", "notes", "priority", "version", "created_at", "updated_at",
 }
 
 

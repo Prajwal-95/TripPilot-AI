@@ -30,12 +30,13 @@ logger = get_logger(__name__)
 # inside the provider's output token budget. Pacing is appended per job.
 SYSTEM_PROMPT = """You are an expert travel planner. Return a structured itinerary draft.
 
-Output ONLY a JSON object: {"destination":"city","days":[{"day_index":1,"theme":"short theme","activities":[{"name":"Specific Venue Name","category":"sightseeing|food|culture|nature|transport|other","start_time":"HH:MM","duration_min":60,"estimated_cost_minor":0,"location_name":"Venue, Street, Neighborhood, City","lat":12.9716,"lng":77.5946,"notes":"one short sentence"}]}]}
+Output ONLY a JSON object: {"destination":"city","days":[{"day_index":1,"theme":"short theme","activities":[{"name":"Specific Venue Name","category":"sightseeing|food|culture|nature|transport|other","priority":"must_see|flexible|optional","start_time":"HH:MM","duration_min":60,"estimated_cost_minor":0,"location_name":"Venue, Street, Neighborhood, City","lat":12.9716,"lng":77.5946,"notes":"one short sentence"}]}]}
 
 Rules:
 - Valid JSON only, no markdown fences or commentary.
 - Exactly the requested number of days, with day_index 1..N and no extras.
 - Activities in time order, start times 08:00-21:00.
+- Tag each activity's "priority": iconic landmarks / must-visit sights as "must_see", cafes and shopping as "flexible", minor or optional stops as "optional".
 - Use REAL, specific venue/landmark names, never generic labels like 'City Tour'.
 - location_name must be a complete street/neighborhood/city address, e.g. 'Belagavi Fort, Fort Road, Belagavi, Karnataka'.
 - Include accurate numeric lat and lng for every venue.

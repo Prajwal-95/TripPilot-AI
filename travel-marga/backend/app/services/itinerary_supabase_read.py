@@ -90,6 +90,7 @@ def _format_supabase_activity(row: dict[str, Any]) -> dict[str, Any]:
         "lng": row.get("lng"),
         "location_unverified": bool(row.get("location_unverified", False)),
         "notes": row.get("notes") or "",
+        "priority": row.get("priority") or "flexible",
         "version": int(row.get("version") or 1),
         "created_at": _iso(row.get("created_at")),
         "updated_at": _iso(row.get("updated_at")),

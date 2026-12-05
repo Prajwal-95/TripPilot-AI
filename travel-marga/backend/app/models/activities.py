@@ -47,6 +47,7 @@ class Activity(Base):
     lng: Mapped[float | None] = mapped_column(Float, nullable=True)
     location_unverified: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     notes: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    priority: Mapped[str] = mapped_column(String(16), nullable=False, default="flexible")
     version: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
     created_at = ts_column()
     updated_at = updated_at_column()

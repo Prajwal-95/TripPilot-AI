@@ -5,7 +5,7 @@ import Link from 'next/link'
 import { useParams } from 'next/navigation'
 import { api, ApiError } from '@/lib/api-client'
 import { createBrowserClient } from '@/lib/supabase'
-import type { Trip, Day, Activity, GroupPreference } from '@/types/api'
+import type { Trip, Day, Activity, ActivityPriority, GroupPreference } from '@/types/api'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { RoleGate } from '@/components/workspace/role-gate'
@@ -155,6 +155,7 @@ interface DayContainerProps {
   onReroll: (activity: Activity, userFeedback?: string) => void
   onMoveToDay: (activityId: string, targetDayId: string) => void
   onUpdateNotes: (activityId: string, notes: string) => void
+  onUpdatePriority: (activityId: string, priority: ActivityPriority) => void
   onAddActivity: (dayId: string) => void
   onOptimizeDay: (dayId: string) => void
   onRerollDay: (day: Day, userFeedback?: string) => void
@@ -177,6 +178,7 @@ function DayContainer({
   onReroll,
   onMoveToDay,
   onUpdateNotes,
+  onUpdatePriority,
   onAddActivity,
   onOptimizeDay,
   onRerollDay,
@@ -388,6 +390,7 @@ function DayContainer({
               onReroll={onReroll}
               onMoveToDay={onMoveToDay}
               onUpdateNotes={onUpdateNotes}
+              onUpdatePriority={onUpdatePriority}
               availableDays={availableDays}
               userRole={userRole}
               isRerolling={isRerollingActivityId === act.id}
@@ -429,6 +432,7 @@ interface SortableActivityItemProps {
   onReroll: (activity: Activity) => void
   onMoveToDay: (activityId: string, targetDayId: string) => void
   onUpdateNotes: (activityId: string, notes: string) => void
+  onUpdatePriority: (activityId: string, priority: ActivityPriority) => void
   availableDays: { id: string; label: string }[]
   userRole?: string
   isRerolling?: boolean
@@ -448,6 +452,7 @@ function SortableActivityItem({
   onReroll,
   onMoveToDay,
   onUpdateNotes,
+  onUpdatePriority,
   availableDays,
   userRole,
   isRerolling,
@@ -480,6 +485,7 @@ function SortableActivityItem({
         onReroll={onReroll}
         onMoveToDay={onMoveToDay}
         onUpdateNotes={onUpdateNotes}
+        onUpdatePriority={onUpdatePriority}
         availableDays={availableDays}
         userRole={userRole}
         isRerolling={isRerolling}
@@ -1001,6 +1007,33 @@ export default function TripDetailPage() {
     [days, tripId, triggerAutoSave, cancelPendingAutoSave]
   )
 
+  const handleUpdatePriority = useCallback(
+    async (activityId: string, priority: ActivityPriority) => {
+      cancelPendingAutoSave()
+      const previousDays = JSON.parse(JSON.stringify(days))
+      const currentVersion = ++mutationVersionRef.current
+
+      // Optimistic local update.
+      setDays((prev) =>
+        prev.map((d) => ({
+          ...d,
+          activities: d.activities.map((a) => (a.id === activityId ? { ...a, priority } : a)),
+        }))
+      )
+      setActionError(null)
+      try {
+        await api.updateActivityViaBackend(tripId, activityId, { priority })
+        if (mutationVersionRef.current !== currentVersion) return
+        triggerAutoSave()
+      } catch (err) {
+        setDays(previousDays)
+        console.error('Update priority failed:', err)
+        setActionError(err instanceof Error ? err.message : 'Failed to update priority')
+      }
+    },
+    [days, tripId, triggerAutoSave, cancelPendingAutoSave]
+  )
+
   const handlePostInvite = useCallback(async () => {
     if (!trip) return
     setPostingInvite(true)
@@ -1276,8 +1309,10 @@ export default function TripDetailPage() {
               endDate={trip.end_date}
               days={dayList}
               currentUserId={user.id}
+              canEdit={['owner', 'host', 'editor'].includes(trip.caller_role ?? '')}
               open={liveModeOpen}
               onClose={() => setLiveModeOpen(false)}
+              onItineraryChanged={loadItinerary}
             />
           )}
 
@@ -1407,6 +1442,7 @@ export default function TripDetailPage() {
                     onReroll={handleRerollActivity}
                     onMoveToDay={handleMoveToDay}
                     onUpdateNotes={handleUpdateNotes}
+                    onUpdatePriority={handleUpdatePriority}
                     onAddActivity={handleAddLocation}
                     onOptimizeDay={handleOptimizeDay}
                     onRerollDay={handleRerollDay}

@@ -697,6 +697,39 @@ MATRIX = [
     ("POST", "/live/cab-card", {"place_name": "Hotel"}, _EDITOR_WRITE),
     # 140. PATCH the shared Drive album (EDITOR+; 200)
     ("PATCH", "/drive-album", {"shared_drive_label": "Album"}, _EDITOR_WRITE),
+    # 141. POST a live GPS location ping (MEMBER+; 200)
+    (
+        "POST",
+        "/live/location-ping",
+        {
+            "lat": 12.97,
+            "lng": 77.59,
+            "current_time_iso": "2026-07-02T09:00:00",
+            "day_number": 1,
+        },
+        _EDITOR_WRITE,
+    ),
+    # 142. POST a priority-aware re-organization preview (MEMBER+; 200)
+    (
+        "POST",
+        "/live/reorganize",
+        {
+            "lat": 12.97,
+            "lng": 77.59,
+            "current_time_iso": "2026-07-02T09:00:00",
+            "day_number": 1,
+            "visited_activity_ids": [],
+            "delay_minutes": 20,
+        },
+        _EDITOR_WRITE,
+    ),
+    # 143. POST apply re-organized schedule (EDITOR+; 200)
+    (
+        "POST",
+        "/live/apply-reorganization",
+        {"day_number": 1, "updated_today_activities": [], "moved_to_tomorrow": []},
+        _EDITOR_WRITE,
+    ),
 ]
 
 

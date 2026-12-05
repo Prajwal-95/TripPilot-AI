@@ -20,6 +20,7 @@ class ActivityCreateRequest(BaseModel):
     lng: float | None = None
     location_unverified: bool = False
     notes: str = ""
+    priority: str = "flexible"
 
 
 class ActivityUpdateRequest(BaseModel):
@@ -36,6 +37,7 @@ class ActivityUpdateRequest(BaseModel):
     lng: float | None = None
     location_unverified: bool | None = None
     notes: str | None = None
+    priority: str | None = None
 
 
 class ActivityMoveRequest(BaseModel):
@@ -96,6 +98,7 @@ class ActivityResponse(BaseModel):
     lng: float | None
     location_unverified: bool
     notes: str
+    priority: str = "flexible"
     version: int
     created_at: str
     updated_at: str

@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ShieldAlert,
   Navigation,
@@ -15,6 +15,12 @@ import {
   Clock,
   Users,
   XCircle,
+  LocateFixed,
+  Sparkles,
+  AlertTriangle,
+  Star,
+  ArrowRight,
+  Bell,
 } from 'lucide-react';
 import { api } from '@/lib/api-client';
 import { createBrowserClient } from '@/lib/supabase';
@@ -25,6 +31,10 @@ import type {
   SafetyCheckin,
   SafetyStatus,
   CabCard,
+  Activity,
+  ActivityPriority,
+  LocationPingResponse,
+  ReorganizeResponse,
 } from '@/types/api';
 
 interface LiveTripModeProps {
@@ -34,8 +44,10 @@ interface LiveTripModeProps {
   endDate: string;
   days: Day[];
   currentUserId?: string;
+  canEdit?: boolean;
   open: boolean;
   onClose: () => void;
+  onItineraryChanged?: () => void;
 }
 
 const STATUS_META: Record<SafetyStatus, { label: string; short: string; Icon: React.ComponentType<{ size?: number; className?: string }>; badge: string; btn: string }> = {
@@ -62,6 +74,15 @@ const STATUS_META: Record<SafetyStatus, { label: string; short: string; Icon: Re
   },
 };
 
+const PRIORITY_META: Record<ActivityPriority, { label: string; cls: string }> = {
+  must_see: { label: 'Must-See', cls: 'bg-amber-50 text-amber-700 border-amber-200' },
+  flexible: { label: 'Flexible', cls: 'bg-sky-50 text-sky-700 border-sky-200' },
+  optional: { label: 'Optional', cls: 'bg-slate-100 text-slate-600 border-slate-200' },
+};
+
+const GPS_PING_INTERVAL_MS = 45_000; // ~45s
+const GPS_MOVEMENT_THRESHOLD_M = 100; // or when moved >100m
+
 function timeAgo(iso: string): string {
   if (!iso) return '';
   const then = new Date(iso).getTime();
@@ -80,13 +101,26 @@ function todayStr(): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 }
 
+function haversineM(lat1: number, lng1: number, lat2: number, lng2: number): number {
+  const R = 6371000;
+  const toRad = (d: number) => (d * Math.PI) / 180;
+  const dLat = toRad(lat2 - lat1);
+  const dLng = toRad(lng2 - lng1);
+  const a =
+    Math.sin(dLat / 2) ** 2 +
+    Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLng / 2) ** 2;
+  return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+}
+
 /**
  * Live Trip Mode — mobile-first on-the-ground companion.
  *
- * Full-screen overlay with three sections:
+ * Sections:
  *  A. One-tap safety check-ins + live member status strip (Supabase Realtime).
- *  B. Today's focused timeline with Google Maps + "Show Cab Driver" cards.
+ *  B. Today's focused timeline with priority badges, Google Maps + cab cards.
  *  C. Destination emergency & helplines (tap-to-call).
+ *  Plus: opt-in Live GPS adaptive tracking, delay banner, and an AI
+ *  priority-aware schedule re-organization preview/apply flow.
  */
 export function LiveTripMode({
   tripId,
@@ -95,8 +129,10 @@ export function LiveTripMode({
   endDate,
   days,
   currentUserId,
+  canEdit = false,
   open,
   onClose,
+  onItineraryChanged,
 }: LiveTripModeProps) {
   const supabase = useMemo(() => createBrowserClient(), []);
   const [status, setStatus] = useState<LiveStatusResponse | null>(null);
@@ -106,6 +142,20 @@ export function LiveTripMode({
   const [selectedDayId, setSelectedDayId] = useState<string | null>(null);
   const [cabCard, setCabCard] = useState<CabCard | null>(null);
   const [cabLoading, setCabLoading] = useState<string | null>(null);
+
+  // Adaptive GPS state.
+  const [gpsEnabled, setGpsEnabled] = useState(false);
+  const [gpsState, setGpsState] = useState<'idle' | 'locating' | 'active' | 'denied' | 'unavailable'>('idle');
+  const [delayInfo, setDelayInfo] = useState<LocationPingResponse | null>(null);
+  const [reorgLoading, setReorgLoading] = useState(false);
+  const [reorg, setReorg] = useState<ReorganizeResponse | null>(null);
+  const [showReorg, setShowReorg] = useState(false);
+  const [applying, setApplying] = useState(false);
+
+  const watchIdRef = useRef<number | null>(null);
+  const lastPingRef = useRef<number>(0);
+  const lastPosRef = useRef<{ lat: number; lng: number } | null>(null);
+  const coordsRef = useRef<{ lat: number; lng: number } | null>(null);
 
   const load = useCallback(async () => {
     try {
@@ -143,10 +193,75 @@ export function LiveTripMode({
     else if (!selectedDayId && days.length > 0) setSelectedDayId(days[0].id);
   }, [open, days, selectedDayId]);
 
+  const orderedDays = useMemo(() => days.slice().sort((a, b) => a.day_index - b.day_index), [days]);
+  const activeDay = orderedDays.find((d) => d.id === selectedDayId) ?? orderedDays[0] ?? null;
+  const dayNumber = activeDay?.day_index ?? 1;
+
+  const pingLocation = useCallback(
+    async (lat: number, lng: number, accuracy?: number) => {
+      coordsRef.current = { lat, lng };
+      try {
+        const res = await api.postLocationPing(tripId, {
+          lat,
+          lng,
+          current_time_iso: new Date().toISOString(),
+          day_number: dayNumber,
+          accuracy_m: accuracy ?? null,
+        });
+        setDelayInfo(res);
+      } catch {
+        /* non-critical */
+      }
+    },
+    [tripId, dayNumber]
+  );
+
+  // GPS watcher lifecycle.
+  useEffect(() => {
+    if (!open || !gpsEnabled) {
+      if (watchIdRef.current !== null && typeof navigator !== 'undefined' && navigator.geolocation) {
+        navigator.geolocation.clearWatch(watchIdRef.current);
+        watchIdRef.current = null;
+      }
+      return;
+    }
+    if (typeof navigator === 'undefined' || !navigator.geolocation) {
+      setGpsState('unavailable');
+      setGpsEnabled(false);
+      return;
+    }
+    setGpsState('locating');
+    watchIdRef.current = navigator.geolocation.watchPosition(
+      (pos) => {
+        setGpsState('active');
+        const { latitude, longitude, accuracy } = pos.coords;
+        const now = Date.now();
+        const moved =
+          !lastPosRef.current ||
+          haversineM(lastPosRef.current.lat, lastPosRef.current.lng, latitude, longitude) >
+            GPS_MOVEMENT_THRESHOLD_M;
+        if (moved || now - lastPingRef.current > GPS_PING_INTERVAL_MS) {
+          lastPingRef.current = now;
+          lastPosRef.current = { lat: latitude, lng: longitude };
+          pingLocation(latitude, longitude, accuracy);
+        }
+      },
+      () => {
+        setGpsState('denied');
+        setGpsEnabled(false);
+      },
+      { enableHighAccuracy: true, maximumAge: 5000, timeout: 20000 }
+    );
+    return () => {
+      if (watchIdRef.current !== null && navigator.geolocation) {
+        navigator.geolocation.clearWatch(watchIdRef.current);
+        watchIdRef.current = null;
+      }
+    };
+  }, [open, gpsEnabled, pingLocation]);
+
   if (!open) return null;
 
-  const orderedDays = days.slice().sort((a, b) => a.day_index - b.day_index);
-  const activeDay = orderedDays.find((d) => d.id === selectedDayId) ?? orderedDays[0] ?? null;
   const stops = activeDay
     ? (activeDay.activities ?? []).slice().sort((a, b) => a.position - b.position)
     : [];
@@ -190,8 +305,52 @@ export function LiveTripMode({
     }
   };
 
+  const runReorganize = async () => {
+    setReorgLoading(true);
+    setShowReorg(true);
+    setReorg(null);
+    const coords = coordsRef.current ?? { lat: 0, lng: 0 };
+    try {
+      const res = await api.reorganizeDay(tripId, {
+        lat: coords.lat,
+        lng: coords.lng,
+        current_time_iso: new Date().toISOString(),
+        day_number: dayNumber,
+        visited_activity_ids: [],
+        delay_minutes: delayInfo?.delay_minutes ?? 15,
+      });
+      setReorg(res);
+    } catch {
+      setReorg(null);
+    } finally {
+      setReorgLoading(false);
+    }
+  };
+
+  const applyReorg = async () => {
+    if (!reorg) return;
+    setApplying(true);
+    try {
+      await api.applyReorganization(tripId, {
+        day_number: dayNumber,
+        updated_today_activities: reorg.updated_today_activities as unknown as Record<string, any>[],
+        moved_to_tomorrow: reorg.moved_to_tomorrow as unknown as Record<string, any>[],
+      });
+      setShowReorg(false);
+      setReorg(null);
+      setDelayInfo(null);
+      onItineraryChanged?.();
+    } catch {
+      /* ignore */
+    } finally {
+      setApplying(false);
+    }
+  };
+
   const emergency = status?.emergency_info;
   const members = status?.latest_member_statuses ?? [];
+  const isDelayed = delayInfo?.is_delayed === true;
+  const nextStopName = stops.find((s) => s.id === delayInfo?.next_stop_id)?.name;
 
   return (
     <div className="fixed inset-0 z-50 bg-ink-900/60 backdrop-blur-sm flex items-stretch sm:items-center justify-center">
@@ -212,7 +371,76 @@ export function LiveTripMode({
           </button>
         </div>
 
+        {/* Delay banner */}
+        {isDelayed && (
+          <div className="mx-3 mt-3 rounded-xl border border-amber-300 bg-amber-50 px-3 py-2.5">
+            <p className="text-[12.5px] font-semibold text-amber-800 inline-flex items-start gap-1.5">
+              <Bell size={15} className="mt-px shrink-0" />
+              <span className="break-words">
+                You&apos;re ~{delayInfo?.delay_minutes} min behind schedule
+                {nextStopName ? <> for <span className="font-bold">{nextStopName}</span></> : null}. Let AI reorganize
+                your remaining stops based on priority?
+              </span>
+            </p>
+            <div className="mt-2 flex flex-wrap gap-1.5">
+              <button
+                type="button"
+                onClick={runReorganize}
+                disabled={reorgLoading}
+                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-amber-600 text-white text-[12px] font-semibold hover:bg-amber-700 disabled:opacity-60"
+              >
+                {reorgLoading ? <Loader2 size={13} className="animate-spin" /> : <Sparkles size={13} />} Preview Adjusted Plan
+              </button>
+              <button type="button" onClick={() => setDelayInfo(null)} className="px-2.5 py-1.5 rounded-lg text-[12px] font-medium text-amber-700 hover:bg-amber-100">
+                Dismiss
+              </button>
+            </div>
+          </div>
+        )}
+
         <div className="p-4 space-y-5">
+          {/* Adaptive GPS tracking */}
+          <section className="rounded-xl border border-ink-200 bg-white p-3">
+            <div className="flex items-center justify-between gap-2">
+              <span className="inline-flex items-center gap-2 min-w-0">
+                <span className={`p-1.5 rounded-lg shrink-0 ${gpsEnabled ? 'bg-emerald-50 text-emerald-600' : 'bg-sand-100 text-ink-400'}`}>
+                  <LocateFixed size={16} />
+                </span>
+                <span className="min-w-0">
+                  <span className="block text-[12.5px] font-semibold text-ink-900">Live GPS Adaptive Tracking</span>
+                  <span className="block text-[10.5px] text-ink-400 truncate">
+                    {gpsState === 'denied'
+                      ? 'Location permission denied'
+                      : gpsState === 'unavailable'
+                      ? 'GPS not available on this device'
+                      : gpsState === 'locating'
+                      ? 'Locating…'
+                      : gpsEnabled
+                      ? 'On — pinging every ~45s / 100m'
+                      : 'Off — tap to enable delay detection'}
+                  </span>
+                </span>
+              </span>
+              <button
+                type="button"
+                role="switch"
+                aria-checked={gpsEnabled}
+                onClick={() => setGpsEnabled((v) => !v)}
+                className={`shrink-0 relative w-11 h-6 rounded-full transition-colors ${gpsEnabled ? 'bg-emerald-500' : 'bg-ink-300'}`}
+              >
+                <span className={`absolute top-0.5 left-0.5 w-5 h-5 rounded-full bg-white transition-transform ${gpsEnabled ? 'translate-x-5' : ''}`} />
+              </button>
+            </div>
+            <button
+              type="button"
+              onClick={runReorganize}
+              disabled={reorgLoading || stops.length === 0}
+              className="mt-2 w-full inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg bg-ink-900 text-white text-[12.5px] font-semibold hover:bg-ink-800 disabled:opacity-50"
+            >
+              {reorgLoading ? <Loader2 size={14} className="animate-spin" /> : <Sparkles size={14} />} Simulate Delay / Re-Optimize Now
+            </button>
+          </section>
+
           {/* Section A — check-ins */}
           <section>
             <h3 className="text-[11px] uppercase tracking-wider font-semibold text-ink-400 mb-2">One-Tap Check-In</h3>
@@ -300,7 +528,12 @@ export function LiveTripMode({
                         {idx + 1}
                       </span>
                       <div className="min-w-0 flex-1">
-                        <p className="text-[13.5px] font-semibold text-ink-900 break-words">{stop.name}</p>
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <p className="text-[13.5px] font-semibold text-ink-900 break-words">{stop.name}</p>
+                          <span className={`inline-flex items-center gap-0.5 text-[10px] font-semibold px-1.5 py-px rounded-full border ${PRIORITY_META[stop.priority ?? 'flexible'].cls}`}>
+                            <Star size={9} /> {PRIORITY_META[stop.priority ?? 'flexible'].label}
+                          </span>
+                        </div>
                         {stop.location_name && (
                           <p className="text-[11.5px] text-ink-400 break-words">{stop.location_name}</p>
                         )}
@@ -333,7 +566,7 @@ export function LiveTripMode({
           {/* Section C — emergency numbers */}
           <section>
             <h3 className="text-[11px] uppercase tracking-wider font-semibold text-ink-400 mb-2 inline-flex items-center gap-1">
-              <Phone size={12} /> Emergency & Helplines
+              <Phone size={12} /> Emergency &amp; Helplines
             </h3>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
               <EmergencyCard label="Police" numbers={emergency?.police} color="text-sky-700 bg-sky-50 border-sky-200" />
@@ -347,6 +580,72 @@ export function LiveTripMode({
           </section>
         </div>
       </div>
+
+      {/* Re-organization preview modal */}
+      {showReorg && (
+        <div className="fixed inset-0 z-[65] bg-ink-900/60 backdrop-blur-sm flex items-stretch sm:items-center justify-center">
+          <div className="bg-sand-50 w-full sm:max-w-lg h-full sm:h-auto sm:max-h-[92vh] sm:rounded-2xl overflow-y-auto shadow-2xl flex flex-col">
+            <div className="sticky top-0 z-10 flex items-center justify-between px-4 py-3 bg-white border-b border-ink-100">
+              <span className="inline-flex items-center gap-2 text-sm font-bold text-ink-900">
+                <Sparkles size={16} className="text-terracotta-500" /> Adjusted Plan Preview
+              </span>
+              <button type="button" onClick={() => setShowReorg(false)} aria-label="Close preview" className="p-1.5 rounded-lg text-ink-400 hover:bg-sand-100">
+                <X size={18} />
+              </button>
+            </div>
+            <div className="p-4 space-y-4">
+              {reorgLoading ? (
+                <div className="flex items-center justify-center py-12">
+                  <Loader2 size={28} className="animate-spin text-terracotta-500" />
+                </div>
+              ) : !reorg ? (
+                <p className="text-sm text-ink-400 py-6 text-center">Could not build a preview. Please try again.</p>
+              ) : (
+                <>
+                  <p className="text-[12.5px] text-ink-600 leading-relaxed break-words">{reorg.summary_reason}</p>
+
+                  <ReorgGroup
+                    title="Kept & Reordered"
+                    icon={<CheckCircle2 size={13} className="text-emerald-600" />}
+                    activities={reorg.updated_today_activities}
+                    empty="No stops kept."
+                  />
+                  <ReorgGroup
+                    title="Moved to Tomorrow (Must-See)"
+                    icon={<ArrowRight size={13} className="text-amber-600" />}
+                    activities={reorg.moved_to_tomorrow}
+                    empty="No must-see stops shifted."
+                  />
+                  <ReorgGroup
+                    title="Trimmed to Save Time"
+                    icon={<XCircle size={13} className="text-slate-500" />}
+                    activities={reorg.dropped_activities}
+                    empty="Nothing trimmed."
+                  />
+
+                  <div className="flex flex-col sm:flex-row justify-end gap-2 pt-1">
+                    <button type="button" onClick={() => setShowReorg(false)} className="px-3 py-2 rounded-lg text-sm font-medium text-ink-500 hover:bg-sand-100">
+                      Cancel
+                    </button>
+                    {canEdit ? (
+                      <button
+                        type="button"
+                        onClick={applyReorg}
+                        disabled={applying}
+                        className="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg bg-emerald-600 text-white text-sm font-semibold hover:bg-emerald-700 disabled:opacity-60"
+                      >
+                        {applying ? <Loader2 size={14} className="animate-spin" /> : <CheckCircle2 size={14} />} Apply Adjusted Schedule
+                      </button>
+                    ) : (
+                      <span className="text-[11px] text-ink-400 self-center">Only hosts/editors can apply this plan.</span>
+                    )}
+                  </div>
+                </>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Cab driver full-screen overlay */}
       {(cabCard || cabLoading) && (
@@ -389,6 +688,41 @@ export function LiveTripMode({
             )}
           </div>
         </div>
+      )}
+    </div>
+  );
+}
+
+function ReorgGroup({
+  title,
+  icon,
+  activities,
+  empty,
+}: {
+  title: string;
+  icon: React.ReactNode;
+  activities: Activity[];
+  empty: string;
+}) {
+  return (
+    <div>
+      <p className="text-[11px] uppercase tracking-wider font-semibold text-ink-400 mb-1.5 inline-flex items-center gap-1">
+        {icon} {title}
+      </p>
+      {activities.length === 0 ? (
+        <p className="text-[12px] text-ink-400">{empty}</p>
+      ) : (
+        <ul className="space-y-1.5">
+          {activities.map((a) => (
+            <li key={a.id} className="flex items-center gap-2 rounded-lg border border-ink-100 bg-white px-2.5 py-1.5">
+              <span className="shrink-0 text-[11px] font-semibold text-ink-500 tabular-nums">{a.start_time}</span>
+              <span className="flex-1 min-w-0 text-[12.5px] text-ink-700 truncate">{a.name}</span>
+              <span className={`shrink-0 inline-flex items-center gap-0.5 text-[10px] font-semibold px-1.5 py-px rounded-full border ${PRIORITY_META[a.priority ?? 'flexible'].cls}`}>
+                <Star size={9} /> {PRIORITY_META[a.priority ?? 'flexible'].label}
+              </span>
+            </li>
+          ))}
+        </ul>
       )}
     </div>
   );

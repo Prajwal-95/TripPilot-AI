@@ -96,6 +96,8 @@ export interface TripPageResponse {
   per_page: number;
 }
 
+export type ActivityPriority = 'must_see' | 'flexible' | 'optional';
+
 export interface Activity {
   id: string;
   day_id: string;
@@ -110,6 +112,7 @@ export interface Activity {
   lng?: number | null;
   location_unverified?: boolean;
   notes?: string;
+  priority?: ActivityPriority;
   version?: number;
   created_at?: string;
   updated_at?: string;
@@ -369,6 +372,31 @@ export interface CabCard {
   local: string;
   phonetic: string;
   language: string;
+}
+
+export interface LocationPingResponse {
+  is_delayed: boolean;
+  delay_minutes: number;
+  next_stop_id: string | null;
+  reason: string;
+}
+
+export interface ReorganizedActivity extends Activity {
+  priority: ActivityPriority;
+}
+
+export interface ReorganizeResponse {
+  summary_reason: string;
+  updated_today_activities: ReorganizedActivity[];
+  moved_to_tomorrow: ReorganizedActivity[];
+  dropped_activities: ReorganizedActivity[];
+}
+
+export interface ApplyReorganizationResponse {
+  day_number: number;
+  updated_count: number;
+  moved_count: number;
+  applied: boolean;
 }
 
 export interface Booking {

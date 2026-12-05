@@ -30,6 +30,7 @@ TripPilot AI turns a rough idea ("5 days in Kyoto, ~$1500, easy pace") into an e
 - **Live Trip Mode & One-Tap Safety Check-Ins** — a mobile-first on-the-ground companion: one-tap **Reached Safely / Heading to Next / Need Help (SOS)** check-ins (with confirmation) that broadcast into the Private Trip Group Chat and a live member status strip (Supabase Realtime); today's focused itinerary timeline with per-stop Google Maps + a high-contrast full-screen **"Show Cab Driver"** card (local script + phonetic pronunciation, LLM-assisted with offline fallback); and a destination-aware **Emergency & Helplines** card (Police / Ambulance / Women's / Tourist) with tap-to-call.
 - **Shared Google Drive Photo Album** — every trip workspace has a shared album card so co-travelers upload and view **full-resolution photos in one Google Drive / Google Photos folder** (no app storage quota used). Editors+ can link, edit, or remove the album (validated to `drive.google.com` / `photos.google.com` HTTPS URLs); members get a one-click **"Open & Upload Photos in Google Drive"** button plus **Copy Link** with "Copied!" feedback.
 - **Verified Traveler Profiles & Trust Badges** — each user maintains a public traveler card (bio, home city, travel-style chips, languages spoken) with **Email / Phone / ID Verified** trust badges and computed **Trips Joined / Hosted** stats. Hosts see inline trust badges + travel-style pills on each applicant in the **Host Review Panel** and can click any applicant or community host name to open the full **Traveler Profile** modal before accepting; editable via the Navbar user menu and `/community`.
+- **Real-Time GPS Adaptive Tracking & Priority-Aware AI Re-Optimization** — inside Live Trip Mode, travelers opt into live GPS (`watchPosition`, throttled pings) so the app compares their real location + clock against the day's remaining stops (Haversine travel estimate) and flags when they're **15+ min behind**. A non-intrusive delay banner offers **"Preview Adjusted Plan"**, which calls a priority-aware AI re-organizer (LLM with a deterministic fallback) that **preserves every `must_see` stop** (reordering by proximity, tightening durations, or shifting overflow to tomorrow), **trims `optional`/`flexible` stops first**, and recomputes realistic time slots — shown as a before/after diff preview that hosts/editors can **Apply** in one tap. Each activity carries a one-click **Must-See / Flexible / Optional** priority pill.
 
 ---
 
@@ -59,6 +60,7 @@ TripPilot AI turns a rough idea ("5 days in Kyoto, ~$1500, easy pace") into an e
 │   └── patch_packing.sql         # AI packing list + shared group checklist
 │   └── patch_live_safety.sql     # Live Trip Mode + one-tap safety check-ins
 │   └── patch_drive_and_profiles.sql  # Shared Drive album + verified traveler profiles
+│   └── patch_adaptive_gps.sql    # Activity priority + live GPS adaptive re-optimization
 └── travel-marga/
     ├── backend/                  # FastAPI application
     │   ├── app/
@@ -101,7 +103,8 @@ Create a Supabase project, then run the SQL in order (Supabase SQL Editor or `ps
 5. `supabase/patch_polls.sql` (adds `group_polls`, `group_poll_options`, `group_poll_votes`, `activity_votes` with members-only RLS and Realtime)
 6. `supabase/patch_packing.sql` (adds `trip_packing_items` — personal + shared group packing items with members-only RLS and Realtime)
 7. `supabase/patch_live_safety.sql` (adds `trip_safety_checkins` — one-tap safety check-ins with members-only RLS and Realtime)
-8. `supabase/patch_drive_and_profiles.sql` (adds `shared_drive_url` / `shared_drive_label` on `trips` and the public-readable `traveler_profiles` table with owner-only edit RLS)
+8. `supabase/patch_drive_and_profiles.sql` (adds `shared_drive_url` / `shared_drive_label` on `trips` + the public-readable `traveler_profiles` table)
+9. `supabase/patch_adaptive_gps.sql` (adds the `priority` column on `activities` and the members-only `trip_live_locations` table with Realtime — Live GPS adaptive re-optimization)
 
 ### 2. Backend
 ```bash

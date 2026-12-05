@@ -125,6 +125,7 @@ CREATE TABLE IF NOT EXISTS activities (
   lng DOUBLE PRECISION,
   location_unverified BOOLEAN NOT NULL DEFAULT FALSE,
   notes TEXT NOT NULL DEFAULT '',
+  priority TEXT NOT NULL DEFAULT 'flexible' CHECK (priority IN ('must_see', 'flexible', 'optional')),
   version INTEGER NOT NULL DEFAULT 1,
   created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
   updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
@@ -660,6 +661,45 @@ DO $$
 BEGIN
   IF NOT EXISTS (SELECT 1 FROM pg_publication_tables WHERE pubname = 'supabase_realtime' AND schemaname = 'public' AND tablename = 'trip_safety_checkins') THEN
     ALTER PUBLICATION supabase_realtime ADD TABLE trip_safety_checkins;
+  END IF;
+END $$;
+
+-- ---------------------------------------------------------------------------
+-- 17h2. trip_live_locations (opt-in live GPS + delay for Adaptive GPS)
+--        Members-only; see patch_adaptive_gps.sql. One row per (trip, user).
+-- ---------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS trip_live_locations (
+  trip_id UUID NOT NULL REFERENCES trips(id) ON DELETE CASCADE,
+  user_id UUID NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
+  user_name TEXT NOT NULL,
+  lat DOUBLE PRECISION NOT NULL,
+  lng DOUBLE PRECISION NOT NULL,
+  accuracy_m DOUBLE PRECISION,
+  delay_minutes INTEGER NOT NULL DEFAULT 0,
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  PRIMARY KEY (trip_id, user_id)
+);
+
+CREATE INDEX IF NOT EXISTS idx_trip_live_locations_trip ON trip_live_locations(trip_id);
+
+-- RLS: trip members (role >= 'member') may read and upsert their own location.
+ALTER TABLE trip_live_locations ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS "Trip members can view live locations" ON trip_live_locations;
+CREATE POLICY "Trip members can view live locations" ON trip_live_locations
+  FOR SELECT USING (is_trip_member(trip_id, auth.uid(), 'member'));
+DROP POLICY IF EXISTS "Trip members can insert live locations" ON trip_live_locations;
+CREATE POLICY "Trip members can insert live locations" ON trip_live_locations
+  FOR INSERT WITH CHECK (auth.uid() = user_id AND is_trip_member(trip_id, auth.uid(), 'member'));
+DROP POLICY IF EXISTS "Trip members can update live locations" ON trip_live_locations;
+CREATE POLICY "Trip members can update live locations" ON trip_live_locations
+  FOR UPDATE USING (auth.uid() = user_id AND is_trip_member(trip_id, auth.uid(), 'member'));
+
+-- Enable Supabase Realtime so co-travelers see live status/delay updates.
+DO $$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_publication_tables WHERE pubname = 'supabase_realtime' AND schemaname = 'public' AND tablename = 'trip_live_locations') THEN
+    ALTER PUBLICATION supabase_realtime ADD TABLE trip_live_locations;
   END IF;
 END $$;
 

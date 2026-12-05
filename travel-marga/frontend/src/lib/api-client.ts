@@ -47,6 +47,9 @@ import type {
   CabCard,
   SafetyStatus,
   TravelerProfile,
+  LocationPingResponse,
+  ReorganizeResponse,
+  ApplyReorganizationResponse,
 } from '@/types/api';
 
 import {
@@ -808,6 +811,54 @@ class ApiClient {
     data: { place_name: string; address?: string; destination?: string }
   ): Promise<CabCard> {
     return this.request<CabCard>(`/trips/${tripId}/live/cab-card`, {
+      method: 'POST',
+      body: JSON.stringify(data),
+    });
+  }
+
+  // ---- Adaptive GPS: delay detection + priority-aware re-organization ----
+  async postLocationPing(
+    tripId: string,
+    data: {
+      lat: number;
+      lng: number;
+      current_time_iso: string;
+      day_number: number;
+      accuracy_m?: number | null;
+    }
+  ): Promise<LocationPingResponse> {
+    return this.request<LocationPingResponse>(`/trips/${tripId}/live/location-ping`, {
+      method: 'POST',
+      body: JSON.stringify(data),
+    });
+  }
+
+  async reorganizeDay(
+    tripId: string,
+    data: {
+      lat: number;
+      lng: number;
+      current_time_iso: string;
+      day_number: number;
+      visited_activity_ids: string[];
+      delay_minutes: number;
+    }
+  ): Promise<ReorganizeResponse> {
+    return this.request<ReorganizeResponse>(`/trips/${tripId}/live/reorganize`, {
+      method: 'POST',
+      body: JSON.stringify(data),
+    });
+  }
+
+  async applyReorganization(
+    tripId: string,
+    data: {
+      day_number: number;
+      updated_today_activities: Record<string, any>[];
+      moved_to_tomorrow: Record<string, any>[];
+    }
+  ): Promise<ApplyReorganizationResponse> {
+    return this.request<ApplyReorganizationResponse>(`/trips/${tripId}/live/apply-reorganization`, {
       method: 'POST',
       body: JSON.stringify(data),
     });

@@ -37,6 +37,7 @@ If you are upgrading an older database rather than starting fresh, apply these *
 5. `supabase/patch_packing.sql` — `trip_packing_items` (AI packing + shared group checklist)
 6. `supabase/patch_live_safety.sql` — `trip_safety_checkins` (Live Trip Mode + one-tap check-ins)
 7. `supabase/patch_drive_and_profiles.sql` — `shared_drive_url` / `shared_drive_label` on `trips` + `traveler_profiles`
+8. `supabase/patch_adaptive_gps.sql` — `priority` column on `activities` + `trip_live_locations` (Live GPS adaptive re-optimization)
 
 ## 3. Environment Variables
 

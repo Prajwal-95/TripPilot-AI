@@ -1,9 +1,9 @@
 ﻿'use client';
 
 import React, { useState, useRef, useEffect } from 'react';
-import type { Activity } from '@/types/api';
+import type { Activity, ActivityPriority } from '@/types/api';
 import { getCategoryStyle, formatTime12h, formatDuration, formatINR } from '@/lib/category-styles';
-import { MapPin, Trash2, Clock, AlertTriangle, ExternalLink, RefreshCw, Sparkles, Pen, ChevronDown, GripVertical, ThumbsUp, ThumbsDown } from 'lucide-react';
+import { MapPin, Trash2, Clock, AlertTriangle, ExternalLink, RefreshCw, Sparkles, Pen, ChevronDown, GripVertical, ThumbsUp, ThumbsDown, Star } from 'lucide-react';
 import { googleMapsUrl, hasCoordinates } from '@/lib/maps';
 import { ActivityReactions } from '@/components/workspace/activity-reactions';
 import { RatingStars } from '@/components/workspace/rating-stars';
@@ -31,7 +31,14 @@ interface ActivityCardProps {
   isRerolling?: boolean;
   isDragging?: boolean;
   tally?: { upvotes: number; downvotes: number; user_vote: number };
+  onUpdatePriority?: (activityId: string, priority: ActivityPriority) => void;
 }
+
+const PRIORITY_META: Record<ActivityPriority, { label: string; cls: string; next: ActivityPriority }> = {
+  must_see: { label: 'Must-See', cls: 'bg-amber-50 text-amber-700 border-amber-200', next: 'flexible' },
+  flexible: { label: 'Flexible', cls: 'bg-sky-50 text-sky-700 border-sky-200', next: 'optional' },
+  optional: { label: 'Optional', cls: 'bg-slate-100 text-slate-600 border-slate-200', next: 'must_see' },
+};
 
 export const ActivityCard: React.FC<ActivityCardProps> = ({
   activity,
@@ -51,6 +58,7 @@ export const ActivityCard: React.FC<ActivityCardProps> = ({
   isRerolling = false,
   isDragging = false,
   tally,
+  onUpdatePriority,
 }) => {
   const [voting, setVoting] = useState(false);
   const [showNotes, setShowNotes] = useState(false);
@@ -191,6 +199,26 @@ export const ActivityCard: React.FC<ActivityCardProps> = ({
             <span>{cat.emoji}</span>
             {cat.label}
           </span>
+          {onUpdatePriority ? (
+            <RoleGate role={userRole} required={['owner', 'editor']}>
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  const p = activity.priority ?? 'flexible';
+                  onUpdatePriority(activity.id, PRIORITY_META[p].next);
+                }}
+                title="Click to change priority"
+                className={`inline-flex items-center gap-1 text-[11px] font-semibold rounded-full px-2 py-px border transition-colors no-print ${PRIORITY_META[activity.priority ?? 'flexible'].cls}`}
+              >
+                <Star size={10} /> {PRIORITY_META[activity.priority ?? 'flexible'].label}
+              </button>
+            </RoleGate>
+          ) : (
+            <span className={`inline-flex items-center gap-1 text-[11px] font-semibold rounded-full px-2 py-px border ${PRIORITY_META[activity.priority ?? 'flexible'].cls}`}>
+              <Star size={10} /> {PRIORITY_META[activity.priority ?? 'flexible'].label}
+            </span>
+          )}
           <CrowdBadge activityId={activity.id} />
           {conflict && <ConflictIndicator conflict={conflict} />}
           {activity.location_unverified && (
