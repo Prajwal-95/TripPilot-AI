@@ -114,7 +114,14 @@ const story = {
 };
 
 const expenseSummary = { trip_id: TRIP_ID, currency: 'INR', total_spend: 0, category_breakdown: {}, member_balances: [], settlements: [], expenses: [] };
-const packingList = { personal_items: [], group_items: [] };
+const packingList = {
+  personal_items: [
+    { id: 'pk1', trip_id: TRIP_ID, scope: 'personal', owner_user_id: null, category: 'essentials', item_name: 'Wallet', quantity: 1, is_packed: false, claimed_by_id: null, claimed_by_name: null, created_at: '2026-06-01T00:00:00Z' },
+    { id: 'pk2', trip_id: TRIP_ID, scope: 'personal', owner_user_id: null, category: 'clothing', item_name: 'T-Shirts', quantity: 3, is_packed: true, claimed_by_id: null, claimed_by_name: null, created_at: '2026-06-01T00:00:00Z' },
+    { id: 'pk3', trip_id: TRIP_ID, scope: 'personal', owner_user_id: null, category: 'electronics', item_name: 'Phone Charger', quantity: 1, is_packed: false, claimed_by_id: null, claimed_by_name: null, created_at: '2026-06-01T00:00:00Z' },
+  ],
+  group_items: [],
+};
 const groupChat = { trip_id: TRIP_ID, member_count: 3, members: [], messages: [] };
 const safetyBriefing = {
   destination: 'Mumbai, India',
@@ -388,6 +395,26 @@ for (const vp of VIEWPORTS) {
       // --- Expense Splitter / Smart Packing render inline ---
       await expect(page.getByText(/Expense/i).first()).toBeVisible();
       await expect(page.getByText(/Packing/i).first()).toBeVisible();
+
+      // --- Packing: Still-Missing filter + Doorstep Roll-Call ---
+      await page.getByRole('button', { name: /Packing & Group Checklist/ }).click();
+      // "Still Missing" filter hides the already-packed T-Shirts.
+      await page.getByRole('button', { name: /Still Missing/ }).click();
+      await expect(page.getByText('Wallet').first()).toBeVisible();
+      await expect(page.getByText('T-Shirts').first()).toHaveCount(0);
+      // Roll-Call steps through each item and shows the summary.
+      await page.getByRole('button', { name: /Verify All Items \(Roll-Call\)/ }).click();
+      await expect(page.getByText('Item 1 of 3')).toBeVisible();
+      await page.getByRole('button', { name: /Taken \/ In Bag/ }).click();
+      await expect(page.getByText('Item 2 of 3')).toBeVisible();
+      await page.getByRole('button', { name: /Not Yet \/ Skip/ }).click();
+      await expect(page.getByText('Item 3 of 3')).toBeVisible();
+      await page.getByRole('button', { name: /Taken \/ In Bag/ }).click();
+      await expect(page.getByText(/Item Still Missing|Items Still Missing/).first()).toBeVisible();
+      await expect(page.getByRole('button', { name: /Mark Taken Now/ }).first()).toBeVisible();
+      await page.getByRole('button', { name: /Close roll-call/ }).click();
+      // Back to all items.
+      await page.getByRole('button', { name: 'All Items', exact: true }).click();
 
       await noHorizontalOverflow(page);
 
