@@ -602,6 +602,15 @@ export default function TripDetailPage() {
   const [liveWeather, setLiveWeather] = useState<LiveWeatherResponse | null>(null)
   const [weatherLoading, setWeatherLoading] = useState(false)
 
+  // Map day_index -> rain alert info for per-day header pills.
+  const weatherByDayIndex = useMemo(() => {
+    const map: Record<number, { rain_alert: boolean; precip: number }> = {}
+    for (const d of liveWeather?.days ?? []) {
+      map[d.day_index] = { rain_alert: d.rain_alert, precip: d.precipitation_probability_max ?? 0 }
+    }
+    return map
+  }, [liveWeather])
+
   // Activity vote tallies (live) — keyed by activity id.
   const [voteMap, setVoteMap] = useState<Record<string, { upvotes: number; downvotes: number; user_vote: number }>>({})
   const supabase = useMemo(() => createBrowserClient(), [])
@@ -1160,15 +1169,6 @@ export default function TripDetailPage() {
   )
 
   const availableDays = dayList.map(d => ({ id: d.id, label: `Day ${d.day_index}${d.theme ? ` – ${d.theme}` : ''}` }))
-
-  // Map day_index -> rain alert info for per-day header pills.
-  const weatherByDayIndex = useMemo(() => {
-    const map: Record<number, { rain_alert: boolean; precip: number }> = {}
-    for (const d of liveWeather?.days ?? []) {
-      map[d.day_index] = { rain_alert: d.rain_alert, precip: d.precipitation_probability_max ?? 0 }
-    }
-    return map
-  }, [liveWeather])
 
   return (
     <div className="min-h-screen bg-canvas">
