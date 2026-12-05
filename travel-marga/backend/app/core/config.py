@@ -75,7 +75,12 @@ class Settings(BaseSettings):
     budget_warning_pct: float = 1.15
 
     # --- CORS ---
-    cors_origins: str = "http://localhost:3000"
+    # Local dev ports (3000/3001, localhost + 127.0.0.1) are always allowed in
+    # development; production origins come from the CORS_ORIGINS env var.
+    cors_origins: str = (
+        "http://localhost:3000,http://localhost:3001,"
+        "http://127.0.0.1:3000,http://127.0.0.1:3001"
+    )
 
     # --- Security headers ---
     force_https: bool = False  # True in production behind TLS

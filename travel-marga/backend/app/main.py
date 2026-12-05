@@ -179,7 +179,13 @@ async def add_request_id(request: Request, call_next: Any) -> Response:
 # preventing browsers from masking real backend errors as CORS failures.
 _cors_origins = list(
     dict.fromkeys(
-        [*settings.cors_origin_list, "http://localhost:3000", "http://127.0.0.1:3000"]
+        [
+            *settings.cors_origin_list,
+            "http://localhost:3000",
+            "http://localhost:3001",
+            "http://127.0.0.1:3000",
+            "http://127.0.0.1:3001",
+        ]
     )
 )
 app.add_middleware(
