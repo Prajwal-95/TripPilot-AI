@@ -440,6 +440,18 @@ export interface LiveWeatherResponse {
   source: string;
 }
 
+export type StoryFormat = 'instagram' | 'whatsapp' | 'blog';
+export type StoryTone = 'adventurous' | 'funny' | 'aesthetic' | 'heartfelt';
+
+export interface StoryGenerateResponse {
+  title: string;
+  content: string;
+  hashtags: string[];
+  format: StoryFormat;
+  tone: StoryTone;
+  word_count: number;
+}
+
 export interface Booking {
   id: string;
   trip_id: string;

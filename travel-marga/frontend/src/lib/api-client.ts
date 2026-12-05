@@ -51,6 +51,9 @@ import type {
   ReorganizeResponse,
   ApplyReorganizationResponse,
   LiveWeatherResponse,
+  StoryGenerateResponse,
+  StoryFormat,
+  StoryTone,
 } from '@/types/api';
 
 import {
@@ -868,6 +871,17 @@ class ApiClient {
   // ---- Live destination weather (Open-Meteo, members only) ----
   async getLiveWeather(tripId: string): Promise<LiveWeatherResponse> {
     return this.request<LiveWeatherResponse>(`/trips/${tripId}/live-weather`);
+  }
+
+  // ---- AI Trip Story & Social Caption Generator (members only) ----
+  async generateTripStory(
+    tripId: string,
+    data: { format: StoryFormat; tone: StoryTone; include_drive_link: boolean }
+  ): Promise<StoryGenerateResponse> {
+    return this.request<StoryGenerateResponse>(`/trips/${tripId}/story/generate`, {
+      method: 'POST',
+      body: JSON.stringify(data),
+    });
   }
 
   // ---- Shared Google Drive album + verified traveler profiles ----

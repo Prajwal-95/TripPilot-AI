@@ -17,6 +17,7 @@ import { TripExpenseSplitter } from '@/components/workspace/TripExpenseSplitter'
 import { TripPackingList } from '@/components/workspace/TripPackingList'
 import { LiveTripMode } from '@/components/workspace/LiveTripMode'
 import { TripWeatherCard } from '@/components/workspace/TripWeatherCard'
+import { TripStoryGenerator } from '@/components/workspace/TripStoryGenerator'
 import { SharedDriveCard } from '@/components/workspace/SharedDriveCard'
 import {
   ArrowLeft,
@@ -593,6 +594,9 @@ export default function TripDetailPage() {
 
   // Live Trip Mode drawer open state.
   const [liveModeOpen, setLiveModeOpen] = useState(false)
+
+  // AI Trip Story & Captions drawer open state.
+  const [storyOpen, setStoryOpen] = useState(false)
 
   // Live destination weather (Open-Meteo, members only).
   const [liveWeather, setLiveWeather] = useState<LiveWeatherResponse | null>(null)
@@ -1224,6 +1228,16 @@ export default function TripDetailPage() {
                     <ShieldAlert size={16} /> Live Trip Mode
                   </Button>
                 )}
+                {trip && user && ['owner', 'host', 'editor', 'member'].includes(trip.caller_role ?? '') && (
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    onClick={() => setStoryOpen(true)}
+                    className="flex-shrink-0"
+                  >
+                    <Sparkles size={16} /> Trip Story &amp; Captions
+                  </Button>
+                )}
               {(dayList ?? []).length > 0 ? (
                 <div className="flex flex-col sm:flex-row sm:items-center sm:flex-wrap gap-3">
                   {paceSelector}
@@ -1363,6 +1377,16 @@ export default function TripDetailPage() {
               open={liveModeOpen}
               onClose={() => setLiveModeOpen(false)}
               onItineraryChanged={loadItinerary}
+            />
+          )}
+
+          {/* AI Trip Story & Social Caption Generator (members only) */}
+          {trip && user && ['owner', 'host', 'editor', 'member'].includes(trip.caller_role ?? '') && (
+            <TripStoryGenerator
+              tripId={trip.id}
+              hasDriveLink={Boolean(trip.shared_drive_url)}
+              open={storyOpen}
+              onClose={() => setStoryOpen(false)}
             />
           )}
 

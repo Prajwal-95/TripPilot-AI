@@ -106,6 +106,10 @@ router.include_router(profiles_router, prefix="/profiles", tags=["profiles"])
 from app.api.v1.weather import router as live_weather_router
 router.include_router(live_weather_router, prefix="/trips", tags=["live-weather"])
 
+# AI Trip Story & Social Caption Generator (members only)
+from app.api.v1.trip_story import router as trip_story_router
+router.include_router(trip_story_router, prefix="/trips", tags=["trip-story"])
+
 # Phase A: Presence (mounted under /trips below)
 from app.api.v1 import presence
 
