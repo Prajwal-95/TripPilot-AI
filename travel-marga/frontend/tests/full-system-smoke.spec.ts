@@ -165,6 +165,26 @@ const localFoodGuide = {
     { spot_name: 'Mahesh Lunch Home', specialty_dish: 'Bombay Duck', neighborhood: 'Fort', price_tier: 'Mid-Range', dietary_tag: 'non_veg', why_go: 'Authentic coastal seafood close to your route.' },
   ],
 };
+const timingAdvisor = {
+  destination: 'Mumbai, India',
+  day_number: 1,
+  date: '2026-06-01',
+  generated_at: new Date().toISOString(),
+  source: 'llm',
+  golden_hour_window: '05:30 PM – 06:15 PM',
+  morning_golden_hour_window: '06:15 AM – 07:00 AM',
+  headline_insight: 'Move the Gateway of India to 5:15 PM for sunset golden hour and shift the museum into the midday heat peak.',
+  stop_insights: [
+    { activity_id: 'act_1', title: 'Gateway of India', current_slot: '13:00 – 14:00', recommended_slot: '05:15 PM – 06:15 PM', crowd_level: 'peak', heat_risk: 'moderate', is_golden_hour_pick: true, tip: 'Best sunset lighting at 5:45 PM.' },
+    { activity_id: 'act_2', title: 'Chhatrapati Shivaji Museum', current_slot: '14:00 – 15:00', recommended_slot: '12:30 PM – 01:30 PM', crowd_level: 'moderate', heat_risk: 'low', is_golden_hour_pick: false, tip: 'A cool, shaded midday escape.' },
+    { activity_id: 'act_3', title: 'Colaba Causeway Market', current_slot: '11:00 – 12:00', recommended_slot: '04:30 PM – 05:15 PM', crowd_level: 'peak', heat_risk: 'high', is_golden_hour_pick: false, tip: 'Shade is limited at midday — go late afternoon and carry water.' },
+  ],
+  optimized_activities: [
+    { id: 'act_2', title: 'Chhatrapati Shivaji Museum', category: 'culture', start_time: '12:30', end_time: '13:30', priority: 'flexible', lat: null, lng: null, notes: '', position: 0 },
+    { id: 'act_3', title: 'Colaba Causeway Market', category: 'sightseeing', start_time: '16:30', end_time: '17:15', priority: 'flexible', lat: null, lng: null, notes: '', position: 1 },
+    { id: 'act_1', title: 'Gateway of India', category: 'sightseeing', start_time: '17:15', end_time: '18:15', priority: 'must_see', lat: null, lng: null, notes: '', position: 2 },
+  ],
+};
 
 async function json(page: any, pattern: string, body: unknown, status = 200) {
   await page.route(pattern, async (route: Route) => {
@@ -227,6 +247,7 @@ async function installMocks(page: any) {
   await json(page, t('safety-briefing/generate'), safetyBriefing);
   await json(page, t('meetup'), meetupActive);
   await json(page, t('local-food/generate'), localFoodGuide);
+  await json(page, t('timing-advisor/analyze'), timingAdvisor);
   await json(page, t('split'), expenseSummary);
   await json(page, t('split/settle'), {});
   await json(page, t('settlement'), { trip_id: TRIP_ID, net_balances: {}, transfers: [] });
@@ -391,6 +412,14 @@ for (const vp of VIEWPORTS) {
       await expect(page.getByRole('link', { name: /Open in Google Maps/ }).first()).toBeVisible();
       await expect(page.getByRole('button', { name: /\+ Add to Day 1/ }).first()).toBeVisible();
       await page.getByRole('button', { name: /Close local food guide/ }).click();
+
+      // --- Crowd-Beat & Golden Hour timing drawer ---
+      await page.getByRole('button', { name: /Crowd-Beat & Golden Hour/ }).first().click();
+      await expect(page.getByText(/Golden Hour Pick/).first()).toBeVisible({ timeout: 8000 });
+      await expect(page.getByText('Peak Crowd').first()).toBeVisible();
+      await expect(page.getByText('High Midday Heat').first()).toBeVisible();
+      await expect(page.getByRole('button', { name: /Apply Optimized Clock Times/ }).first()).toBeVisible();
+      await page.getByRole('button', { name: /Close timing advisor/ }).click();
 
       // --- Expense Splitter / Smart Packing render inline ---
       await expect(page.getByText(/Expense/i).first()).toBeVisible();

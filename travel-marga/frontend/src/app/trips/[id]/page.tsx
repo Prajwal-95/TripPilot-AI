@@ -20,6 +20,7 @@ import { TripWeatherCard } from '@/components/workspace/TripWeatherCard'
 import { TripStoryGenerator } from '@/components/workspace/TripStoryGenerator'
 import { TripSafetyBriefing } from '@/components/workspace/TripSafetyBriefing'
 import { TripLocalFoodDrawer } from '@/components/workspace/TripLocalFoodDrawer'
+import { TripTimingAdvisorDrawer } from '@/components/workspace/TripTimingAdvisorDrawer'
 import { MeetupPinBanner } from '@/components/workspace/MeetupPinBanner'
 import { SharedDriveCard } from '@/components/workspace/SharedDriveCard'
 import {
@@ -47,6 +48,7 @@ import {
   ShieldAlert,
   ShieldCheck,
   UtensilsCrossed,
+  Sun,
 } from 'lucide-react'
 import { InteractiveMap } from '@/components/workspace/interactive-map'
 import { googleMapsUrl, hasCoordinates } from '@/lib/maps'
@@ -167,6 +169,7 @@ interface DayContainerProps {
   onOptimizeDay: (dayId: string) => void
   onRerollDay: (day: Day, userFeedback?: string) => void
   onOpenFood?: (dayNumber: number) => void
+  onOpenTiming?: (dayNumber: number) => void
   availableDays: { id: string; label: string }[]
   userRole?: string
   isRerollingDay?: boolean
@@ -192,6 +195,7 @@ function DayContainer({
   onOptimizeDay,
   onRerollDay,
   onOpenFood,
+  onOpenTiming,
   availableDays,
   userRole = 'owner',
   isRerollingDay,
@@ -393,6 +397,17 @@ function DayContainer({
             >
               <UtensilsCrossed size={14} className="shrink-0" aria-hidden="true" />
               Food Nearby
+            </button>
+          )}
+          {onOpenTiming && (
+            <button
+              type="button"
+              onClick={() => onOpenTiming(day.day_index)}
+              title={`Best timing for Day ${day.day_index} stops`}
+              className="inline-flex items-center gap-1.5 text-xs font-medium text-amber-600 hover:text-amber-700 hover:underline transition-colors"
+            >
+              <Sun size={14} className="shrink-0" aria-hidden="true" />
+              Best Timing
             </button>
           )}
         </div>
@@ -622,6 +637,10 @@ export default function TripDetailPage() {
   // AI Local Food & Must-Try Dishes drawer open state (null day = entire trip).
   const [localFoodOpen, setLocalFoodOpen] = useState(false)
   const [localFoodDay, setLocalFoodDay] = useState<number | null>(null)
+
+  // AI "Golden Hour & Crowd-Beat" Smart Timing Advisor drawer open state.
+  const [timingAdvisorOpen, setTimingAdvisorOpen] = useState(false)
+  const [timingAdvisorDay, setTimingAdvisorDay] = useState<number | null>(null)
 
   // Live destination weather (Open-Meteo, members only).
   const [liveWeather, setLiveWeather] = useState<LiveWeatherResponse | null>(null)
@@ -1283,6 +1302,16 @@ export default function TripDetailPage() {
                     <UtensilsCrossed size={16} /> Local Food
                   </Button>
                 )}
+                {trip && user && ['owner', 'host', 'editor', 'member'].includes(trip.caller_role ?? '') && (dayList ?? []).length > 0 && (
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    onClick={() => { setTimingAdvisorDay(dayList[0]?.day_index ?? 1); setTimingAdvisorOpen(true); }}
+                    className="flex-shrink-0"
+                  >
+                    <Sun size={16} /> Crowd-Beat &amp; Golden Hour
+                  </Button>
+                )}
               {(dayList ?? []).length > 0 ? (
                 <div className="flex flex-col sm:flex-row sm:items-center sm:flex-wrap gap-3">
                   {paceSelector}
@@ -1476,6 +1505,20 @@ export default function TripDetailPage() {
             />
           )}
 
+          {/* AI "Golden Hour & Crowd-Beat" Smart Timing Advisor (members only) */}
+          {trip && user && ['owner', 'host', 'editor', 'member'].includes(trip.caller_role ?? '') && (dayList ?? []).length > 0 && (
+            <TripTimingAdvisorDrawer
+              tripId={trip.id}
+              destination={trip.destination}
+              days={dayList.map((d) => ({ id: d.id, day_index: d.day_index }))}
+              canEdit={['owner', 'host', 'editor'].includes(trip.caller_role ?? '')}
+              initialDayNumber={timingAdvisorDay}
+              open={timingAdvisorOpen}
+              onClose={() => setTimingAdvisorOpen(false)}
+              onApplied={loadItinerary}
+            />
+          )}
+
           {/* Save Status Indicator */}
           {saveStatus !== 'idle' && (
             <div className="mb-4 flex items-center justify-center gap-2 text-sm">
@@ -1607,6 +1650,7 @@ export default function TripDetailPage() {
                     onOptimizeDay={handleOptimizeDay}
                     onRerollDay={handleRerollDay}
                     onOpenFood={(n) => { setLocalFoodDay(n); setLocalFoodOpen(true); }}
+                    onOpenTiming={(n) => { setTimingAdvisorDay(n); setTimingAdvisorOpen(true); }}
                     availableDays={availableDays}
                     userRole={trip.caller_role ?? 'owner'}
                     isRerollingDay={rerollingDayId === day.id}

@@ -60,6 +60,7 @@ import type {
   MeetupPinInput,
   LocalFoodGuideResponse,
   DietaryFilter,
+  TimingAdvisorResponse,
 } from '@/types/api';
 
 import {
@@ -930,6 +931,14 @@ class ApiClient {
         day_number: data.day_number ?? null,
         dietary: data.dietary ?? 'all',
       }),
+    });
+  }
+
+  // ---- AI "Golden Hour & Crowd-Beat" Smart Timing Advisor (members only) ----
+  async analyzeTimingAdvisor(tripId: string, dayNumber: number): Promise<TimingAdvisorResponse> {
+    return this.request<TimingAdvisorResponse>(`/trips/${tripId}/timing-advisor/analyze`, {
+      method: 'POST',
+      body: JSON.stringify({ day_number: dayNumber }),
     });
   }
 

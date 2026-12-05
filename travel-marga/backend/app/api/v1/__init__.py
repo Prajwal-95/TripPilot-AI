@@ -122,6 +122,10 @@ router.include_router(meetup_router, prefix="/trips", tags=["meetup"])
 from app.api.v1.local_food import router as local_food_router
 router.include_router(local_food_router, prefix="/trips", tags=["local-food"])
 
+# AI "Golden Hour & Crowd-Beat" Smart Timing Advisor (members only)
+from app.api.v1.timing_advisor import router as timing_advisor_router
+router.include_router(timing_advisor_router, prefix="/trips", tags=["timing-advisor"])
+
 # Phase A: Presence (mounted under /trips below)
 from app.api.v1 import presence
 

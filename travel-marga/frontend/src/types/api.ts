@@ -539,6 +539,46 @@ export interface LocalFoodGuideResponse {
   recommended_spots: RecommendedSpot[];
 }
 
+export type CrowdLevel = 'low' | 'moderate' | 'peak';
+export type HeatRisk = 'low' | 'moderate' | 'high';
+
+export interface StopTimingInsight {
+  activity_id: string;
+  title: string;
+  current_slot: string;
+  recommended_slot: string;
+  crowd_level: CrowdLevel;
+  heat_risk: HeatRisk;
+  is_golden_hour_pick: boolean;
+  tip: string;
+}
+
+export interface OptimizedActivity {
+  id: string;
+  title: string;
+  category: string;
+  start_time: string;
+  end_time: string;
+  priority?: string;
+  lat?: number | null;
+  lng?: number | null;
+  notes?: string;
+  position?: number;
+}
+
+export interface TimingAdvisorResponse {
+  destination: string;
+  day_number: number;
+  date: string | null;
+  generated_at: string;
+  source: 'llm' | 'fallback';
+  golden_hour_window: string;
+  morning_golden_hour_window: string;
+  headline_insight: string;
+  stop_insights: StopTimingInsight[];
+  optimized_activities: OptimizedActivity[];
+}
+
 export interface Booking {
   id: string;
   trip_id: string;

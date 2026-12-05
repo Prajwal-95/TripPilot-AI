@@ -744,6 +744,8 @@ MATRIX = [
     ("DELETE", "/meetup", None, _EDITOR_WRITE),
     # 150. POST generate AI local food & must-try dishes guide (MEMBER+; 200)
     ("POST", "/local-food/generate", {"dietary": "all"}, _CHAT_READ),
+    # 151. POST analyze a day's golden-hour / crowd / heat timing (MEMBER+; 200)
+    ("POST", "/timing-advisor/analyze", {"day_number": 1}, _CHAT_READ),
 ]
 
 
