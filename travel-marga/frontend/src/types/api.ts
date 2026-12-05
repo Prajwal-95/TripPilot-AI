@@ -399,6 +399,47 @@ export interface ApplyReorganizationResponse {
   applied: boolean;
 }
 
+export interface LiveWeatherCurrent {
+  temperature_2m: number | null;
+  apparent_temperature: number | null;
+  relative_humidity_2m: number | null;
+  weather_code: number | null;
+  condition: string;
+  icon: string;
+  wind_speed_10m: number | null;
+  rain_alert: boolean;
+}
+
+export interface LiveWeatherDay {
+  date: string;
+  day_index: number;
+  day_label: string;
+  weather_code: number | null;
+  condition: string;
+  icon: string;
+  temp_max: number | null;
+  temp_min: number | null;
+  precipitation_probability_max: number | null;
+  rain_alert: boolean;
+  sunrise: string | null;
+  sunset: string | null;
+}
+
+export interface LiveWeatherResponse {
+  destination: string;
+  resolved_location: {
+    name: string;
+    country: string;
+    latitude: number;
+    longitude: number;
+  } | null;
+  forecast_mode: 'live' | 'seasonal_preview';
+  message: string;
+  current: LiveWeatherCurrent | null;
+  days: LiveWeatherDay[];
+  source: string;
+}
+
 export interface Booking {
   id: string;
   trip_id: string;

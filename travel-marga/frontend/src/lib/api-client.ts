@@ -50,6 +50,7 @@ import type {
   LocationPingResponse,
   ReorganizeResponse,
   ApplyReorganizationResponse,
+  LiveWeatherResponse,
 } from '@/types/api';
 
 import {
@@ -862,6 +863,11 @@ class ApiClient {
       method: 'POST',
       body: JSON.stringify(data),
     });
+  }
+
+  // ---- Live destination weather (Open-Meteo, members only) ----
+  async getLiveWeather(tripId: string): Promise<LiveWeatherResponse> {
+    return this.request<LiveWeatherResponse>(`/trips/${tripId}/live-weather`);
   }
 
   // ---- Shared Google Drive album + verified traveler profiles ----

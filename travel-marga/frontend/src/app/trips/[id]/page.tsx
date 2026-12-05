@@ -5,7 +5,7 @@ import Link from 'next/link'
 import { useParams } from 'next/navigation'
 import { api, ApiError } from '@/lib/api-client'
 import { createBrowserClient } from '@/lib/supabase'
-import type { Trip, Day, Activity, ActivityPriority, GroupPreference } from '@/types/api'
+import type { Trip, Day, Activity, ActivityPriority, GroupPreference, LiveWeatherResponse } from '@/types/api'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { RoleGate } from '@/components/workspace/role-gate'
@@ -16,6 +16,7 @@ import { TripGroupChat } from '@/components/workspace/TripGroupChat'
 import { TripExpenseSplitter } from '@/components/workspace/TripExpenseSplitter'
 import { TripPackingList } from '@/components/workspace/TripPackingList'
 import { LiveTripMode } from '@/components/workspace/LiveTripMode'
+import { TripWeatherCard } from '@/components/workspace/TripWeatherCard'
 import { SharedDriveCard } from '@/components/workspace/SharedDriveCard'
 import {
   ArrowLeft,
@@ -166,6 +167,7 @@ interface DayContainerProps {
   isSaving?: boolean
   isDragging?: boolean
   voteMap?: Record<string, { upvotes: number; downvotes: number; user_vote: number }>
+  rainAlert?: { rain_alert: boolean; precip: number }
 }
 
 function DayContainer({
@@ -189,6 +191,7 @@ function DayContainer({
   isSaving,
   isDragging = false,
   voteMap,
+  rainAlert,
 }: DayContainerProps) {
   const orderedActivities = activities.slice().sort((a, b) => a.position - b.position)
   const dayContainerId = `day-${day.id}`
@@ -250,6 +253,11 @@ function DayContainer({
             <span className="text-xs text-ink-500 inline-flex items-center gap-1">
               <Calendar size={12} /> {formatDayDate(day.date)}
             </span>
+            {rainAlert?.rain_alert ? (
+              <span className="inline-flex items-center gap-1 text-[11px] font-semibold px-2 py-0.5 rounded-full bg-amber-50 text-amber-700 border border-amber-200">
+                ☔ Rain Expected ({rainAlert.precip}%)
+              </span>
+            ) : null}
           </div>
           {day.theme ? <p className="text-sm text-ink-600 mt-0.5">{day.theme}</p> : null}
         </div>
@@ -586,6 +594,10 @@ export default function TripDetailPage() {
   // Live Trip Mode drawer open state.
   const [liveModeOpen, setLiveModeOpen] = useState(false)
 
+  // Live destination weather (Open-Meteo, members only).
+  const [liveWeather, setLiveWeather] = useState<LiveWeatherResponse | null>(null)
+  const [weatherLoading, setWeatherLoading] = useState(false)
+
   // Activity vote tallies (live) — keyed by activity id.
   const [voteMap, setVoteMap] = useState<Record<string, { upvotes: number; downvotes: number; user_vote: number }>>({})
   const supabase = useMemo(() => createBrowserClient(), [])
@@ -666,6 +678,28 @@ export default function TripDetailPage() {
   useEffect(() => {
     loadAll()
   }, [loadAll])
+
+  // Fetch live destination weather for members (Open-Meteo, zero API key).
+  useEffect(() => {
+    if (!trip || !user) return
+    if (!['owner', 'host', 'editor', 'member'].includes(trip.caller_role ?? '')) return
+    let cancelled = false
+    setWeatherLoading(true)
+    api
+      .getLiveWeather(trip.id)
+      .then((w) => {
+        if (!cancelled) setLiveWeather(w)
+      })
+      .catch(() => {
+        /* non-critical: weather card simply stays hidden */
+      })
+      .finally(() => {
+        if (!cancelled) setWeatherLoading(false)
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [trip, user])
 
   useEffect(() => {
     try {
@@ -1123,6 +1157,15 @@ export default function TripDetailPage() {
 
   const availableDays = dayList.map(d => ({ id: d.id, label: `Day ${d.day_index}${d.theme ? ` – ${d.theme}` : ''}` }))
 
+  // Map day_index -> rain alert info for per-day header pills.
+  const weatherByDayIndex = useMemo(() => {
+    const map: Record<number, { rain_alert: boolean; precip: number }> = {}
+    for (const d of liveWeather?.days ?? []) {
+      map[d.day_index] = { rain_alert: d.rain_alert, precip: d.precipitation_probability_max ?? 0 }
+    }
+    return map
+  }, [liveWeather])
+
   return (
     <div className="min-h-screen bg-canvas">
       <DndContext
@@ -1264,6 +1307,13 @@ export default function TripDetailPage() {
               </div>
             </div>
           </header>
+
+          {/* Live destination weather + rain-aware day alerts (members only) */}
+          {trip && user && ['owner', 'host', 'editor', 'member'].includes(trip.caller_role ?? '') && (liveWeather || weatherLoading) && (
+            <div className="mb-6">
+              <TripWeatherCard weather={liveWeather} loading={weatherLoading} />
+            </div>
+          )}
 
           {trip && user && trip.owner_id === user.id && (
             <div className="mb-6">
@@ -1453,6 +1503,7 @@ export default function TripDetailPage() {
                     isSaving={saveStatus === 'saving'}
                     isDragging={isDragging}
                     voteMap={voteMap}
+                    rainAlert={weatherByDayIndex[day.day_index]}
                   />
                 )
               })}

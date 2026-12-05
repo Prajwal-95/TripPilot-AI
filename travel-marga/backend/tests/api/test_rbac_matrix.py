@@ -730,6 +730,8 @@ MATRIX = [
         {"day_number": 1, "updated_today_activities": [], "moved_to_tomorrow": []},
         _EDITOR_WRITE,
     ),
+    # 144. GET live destination weather (MEMBER+; 200)
+    ("GET", "/live-weather", None, _CHAT_READ),
 ]
 
 

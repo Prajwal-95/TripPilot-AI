@@ -25,6 +25,7 @@ import {
 import { api } from '@/lib/api-client';
 import { createBrowserClient } from '@/lib/supabase';
 import { googleMapsUrl } from '@/lib/maps';
+import { TripWeatherCard } from '@/components/workspace/TripWeatherCard';
 import type {
   Day,
   LiveStatusResponse,
@@ -35,6 +36,7 @@ import type {
   ActivityPriority,
   LocationPingResponse,
   ReorganizeResponse,
+  LiveWeatherResponse,
 } from '@/types/api';
 
 interface LiveTripModeProps {
@@ -143,6 +145,10 @@ export function LiveTripMode({
   const [cabCard, setCabCard] = useState<CabCard | null>(null);
   const [cabLoading, setCabLoading] = useState<string | null>(null);
 
+  // Live destination weather (Open-Meteo, members only).
+  const [liveWeather, setLiveWeather] = useState<LiveWeatherResponse | null>(null);
+  const [weatherLoading, setWeatherLoading] = useState(false);
+
   // Adaptive GPS state.
   const [gpsEnabled, setGpsEnabled] = useState(false);
   const [gpsState, setGpsState] = useState<'idle' | 'locating' | 'active' | 'denied' | 'unavailable'>('idle');
@@ -169,6 +175,27 @@ export function LiveTripMode({
     if (!open) return;
     load();
   }, [open, load]);
+
+  // Fetch live destination weather when the drawer opens.
+  useEffect(() => {
+    if (!open) return;
+    let cancelled = false;
+    setWeatherLoading(true);
+    api
+      .getLiveWeather(tripId)
+      .then((w) => {
+        if (!cancelled) setLiveWeather(w);
+      })
+      .catch(() => {
+        /* non-critical */
+      })
+      .finally(() => {
+        if (!cancelled) setWeatherLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [open, tripId]);
 
   // Live member status updates.
   useEffect(() => {
@@ -399,6 +426,11 @@ export function LiveTripMode({
         )}
 
         <div className="p-4 space-y-5">
+          {/* Live destination weather */}
+          {(liveWeather || weatherLoading) && (
+            <TripWeatherCard weather={liveWeather} loading={weatherLoading} />
+          )}
+
           {/* Adaptive GPS tracking */}
           <section className="rounded-xl border border-ink-200 bg-white p-3">
             <div className="flex items-center justify-between gap-2">
