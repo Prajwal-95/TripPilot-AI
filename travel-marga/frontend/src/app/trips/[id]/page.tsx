@@ -23,39 +23,23 @@ import { TripTimingAdvisorDrawer } from '@/components/workspace/TripTimingAdviso
 import { MeetupPinBanner } from '@/components/workspace/MeetupPinBanner'
 import { SharedDriveCard } from '@/components/workspace/SharedDriveCard'
 import {
-  ArrowLeft,
   MapPin,
   Calendar,
-  Users,
-  Wallet,
   Sparkles,
   Plus,
-  Trash2,
   Wand2,
-  Clock,
   Loader2,
   Route,
-  ExternalLink,
   RefreshCw,
-  Save,
   Printer,
   CalendarPlus,
   CheckCircle,
   AlertCircle,
-  Share2,
-  Mail,
   ShieldAlert,
-  ShieldCheck,
-  UtensilsCrossed,
   Sun,
   WifiOff,
   X,
-  Wrench,
-  MessageCircle,
-  MapPinned,
-  Package,
-  Receipt,
-  Image as ImageIcon,
+  UtensilsCrossed,
 } from 'lucide-react'
 import { InteractiveMap } from '@/components/workspace/interactive-map'
 import { googleMapsUrl, hasCoordinates } from '@/lib/maps'
@@ -212,15 +196,13 @@ function ToolPanel({
   );
 }
 
-// --- Compact SaaS sidebar nav row (no heavy borders) ---
+// --- Compact SaaS sidebar nav row (icon-free, no heavy borders) ---
 function SidebarNavRow({
-  icon,
   label,
   onClick,
   right,
   disabled,
 }: {
-  icon: React.ReactNode;
   label: string;
   onClick: () => void;
   right?: React.ReactNode;
@@ -231,12 +213,48 @@ function SidebarNavRow({
       type="button"
       onClick={onClick}
       disabled={disabled}
-      className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-sm font-medium text-ink-700 transition-colors hover:bg-orange-50 hover:text-orange-600 disabled:cursor-not-allowed disabled:opacity-60"
+      className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2.5 text-left text-sm font-medium text-ink-700 transition-colors hover:bg-orange-50 hover:text-orange-600 disabled:cursor-not-allowed disabled:opacity-60"
     >
-      <span className="shrink-0">{icon}</span>
-      <span className="min-w-0 flex-1 truncate">{label}</span>
+      <span className="min-w-0 flex-1">{label}</span>
       {right}
     </button>
+  );
+}
+
+// --- Icon-free collapsible accordion class for the sidebar ---
+function AccordionSection({
+  id,
+  title,
+  open,
+  onToggle,
+  children,
+}: {
+  id: string;
+  title: string;
+  open: boolean;
+  onToggle: (id: string) => void;
+  children: React.ReactNode;
+}) {
+  return (
+    <div className="overflow-hidden rounded-xl border border-ink-200 bg-white">
+      <button
+        type="button"
+        onClick={() => onToggle(id)}
+        aria-expanded={open}
+        className="flex w-full items-center justify-between gap-2 px-3 py-3 text-left transition-colors hover:bg-orange-50"
+      >
+        <span className="text-[11px] font-bold uppercase tracking-wider text-ink-500">
+          {title}
+        </span>
+        <span
+          className={`text-ink-400 transition-transform ${open ? 'rotate-180' : ''}`}
+          aria-hidden="true"
+        >
+          ▾
+        </span>
+      </button>
+      {open && <div className="space-y-2 px-1.5 pb-2.5">{children}</div>}
+    </div>
   );
 }
 
@@ -741,6 +759,9 @@ export default function TripDetailPage() {
   const [pendingAppCount, setPendingAppCount] = useState(0)
   // Mobile sidebar drawer.
   const [sidebarOpen, setSidebarOpen] = useState(false)
+  // Icon-free accordion: which of the 4 tool classes is expanded.
+  // Class 1 (AI & Live Guides) is expanded by default.
+  const [openAccordion, setOpenAccordion] = useState<string | null>('ai')
 
   // Live destination weather (Open-Meteo, members only).
   const [liveWeather, setLiveWeather] = useState<LiveWeatherResponse | null>(null)
@@ -1419,7 +1440,7 @@ export default function TripDetailPage() {
         onDragEnd={handleDragEnd}
         onDragCancel={handleDragCancel}
       >
-        <div className="mx-auto max-w-6xl px-4 py-6 sm:px-6 lg:px-8">
+        <div className="w-full px-6 py-6 lg:px-10">
           {/* Mobile: Trip Tools drawer toggle */}
           <div className="mb-4 md:hidden">
             <Button
@@ -1428,11 +1449,11 @@ export default function TripDetailPage() {
               onClick={() => setSidebarOpen(true)}
               className="w-full justify-center"
             >
-              <Wrench size={16} /> Trip Tools
+              Trip Tools
             </Button>
           </div>
 
-          <div className="md:grid md:grid-cols-[260px_1fr] md:gap-6 md:items-start">
+          <div className="md:grid md:grid-cols-[270px_1fr] md:gap-6 md:items-start">
             {/* Mobile sidebar backdrop */}
             {sidebarOpen && (
               <div
@@ -1442,9 +1463,9 @@ export default function TripDetailPage() {
               />
             )}
 
-            {/* ===== Trip Workspace Sidebar (sticky, full-height, own scroll) ===== */}
+            {/* ===== Trip Workspace Sidebar (icon-free 4-class accordion) ===== */}
             <aside
-              className={`z-50 flex-col gap-4 rounded-2xl border border-ink-200 bg-white p-3 shadow-subtle md:sticky md:top-16 md:h-[calc(100vh-4rem)] md:w-[260px] md:overflow-y-auto ${
+              className={`z-50 flex-col gap-3 rounded-2xl border border-ink-200 bg-white p-3 shadow-subtle md:sticky md:top-16 md:h-[calc(100vh-4rem)] md:w-[270px] md:overflow-y-auto ${
                 sidebarOpen
                   ? 'fixed inset-y-0 left-0 flex w-[285px] overflow-y-auto'
                   : 'hidden md:flex'
@@ -1455,7 +1476,7 @@ export default function TripDetailPage() {
                 href="/dashboard"
                 className="flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium text-ink-500 transition-colors hover:bg-orange-50 hover:text-orange-600"
               >
-                <ArrowLeft size={16} className="shrink-0" /> Back to Dashboard
+                Back to Dashboard
               </Link>
 
               <div className="flex items-center justify-between px-1 md:hidden">
@@ -1465,55 +1486,57 @@ export default function TripDetailPage() {
                   className="rounded p-1 text-ink-400 hover:text-ink-700"
                   aria-label="Close trip tools"
                 >
-                  <X size={18} />
+                  ✕
                 </button>
               </div>
 
-              {/* --- AI & Live Assistants --- */}
+              {/* --- Class 1: AI & Live Guides (expanded by default) --- */}
               {isMember && (
-                <div className="space-y-0.5">
-                  <p className="px-3 pb-1 text-[11px] font-bold uppercase tracking-wider text-ink-400">
-                    AI &amp; Live Assistants
-                  </p>
+                <AccordionSection
+                  id="ai"
+                  title="AI & Live Guides"
+                  open={openAccordion === 'ai'}
+                  onToggle={(id) => setOpenAccordion((cur) => (cur === id ? null : id))}
+                >
                   <SidebarNavRow
-                    icon={<ShieldAlert size={16} className="text-coral-500" />}
                     label="Live Trip Mode"
                     onClick={() => { setLiveModeOpen(true); setSidebarOpen(false); }}
                   />
                   {(dayList ?? []).length > 0 && (
                     <SidebarNavRow
-                      icon={<Sun size={16} className="text-ocean-500" />}
                       label="Crowd-Beat & Golden Hour"
                       onClick={() => { setTimingAdvisorDay(dayList[0]?.day_index ?? 1); setTimingAdvisorOpen(true); setSidebarOpen(false); }}
                     />
                   )}
                   <SidebarNavRow
-                    icon={<UtensilsCrossed size={16} className="text-ocean-500" />}
                     label="Local Food & Cafes"
                     onClick={() => { setLocalFoodDay(null); setLocalFoodOpen(true); setSidebarOpen(false); }}
                   />
                   <SidebarNavRow
-                    icon={<ShieldCheck size={16} className="text-emerald-600" />}
                     label="Safety & Scam Guide"
                     onClick={() => { setSafetyBriefingOpen(true); setSidebarOpen(false); }}
                   />
                   <SidebarNavRow
-                    icon={<Sparkles size={16} className="text-ocean-500" />}
                     label="Trip Story & Captions"
                     onClick={() => { setStoryOpen(true); setSidebarOpen(false); }}
                   />
-                </div>
+                </AccordionSection>
               )}
 
-              {/* --- Group & Logistics --- */}
+              {/* --- Class 2: Group & Community --- */}
               {isMember && (
-                <div className="space-y-0.5">
-                  <p className="px-3 pb-1 text-[11px] font-bold uppercase tracking-wider text-ink-400">
-                    Group &amp; Logistics
-                  </p>
+                <AccordionSection
+                  id="group"
+                  title="Group & Community"
+                  open={openAccordion === 'group'}
+                  onToggle={(id) => setOpenAccordion((cur) => (cur === id ? null : id))}
+                >
+                  <SidebarNavRow
+                    label="Private Group Chat"
+                    onClick={() => { setGroupChatOpen(true); setSidebarOpen(false); }}
+                  />
                   {isOwner && (
                     <SidebarNavRow
-                      icon={<Mail size={16} className="text-ocean-500" />}
                       label="Trip Applications"
                       onClick={() => { setApplicationsOpen(true); setSidebarOpen(false); }}
                       right={pendingAppCount > 0 ? (
@@ -1524,44 +1547,57 @@ export default function TripDetailPage() {
                     />
                   )}
                   <SidebarNavRow
-                    icon={<MessageCircle size={16} className="text-ocean-500" />}
-                    label="Private Group Chat"
-                    onClick={() => { setGroupChatOpen(true); setSidebarOpen(false); }}
-                  />
-                  <SidebarNavRow
-                    icon={<MapPinned size={16} className="text-coral-500" />}
                     label="Meetup Point Pin"
                     onClick={() => { setMeetupOpen(true); setSidebarOpen(false); }}
                   />
+                  {isOwner && (
+                    <SidebarNavRow
+                      label={postingInvite ? 'Posting…' : invitePosted ? 'Posted!' : 'Post Community Invite'}
+                      disabled={postingInvite || invitePosted}
+                      onClick={handlePostInvite}
+                    />
+                  )}
+                  {isOwner && !invitePosted && (
+                    <div className="px-1 py-1">{groupPrefSelector}</div>
+                  )}
+                </AccordionSection>
+              )}
+
+              {/* --- Class 3: Packing & Budget --- */}
+              {isMember && (
+                <AccordionSection
+                  id="packing"
+                  title="Packing & Budget"
+                  open={openAccordion === 'packing'}
+                  onToggle={(id) => setOpenAccordion((cur) => (cur === id ? null : id))}
+                >
                   <SidebarNavRow
-                    icon={<Package size={16} className="text-emerald-600" />}
-                    label="Packing & Group Checklist"
+                    label="Packing & Checklist"
                     onClick={() => { setPackingOpen(true); setSidebarOpen(false); }}
                   />
                   <SidebarNavRow
-                    icon={<Receipt size={16} className="text-emerald-600" />}
                     label="Expense Splitter"
                     onClick={() => { setExpenseOpen(true); setSidebarOpen(false); }}
                   />
                   <SidebarNavRow
-                    icon={<ImageIcon size={16} className="text-ocean-500" />}
-                    label="Shared Google Drive Album"
+                    label="Shared Drive Album"
                     onClick={() => { setDriveOpen(true); setSidebarOpen(false); }}
                   />
-                </div>
+                </AccordionSection>
               )}
 
-              {/* --- Trip Settings & Exports --- */}
-              <div className="space-y-1">
-                <p className="px-3 pb-1 text-[11px] font-bold uppercase tracking-wider text-ink-400">
-                  Trip Settings &amp; Exports
-                </p>
+              {/* --- Class 4: Trip Settings & Exports --- */}
+              <AccordionSection
+                id="settings"
+                title="Trip Settings & Exports"
+                open={openAccordion === 'settings'}
+                onToggle={(id) => setOpenAccordion((cur) => (cur === id ? null : id))}
+              >
                 {(dayList ?? []).length > 0 && (
                   <>
                     <div className="px-1 py-1">{paceSelector}</div>
                     <RoleGate role={trip.caller_role ?? 'owner'} required={['owner', 'editor']}>
                       <SidebarNavRow
-                        icon={<Sparkles size={16} className="text-ocean-500" />}
                         label={isGenerating ? 'Regenerating…' : 'Regenerate AI Plan'}
                         disabled={isGenerating}
                         onClick={handleGenerate}
@@ -1569,21 +1605,9 @@ export default function TripDetailPage() {
                     </RoleGate>
                   </>
                 )}
-                {isOwner && (
-                  <SidebarNavRow
-                    icon={invitePosted ? <CheckCircle size={16} className="text-emerald-600" /> : <Share2 size={16} className="text-ocean-500" />}
-                    label={postingInvite ? 'Posting…' : invitePosted ? 'Posted!' : 'Community Invite'}
-                    disabled={postingInvite || invitePosted}
-                    onClick={handlePostInvite}
-                  />
-                )}
-                {isOwner && !invitePosted && (
-                  <div className="px-1 py-1">{groupPrefSelector}</div>
-                )}
                 {(dayList ?? []).length > 0 && (
                   <>
                     <SidebarNavRow
-                      icon={<CalendarPlus size={16} className="text-ocean-500" />}
                       label="Export Calendar (.ics)"
                       disabled={!trip || dayList.length === 0}
                       onClick={() => {
@@ -1594,7 +1618,6 @@ export default function TripDetailPage() {
                       }}
                     />
                     <SidebarNavRow
-                      icon={<Printer size={16} className="text-ocean-500" />}
                       label="Save PDF"
                       disabled={dayList.length === 0}
                       onClick={() => {
@@ -1605,7 +1628,6 @@ export default function TripDetailPage() {
                     />
                     {isMember && (
                       <SidebarNavRow
-                        icon={<WifiOff size={16} className="text-emerald-600" />}
                         label={survivalLoading ? 'Packing…' : 'Offline Survival Pack'}
                         disabled={survivalLoading}
                         onClick={handleDownloadSurvivalPack}
@@ -1613,42 +1635,47 @@ export default function TripDetailPage() {
                     )}
                   </>
                 )}
-              </div>
+              </AccordionSection>
             </aside>
 
             {/* ===== Main content: essential info + itinerary only ===== */}
-            <main className="mx-auto mt-6 w-full min-w-0 max-w-4xl p-6 md:mt-0 lg:p-8">
+            <main className="mt-6 w-full min-w-0 px-6 py-6 md:mt-0 lg:px-10">
               <header className="mb-6">
                 <div className="glass-card p-5 sm:p-6">
-                  <h1 className="font-serif text-3xl sm:text-4xl font-bold text-ink-900 leading-tight">
-                    {trip.title}
-                  </h1>
-                  <div className="mt-3 flex flex-wrap items-center gap-2 text-sm">
-                    <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-ocean-500/10 border border-ocean-200 text-ocean-700">
-                      <MapPin size={14} className="text-ocean-600" /> {trip.destination}
-                    </span>
-                    <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-ocean-500/10 border border-ocean-200 text-ocean-700">
-                      <Calendar size={14} className="text-ocean-600" /> {formatDateRange(trip.start_date, trip.end_date)}
-                    </span>
-                    <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-ocean-500/10 border border-ocean-200 text-ocean-700">
-                      <Users size={14} className="text-ocean-600" /> {trip.travelers} traveler{trip.travelers === 1 ? '' : 's'}
-                    </span>
-                    <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-500/10 border border-emerald-200 text-emerald-700">
-                      <Wallet size={14} className="text-emerald-600" /> {formatCost(trip.budget_minor, trip.currency)}
-                    </span>
-                    {styleLabel ? (
-                      <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-sand-100 border border-sand-300 text-ink-700 text-xs font-semibold">
-                        <Sparkles size={12} className="text-ocean-500" /> {styleLabel} trip style
-                      </span>
-                    ) : null}
-                  </div>
-
-                  {/* Compact live weather strip */}
-                  {trip && user && isMember && (liveWeather || weatherLoading) && (
-                    <div className="mt-4">
-                      <TripWeatherCard weather={liveWeather} loading={weatherLoading} />
+                  <div className="grid grid-cols-1 gap-6 xl:grid-cols-[1.2fr_1fr] xl:items-start">
+                    {/* Left: Trip Details (icon-free) */}
+                    <div className="min-w-0">
+                      <h1 className="font-serif text-3xl sm:text-4xl font-bold text-ink-900 leading-tight">
+                        {trip.title}
+                      </h1>
+                      <div className="mt-3 flex flex-wrap items-center gap-2 text-sm">
+                        <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-ocean-500/10 border border-ocean-200 text-ocean-700">
+                          {trip.destination}
+                        </span>
+                        <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-ocean-500/10 border border-ocean-200 text-ocean-700">
+                          {formatDateRange(trip.start_date, trip.end_date)}
+                        </span>
+                        <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-ocean-500/10 border border-ocean-200 text-ocean-700">
+                          {trip.travelers} traveler{trip.travelers === 1 ? '' : 's'}
+                        </span>
+                        <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-500/10 border border-emerald-200 text-emerald-700">
+                          {formatCost(trip.budget_minor, trip.currency)}
+                        </span>
+                        {styleLabel ? (
+                          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-sand-100 border border-sand-300 text-ink-700 text-xs font-semibold">
+                            {styleLabel} trip style
+                          </span>
+                        ) : null}
+                      </div>
                     </div>
-                  )}
+
+                    {/* Right: Live Destination Weather */}
+                    {trip && user && isMember && (liveWeather || weatherLoading) && (
+                      <div className="min-w-0">
+                        <TripWeatherCard weather={liveWeather} loading={weatherLoading} />
+                      </div>
+                    )}
+                  </div>
                 </div>
               </header>
 
