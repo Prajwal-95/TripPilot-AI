@@ -346,3 +346,57 @@ test.describe('My Trips — real destination photos (Belagavi + custom)', () => 
     expect(realErrors(errors)).toEqual([]);
   });
 });
+
+// ---------------------------------------------------------------------------
+// /trips/new — wide two-column layout, live summary, unclipped header
+// ---------------------------------------------------------------------------
+test.describe('/trips/new — wide two-column layout + live summary', () => {
+  async function mockWikiForPreview(page: Page) {
+    await page.route('**/en.wikipedia.org/api/rest_v1/page/summary/**', (route) =>
+      route.fulfill({ json: { thumbnail: { source: PNG_DATA_URI } } }),
+    );
+    await page.route('**/en.wikipedia.org/w/api.php**', (route) =>
+      route.fulfill({ json: { query: { pages: { p1: { thumbnail: { source: PNG_DATA_URI } } } } } }),
+    );
+  }
+
+  test('side-by-side (desktop) / stacked (mobile), live summary, unclipped header, no overflow', async ({ page }, testInfo) => {
+    const errors = collectErrors(page);
+    await signIn(page);
+    await mockWikiForPreview(page);
+    await page.goto('/trips/new', { waitUntil: 'domcontentloaded' });
+
+    // Header fully visible below the sticky navbar (zero clipping).
+    const h1 = page.getByRole('heading', { name: 'Plan Your Next Journey' });
+    await expect(h1).toBeVisible();
+    const hb = await h1.boundingBox();
+    expect(hb).not.toBeNull();
+    expect(hb!.y).toBeGreaterThanOrEqual(56); // below the 64px navbar
+    expect(hb!.y + hb!.height).toBeLessThanOrEqual(900);
+
+    // Title + Destination: side-by-side on desktop, stacked on mobile.
+    const titleBox = await page.locator('#title').boundingBox();
+    const destBox = await page.locator('#destination').boundingBox();
+    expect(titleBox).not.toBeNull();
+    expect(destBox).not.toBeNull();
+    if (testInfo.project.name === 'mobile') {
+      expect(destBox!.y).toBeGreaterThan(titleBox!.y);
+    } else {
+      expect(Math.abs(titleBox!.y - destBox!.y)).toBeLessThan(8);
+      expect(destBox!.x).toBeGreaterThan(titleBox!.x);
+    }
+
+    // Live summary card is present and updates as the destination is typed.
+    await expect(page.getByText('Live Trip Preview')).toBeVisible();
+    await expect(page.getByText('What the AI builds')).toBeVisible();
+    await page.locator('#destination').fill('Belagavi');
+    await expect(page.locator('aside').getByText('Belagavi').first()).toBeVisible({ timeout: 10_000 });
+
+    const overflow = await page.evaluate(() => ({
+      scrollWidth: document.documentElement.scrollWidth,
+      innerWidth: window.innerWidth,
+    }));
+    expect(overflow.scrollWidth).toBeLessThanOrEqual(overflow.innerWidth + 1);
+    expect(realErrors(errors)).toEqual([]);
+  });
+});

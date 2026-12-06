@@ -5,19 +5,26 @@ import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import { api, ApiError } from '@/lib/api-client'
 import { Button } from '@/components/ui/button'
-import { Card } from '@/components/ui/card'
 import { Navbar } from '@/components/layout/navbar'
 import { HERO_IMAGE } from '@/lib/explore-data'
+import { useDestinationImage } from '@/lib/destination-images'
 import {
   Calendar,
   CalendarDays,
-  CreditCard,
   Users,
   Sparkles,
   MapPin,
   ChevronRight,
   X,
   ArrowLeft,
+  ShieldCheck,
+  UserCheck,
+  Wallet,
+  Clock,
+  Route,
+  Sun,
+  CloudSun,
+  CheckCircle2,
 } from 'lucide-react'
 
 const TRIP_STYLES = [
@@ -31,6 +38,12 @@ const TRIP_STYLES = [
 ] as const
 
 const MAX_PLACES_OPTIONS = [2, 3, 4, 5, 6] as const
+
+const GROUP_PREFS = [
+  { id: 'both', label: 'Both', Icon: Users, active: 'border-forest-500 bg-forest-500 text-white' },
+  { id: 'ladies_only', label: 'Ladies Only', Icon: ShieldCheck, active: 'border-terracotta-500 bg-terracotta-500 text-white' },
+  { id: 'gents_only', label: 'Gents Only', Icon: UserCheck, active: 'border-ink-900 bg-ink-900 text-white' },
+] as const
 
 const CURRENCIES = [
   { code: 'USD', symbol: '$', label: 'US Dollar' },
@@ -88,6 +101,19 @@ interface TripFormData {
   trip_style: string[]
   must_include_locations: string[]
   max_places_per_day: number
+  group_preference: 'both' | 'ladies_only' | 'gents_only'
+}
+
+const inputCls =
+  'w-full rounded-xl border border-ink-200 bg-white px-3 py-2.5 text-sm text-ink-900 placeholder:text-ink-400 focus:border-forest-500 focus:outline-none focus:ring-2 focus:ring-forest-500/20'
+
+function fmtShortDate(s: string): string {
+  if (!s) return ''
+  try {
+    return new Date(s).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
+  } catch {
+    return ''
+  }
 }
 
 export default function NewTripPage() {
@@ -104,6 +130,7 @@ export default function NewTripPage() {
     trip_style: [],
     must_include_locations: [],
     max_places_per_day: 4,
+    group_preference: 'both',
   })
 
   const [selectedStyles, setSelectedStyles] = useState<string[]>([])
@@ -114,6 +141,7 @@ export default function NewTripPage() {
   const [createdTripId, setCreatedTripId] = useState<string | null>(null)
   const [editId, setEditId] = useState<string | null>(null)
   const [loadingEdit, setLoadingEdit] = useState(false)
+  const [summaryImgFailed, setSummaryImgFailed] = useState(false)
 
   // Edit mode: `/trips/new?edit={tripId}` pre-fills the form from the existing
   // trip so editing uses the exact same full-page layout as creating.
@@ -133,6 +161,9 @@ export default function NewTripPage() {
         const maxPlacesPerDay = (MAX_PLACES_OPTIONS as readonly number[]).includes(savedPacing)
           ? savedPacing
           : 4
+        const savedGroup = prefs.group_preference
+        const groupPreference: TripFormData['group_preference'] =
+          savedGroup === 'ladies_only' || savedGroup === 'gents_only' ? savedGroup : 'both'
         setForm({
           title: t.title ?? '',
           destination: t.destination ?? '',
@@ -148,6 +179,7 @@ export default function NewTripPage() {
               : []) as string[],
           must_include_locations: mustInclude,
           max_places_per_day: maxPlacesPerDay,
+          group_preference: groupPreference,
         })
         setSelectedStyles(
           (Array.isArray(prefs.trip_style)
@@ -222,6 +254,28 @@ export default function NewTripPage() {
     return Math.max(Math.ceil((end.getTime() - start.getTime()) / 86400000) + 1, 1)
   }, [form.start_date, form.end_date])
 
+  const numNights = Math.max(numDays - 1, 0)
+  const durationLabel = `${numDays} Day${numDays === 1 ? '' : 's'} · ${numNights} Night${numNights === 1 ? '' : 's'}`
+
+  const travelersCount = form.travelers === '' ? 1 : Number(form.travelers)
+  const budgetValue = typeof form.budget_minor === 'number' ? form.budget_minor : 0
+  const currencySymbol =
+    CURRENCIES.find((c) => c.code === form.currency)?.symbol || form.currency || '₹'
+  const perPersonPerDay =
+    budgetValue > 0 && numDays > 0 && travelersCount > 0
+      ? budgetValue / numDays / travelersCount
+      : 0
+
+  const dateRangeLabel =
+    form.start_date && form.end_date
+      ? `${fmtShortDate(form.start_date)} – ${fmtShortDate(form.end_date)}`
+      : 'Dates not set'
+
+  const destinationPhoto = useDestinationImage(form.destination)
+  useEffect(() => {
+    setSummaryImgFailed(false)
+  }, [destinationPhoto])
+
   const handleStyleSelect = (styleId: string) => {
     setSelectedStyles((prev) => {
       const next = prev.includes(styleId)
@@ -270,6 +324,7 @@ export default function NewTripPage() {
       must_include_locations: form.must_include_locations,
       interests: form.must_include_locations,
       max_places_per_day: form.max_places_per_day,
+      group_preference: form.group_preference,
     }
 
     // Edit mode: update the existing trip and return to its detail page.
@@ -326,7 +381,6 @@ export default function NewTripPage() {
     // exists at this point, so a generation failure must never strand the user
     // on this page or surface as an unhandled Next.js error overlay.
     setIsGenerating(true)
-    let generationError: string | null = null
     try {
       await api.generateItinerary(tripId, {
         destination: form.destination,
@@ -346,7 +400,7 @@ export default function NewTripPage() {
           : err instanceof Error
             ? err.message
             : 'AI itinerary generation failed.'
-      generationError = `Your trip was created, but AI itinerary generation failed: ${message} You can retry generation on the trip page.`
+      const generationError = `Your trip was created, but AI itinerary generation failed: ${message} You can retry generation on the trip page.`
       console.warn('Generate itinerary failed:', err)
       setError(generationError)
       // The redirect unmounts this page, so hand the banner off to the trip
@@ -369,11 +423,6 @@ export default function NewTripPage() {
     router.push(`/trips/${tripId}`)
   }, [form, router, isCreating, isGenerating, createdTripId, editId])
 
-  const perDayBudget =
-    typeof form.budget_minor === 'number' && form.budget_minor > 0 && numDays > 0
-      ? form.budget_minor / numDays
-      : 0
-
   if (loadingEdit) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-canvas">
@@ -385,11 +434,14 @@ export default function NewTripPage() {
     )
   }
 
+  const busy = isCreating || isGenerating
+  const canSubmit = !busy && Boolean(form.title) && Boolean(form.destination)
+
   return (
-    <div className="min-h-screen bg-white text-ink-900 flex flex-col">
+    <div className="min-h-screen bg-canvas text-ink-900 flex flex-col">
       <Navbar />
 
-      {/* Compact editorial top banner */}
+      {/* Wide editorial top banner — padded clear of the sticky navbar */}
       <section
         className="relative w-full overflow-hidden"
         style={{
@@ -398,11 +450,14 @@ export default function NewTripPage() {
           backgroundPosition: 'center',
         }}
       >
-        <div className="mx-auto w-full max-w-2xl px-4 sm:px-6 lg:px-8 py-10 sm:py-12">
-          <h1 className="font-serif text-3xl sm:text-4xl font-bold tracking-tight text-white drop-shadow-sm">
+        <div className="mx-auto w-full max-w-6xl px-4 sm:px-6 pt-8 pb-10">
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-3 py-1 text-[11px] font-semibold uppercase tracking-wider text-white ring-1 ring-white/30 backdrop-blur-sm">
+            <Sparkles size={12} /> AI-Powered Trip Planner
+          </span>
+          <h1 className="mt-3 font-serif text-3xl sm:text-4xl font-bold tracking-tight text-white drop-shadow-sm">
             {editId ? 'Edit Your Journey' : 'Plan Your Next Journey'}
           </h1>
-          <p className="mt-2 max-w-xl text-sm sm:text-base text-white/90">
+          <p className="mt-2 max-w-2xl text-sm sm:text-base text-white/90">
             {editId
               ? 'Update your trip details and save to keep your changes.'
               : 'Tell us where you want to go — AI crafts a day-by-day itinerary within your budget.'}
@@ -410,111 +465,127 @@ export default function NewTripPage() {
         </div>
       </section>
 
-      <div className="max-w-2xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8 flex-1">
-        <div className="flex items-center justify-between mb-6">
-          <Link href="/dashboard" className="flex items-center gap-2 text-ink-500 hover:text-terracotta-600 transition-colors">
+      <div className="mx-auto w-full max-w-6xl flex-1 px-4 sm:px-6 py-8">
+        <div className="mb-6">
+          <Link
+            href="/dashboard"
+            className="inline-flex items-center gap-2 text-ink-500 hover:text-terracotta-600 transition-colors"
+          >
             <ArrowLeft size={18} />
             <span className="text-sm font-medium">Back to dashboard</span>
           </Link>
         </div>
 
-        <Card className="p-0">
-          <div className="p-6">
-            <h2 className="text-2xl font-bold text-ink-900 mb-1">
-              {editId ? 'Edit Your Trip' : 'Create New Trip'}
-            </h2>
-            <p className="text-ink-500 mt-1 mb-6">
-              {editId
-                ? 'Update your trip details. Save to keep your changes.'
-                : 'Plan your journey with AI-powered itinerary generation'}
-            </p>
+        <div className="grid grid-cols-1 gap-8 lg:grid-cols-[1fr_360px] lg:items-start">
+          {/* ============================ LEFT: MAIN FORM ============================ */}
+          <div className="bg-white border border-neutral-200 shadow-sm rounded-2xl p-6 sm:p-8">
+            <div className="mb-6">
+              <h2 className="text-2xl font-bold text-ink-900">
+                {editId ? 'Edit Your Trip' : 'Create New Trip'}
+              </h2>
+              <p className="mt-1 text-ink-500">
+                {editId
+                  ? 'Update your trip details. Save to keep your changes.'
+                  : 'Plan your journey with AI-powered itinerary generation.'}
+              </p>
+            </div>
 
             {error && (
               <div
                 role="alert"
-                className="rounded-xl border border-terracotta-200 bg-terracotta-50 px-4 py-3 text-sm text-terracotta-700 mb-6"
+                className="mb-6 rounded-xl border border-terracotta-200 bg-terracotta-50 px-4 py-3 text-sm text-terracotta-700"
               >
                 {error}
               </div>
             )}
 
-            <form id="trip-form" onSubmit={handleSubmit} className="grid grid-cols-1 gap-6">
-              {/* Title */}
-              <div>
-                <label htmlFor="title" className="block text-sm font-medium text-ink-700 mb-1.5">
-                  Trip Title
-                </label>
-                <input
-                  id="title"
-                  type="text"
-                  placeholder="e.g., Paris Summer Getaway"
-                  value={form.title}
-                  onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
-                    setForm((prev) => ({ ...prev, title: e.target.value }))
-                  }
-                  required
-                  className="w-full rounded-xl border border-ink-200 bg-white px-3 py-2.5 text-sm text-ink-900 focus:border-forest-500 focus:outline-none"
-                />
-              </div>
-
-              {/* Destination */}
-              <div>
-                <label htmlFor="destination" className="block text-sm font-medium text-ink-700 mb-1.5">
-                  Destination
-                </label>
-                <input
-                  id="destination"
-                  type="text"
-                  placeholder="e.g., Paris, France"
-                  value={form.destination}
-                  onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
-                    setForm((prev) => ({ ...prev, destination: e.target.value }))
-                  }
-                  required
-                  className="w-full rounded-xl border border-ink-200 bg-white px-3 py-2.5 text-sm text-ink-900 focus:border-forest-500 focus:outline-none"
-                />
-              </div>
-
-              {/* Dates */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <form id="trip-form" onSubmit={handleSubmit} className="space-y-6">
+              {/* Row 1: Title + Destination */}
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <div>
-                  <label htmlFor="start_date" className="block text-sm font-medium text-ink-700 mb-1.5">
-                    Start Date
+                  <label htmlFor="title" className="mb-1.5 block text-sm font-medium text-ink-700">
+                    Trip Title
                   </label>
                   <input
-                    id="start_date"
-                    type="date"
-                    min={editId ? undefined : today}
-                    value={form.start_date}
+                    id="title"
+                    type="text"
+                    placeholder="e.g., Paris Summer Getaway"
+                    value={form.title}
                     onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
-                      setForm((prev) => ({ ...prev, start_date: e.target.value }))
+                      setForm((prev) => ({ ...prev, title: e.target.value }))
                     }
                     required
-                    className="w-full rounded-xl border border-ink-200 bg-white px-3 py-2.5 text-sm text-ink-900 focus:border-forest-500 focus:outline-none"
+                    className={inputCls}
                   />
                 </div>
                 <div>
-                  <label htmlFor="end_date" className="block text-sm font-medium text-ink-700 mb-1.5">
-                    End Date
+                  <label htmlFor="destination" className="mb-1.5 block text-sm font-medium text-ink-700">
+                    Destination
                   </label>
                   <input
-                    id="end_date"
-                    type="date"
-                    min={editId ? undefined : today}
-                    value={form.end_date}
+                    id="destination"
+                    type="text"
+                    placeholder="e.g., Paris, France"
+                    value={form.destination}
                     onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
-                      setForm((prev) => ({ ...prev, end_date: e.target.value }))
+                      setForm((prev) => ({ ...prev, destination: e.target.value }))
                     }
                     required
-                    className="w-full rounded-xl border border-ink-200 bg-white px-3 py-2.5 text-sm text-ink-900 focus:border-forest-500 focus:outline-none"
+                    className={inputCls}
                   />
                 </div>
               </div>
 
-              {/* Travelers & Budget */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              {/* Row 2: Start + End (with duration pill) */}
+              <div>
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                  <div>
+                    <label htmlFor="start_date" className="mb-1.5 block text-sm font-medium text-ink-700">
+                      Start Date
+                    </label>
+                    <input
+                      id="start_date"
+                      type="date"
+                      min={editId ? undefined : today}
+                      value={form.start_date}
+                      onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
+                        setForm((prev) => ({ ...prev, start_date: e.target.value }))
+                      }
+                      required
+                      className={inputCls}
+                    />
+                  </div>
+                  <div>
+                    <label htmlFor="end_date" className="mb-1.5 block text-sm font-medium text-ink-700">
+                      End Date
+                    </label>
+                    <input
+                      id="end_date"
+                      type="date"
+                      min={editId ? undefined : today}
+                      value={form.end_date}
+                      onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
+                        setForm((prev) => ({ ...prev, end_date: e.target.value }))
+                      }
+                      required
+                      className={inputCls}
+                    />
+                  </div>
+                </div>
+                <div className="mt-2 flex items-center gap-2">
+                  <span className="inline-flex items-center gap-1.5 rounded-full border border-terracotta-200 bg-terracotta-50 px-2.5 py-1 text-[11px] font-bold text-terracotta-700">
+                    <Clock size={12} /> {durationLabel}
+                  </span>
+                  <span className="inline-flex items-center gap-1.5 rounded-full border border-forest-200 bg-forest-50 px-2.5 py-1 text-[11px] font-bold text-forest-700">
+                    <CalendarDays size={12} /> {form.max_places_per_day} places/day
+                  </span>
+                </div>
+              </div>
+
+              {/* Row 3: Travelers + Total Budget & Currency */}
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <div>
-                  <label htmlFor="travelers" className="block text-sm font-medium text-ink-700 mb-1.5">
+                  <label htmlFor="travelers" className="mb-1.5 block text-sm font-medium text-ink-700">
                     Travelers
                   </label>
                   <input
@@ -530,15 +601,12 @@ export default function NewTripPage() {
                       }))
                     }}
                     placeholder="e.g., 2"
-                    className="w-full rounded-xl border border-ink-200 bg-white px-3 py-2.5 text-sm text-ink-900 focus:border-forest-500 focus:outline-none"
+                    className={inputCls}
                   />
-                  <p className="text-[11px] text-ink-400 mt-1">
-                    {numDays} day{numDays === 1 ? '' : 's'}
-                  </p>
                 </div>
                 <div>
-                  <label htmlFor="budget_minor" className="block text-sm font-medium text-ink-700 mb-1.5">
-                    Total Budget
+                  <label htmlFor="budget_minor" className="mb-1.5 block text-sm font-medium text-ink-700">
+                    Total Budget &amp; Currency
                   </label>
                   <div className="flex items-center gap-2">
                     <input
@@ -554,106 +622,112 @@ export default function NewTripPage() {
                         }))
                       }}
                       placeholder="0"
-                      className="flex-1 rounded-xl border border-ink-200 bg-white px-3 py-2.5 text-sm text-ink-900 focus:border-forest-500 focus:outline-none"
+                      className={`${inputCls} flex-1`}
                     />
-                    <input
+                    <select
                       id="currency"
-                      type="text"
-                      list="currency-options"
                       value={form.currency}
-                      onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
-                        setForm((prev) => ({ ...prev, currency: e.target.value.toUpperCase() }))
+                      onChange={(e: React.ChangeEvent<HTMLSelectElement>) =>
+                        setForm((prev) => ({ ...prev, currency: e.target.value }))
                       }
-                      placeholder="USD"
-                      maxLength={3}
-                      className="w-24 rounded-xl border border-ink-200 bg-white px-3 py-2.5 text-sm text-ink-900 focus:border-forest-500 focus:outline-none"
-                    />
-                    <datalist id="currency-options">
+                      className="w-24 rounded-xl border border-ink-200 bg-white px-2 py-2.5 text-sm font-semibold text-ink-900 focus:border-forest-500 focus:outline-none focus:ring-2 focus:ring-forest-500/20"
+                    >
+                      <option value="">CUR</option>
                       {CURRENCIES.map((c) => (
                         <option key={c.code} value={c.code}>
-                          {c.label}
+                          {c.code}
                         </option>
                       ))}
-                    </datalist>
+                    </select>
                   </div>
-                  {typeof form.budget_minor === 'number' && form.budget_minor > 0 && (
-                    <p className="text-[11px] text-ink-400 mt-1">
-                      ~{Math.round(perDayBudget)} {form.currency || 'USD'} per day
-                    </p>
-                  )}
                 </div>
               </div>
 
-              {/* Max Places Per Day */}
-              <div>
-                <label className="block text-sm font-medium text-ink-700 mb-1.5" id="max-places-label">
-                  Max Places Per Day
-                </label>
-                <p className="text-xs text-ink-400 mb-3">
-                  Controls how packed each day feels. You can change this later.
-                </p>
-                <div className="inline-flex flex-wrap gap-2" role="group" aria-labelledby="max-places-label">
-                  {MAX_PLACES_OPTIONS.map((count) => {
-                    const active = form.max_places_per_day === count
-                    return (
-                      <button
-                        key={count}
-                        type="button"
-                        aria-pressed={active}
-                        onClick={() => setForm((prev) => ({ ...prev, max_places_per_day: count }))}
-                        className={`min-w-[52px] rounded-full border px-4 py-2 text-sm font-semibold transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest-500 ${
-                          active
-                            ? 'border-terracotta-500 bg-gradient-to-r from-terracotta-500 to-terracotta-400 text-white shadow-card'
-                            : 'border-ink-200 bg-[var(--surface-solid)] text-ink-600 hover:border-forest-500 hover:text-forest-600'
-                        }`}
-                      >
-                        {count}
-                      </button>
-                    )
-                  })}
-                  <span className="self-center text-xs text-ink-500 ml-1">places/day</span>
+              {/* Row 4: Max Places Per Day + Group Safety Preference */}
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <div>
+                  <label className="mb-1.5 block text-sm font-medium text-ink-700" id="max-places-label">
+                    Max Places Per Day
+                  </label>
+                  <div className="flex flex-wrap gap-2" role="group" aria-labelledby="max-places-label">
+                    {MAX_PLACES_OPTIONS.map((count) => {
+                      const active = form.max_places_per_day === count
+                      return (
+                        <button
+                          key={count}
+                          type="button"
+                          aria-pressed={active}
+                          onClick={() => setForm((prev) => ({ ...prev, max_places_per_day: count }))}
+                          className={`min-w-[46px] rounded-full border px-3.5 py-2 text-sm font-semibold transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest-500 ${
+                            active
+                              ? 'border-terracotta-500 bg-gradient-to-r from-terracotta-500 to-terracotta-400 text-white shadow-card'
+                              : 'border-ink-200 bg-white text-ink-600 hover:border-forest-500 hover:text-forest-600'
+                          }`}
+                        >
+                          {count}
+                        </button>
+                      )
+                    })}
+                  </div>
+                </div>
+                <div>
+                  <label className="mb-1.5 block text-sm font-medium text-ink-700" id="group-pref-label">
+                    Group Safety Preference
+                  </label>
+                  <div className="flex flex-wrap gap-2" role="group" aria-labelledby="group-pref-label">
+                    {GROUP_PREFS.map(({ id, label, Icon, active }) => {
+                      const isActive = form.group_preference === id
+                      return (
+                        <button
+                          key={id}
+                          type="button"
+                          aria-pressed={isActive}
+                          onClick={() =>
+                            setForm((prev) => ({
+                              ...prev,
+                              group_preference: id,
+                            }))
+                          }
+                          className={`inline-flex items-center gap-1.5 rounded-full border px-3.5 py-2 text-xs font-semibold transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest-500 ${
+                            isActive
+                              ? active
+                              : 'border-ink-200 bg-white text-ink-600 hover:border-forest-400 hover:text-forest-600'
+                          }`}
+                        >
+                          <Icon size={13} /> {label}
+                        </button>
+                      )
+                    })}
+                  </div>
                 </div>
               </div>
 
-              {/* Trip Style */}
+              {/* Travel Styles & Vibe Chips */}
               <div>
-                <label htmlFor="trip_style" className="block text-sm font-medium text-ink-700 mb-1.5">
-                  Trip Style
-                </label>
-                <p className="text-xs text-ink-400 mb-3">
-                  Choose the vibe that shapes your itinerary
-                </p>
-                <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2">
+                <label className="mb-1.5 block text-sm font-medium text-ink-700">Travel Styles &amp; Vibe</label>
+                <p className="mb-3 text-xs text-ink-400">Pick the vibe that shapes your itinerary (multi-select).</p>
+                <div className="flex flex-wrap gap-2">
                   {TRIP_STYLES.map((style) => {
                     const isSelected = selectedStyles.includes(style.id)
                     return (
                       <button
                         key={style.id}
                         type="button"
+                        aria-pressed={isSelected}
                         onClick={() => handleStyleSelect(style.id)}
-                        className={`flex flex-col items-center gap-1 px-3 py-3 rounded-xl border transition-all ${
+                        className={`inline-flex items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-xs font-medium transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-terracotta-500 ${
                           isSelected
-                            ? 'border-terracotta-500 bg-terracotta-50 text-terracotta-700'
-                            : 'border-ink-100 bg-white text-ink-600 hover:border-terracotta-300 hover:bg-sand-100'
+                            ? 'border-terracotta-500 bg-terracotta-50 text-terracotta-700 shadow-sm'
+                            : 'border-ink-200 bg-white text-ink-600 hover:border-terracotta-300 hover:bg-terracotta-50/40'
                         }`}
                       >
-                        <div
-                          className={`w-8 h-8 flex items-center justify-center rounded-full ${
-                            isSelected
-                              ? 'bg-terracotta-500 text-white'
-                              : 'bg-sand-100 text-ink-400'
-                          }`}
-                        >
-                          {style.id === 'comfortable' && <CalendarDays size={14} />}
-                          {style.id === 'adventurous' && <MapPin size={14} />}
-                          {style.id === 'shopping' && <CreditCard size={14} />}
-                          {style.id === 'cultural' && <Users size={14} />}
-                          {style.id === 'luxury' && <Sparkles size={14} />}
-                          {style.id === 'family' && <Calendar size={14} />}
-                          {style.id === 'budget-backpacker' && <CreditCard size={14} />}
-                        </div>
-                        <span className="text-xs font-medium">{style.label}</span>
-                        <span className="text-[10px] text-ink-400">{style.description}</span>
+                        {isSelected ? (
+                          <>
+                            <CheckCircle2 size={13} />
+                            <span className="h-1.5 w-1.5 rounded-full bg-terracotta-500" />
+                          </>
+                        ) : null}
+                        {style.label}
                       </button>
                     )
                   })}
@@ -662,12 +736,9 @@ export default function NewTripPage() {
 
               {/* Must-Include Locations */}
               <div>
-                <label htmlFor="must_include" className="block text-sm font-medium text-ink-700 mb-1.5">
-                  Must-Include Locations (optional)
+                <label htmlFor="must_include" className="mb-1.5 block text-sm font-medium text-ink-700">
+                  Must-Include Locations <span className="text-ink-400 font-normal">(optional)</span>
                 </label>
-                <p className="text-xs text-ink-400 mb-3">
-                  Specific places you want included from the start
-                </p>
                 <div className="flex gap-2">
                   <input
                     id="must_include"
@@ -678,7 +749,7 @@ export default function NewTripPage() {
                     onKeyDown={(e: React.KeyboardEvent<HTMLInputElement>) =>
                       e.key === 'Enter' && handleAddMustInclude()
                     }
-                    className="flex-1 rounded-xl border border-ink-200 bg-white px-3 py-2.5 text-sm text-ink-900 focus:border-forest-500 focus:outline-none"
+                    className={inputCls}
                   />
                   <Button
                     type="button"
@@ -694,17 +765,18 @@ export default function NewTripPage() {
                   </Button>
                 </div>
                 {form.must_include_locations.length > 0 && (
-                  <div className="flex flex-wrap gap-2 mt-3">
+                  <div className="mt-3 flex flex-wrap gap-2">
                     {form.must_include_locations.map((loc) => (
                       <div
                         key={loc}
-                        className="flex items-center gap-2 px-3 py-1.5 rounded-full border border-ink-100 bg-ink-50 text-ink-700 text-xs"
+                        className="flex items-center gap-2 rounded-full border border-ink-100 bg-ink-50 px-3 py-1.5 text-xs text-ink-700"
                       >
                         <span>{loc}</span>
                         <button
                           type="button"
                           onClick={() => handleRemoveMustInclude(loc)}
                           className="ml-1 text-ink-400 hover:text-terracotta-600"
+                          aria-label={`Remove ${loc}`}
                         >
                           <X size={12} />
                         </button>
@@ -713,43 +785,153 @@ export default function NewTripPage() {
                   </div>
                 )}
               </div>
-            </form>
 
-            <div className="pt-6 flex items-center justify-between border-t border-ink-100">
-              <p className="text-sm text-ink-500">
-                {numDays} day{numDays === 1 ? '' : 's'} • {form.travelers === '' ? '—' : form.travelers} traveler
-                {form.travelers === 1 ? '' : 's'} • {form.max_places_per_day} places/day • {form.currency || '—'}
-              </p>
-              <Button
-                type="submit"
-                form="trip-form"
-                disabled={isCreating || isGenerating || !form.title || !form.destination}
-                variant="secondary"
-                className="w-auto px-8"
-              >
-                {isCreating ? (
-                  <span className="flex items-center gap-2">
-                    {editId ? 'Saving changes…' : 'Creating trip…'}
-                    <Sparkles className="w-4 h-4 animate-spin" />
-                  </span>
-                ) : isGenerating ? (
-                  <span className="flex items-center gap-2">
-                    AI is planning your day-by-day itinerary within your budget…
-                    <Sparkles className="w-4 h-4 animate-spin" />
-                  </span>
-                ) : editId ? (
-                  <span className="flex items-center gap-2">
-                    Save Changes <ChevronRight size={16} />
-                  </span>
-                ) : (
-                  <span className="flex items-center gap-2">
-                    Create Trip &amp; Generate AI Itinerary <ChevronRight size={16} />
-                  </span>
-                )}
-              </Button>
-            </div>
+              {/* Action Footer Bar */}
+              <div className="flex flex-col-reverse gap-3 border-t border-ink-100 pt-6 sm:flex-row sm:items-center sm:justify-between">
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => router.push('/dashboard')}
+                  disabled={busy}
+                  className="w-full sm:w-auto"
+                >
+                  <ArrowLeft size={16} /> Cancel / Back
+                </Button>
+                <Button
+                  type="submit"
+                  form="trip-form"
+                  disabled={!canSubmit}
+                  variant={editId ? 'secondary' : 'terracotta'}
+                  className="w-full sm:w-auto px-8"
+                >
+                  {isCreating ? (
+                    <span className="flex items-center gap-2">
+                      {editId ? 'Saving changes…' : 'Creating trip…'}
+                      <Sparkles className="h-4 w-4 animate-spin" />
+                    </span>
+                  ) : isGenerating ? (
+                    <span className="flex items-center gap-2">
+                      AI is planning your day-by-day itinerary…
+                      <Sparkles className="h-4 w-4 animate-spin" />
+                    </span>
+                  ) : editId ? (
+                    <span className="flex items-center gap-2">
+                      Save Changes <ChevronRight size={16} />
+                    </span>
+                  ) : (
+                    <span className="flex items-center gap-2">
+                      <Sparkles size={16} /> Generate AI Itinerary <ChevronRight size={16} />
+                    </span>
+                  )}
+                </Button>
+              </div>
+            </form>
           </div>
-        </Card>
+
+          {/* ==================== RIGHT: LIVE SUMMARY (sticky) ==================== */}
+          <aside className="space-y-4 lg:sticky lg:top-24">
+            <div className="overflow-hidden rounded-2xl border border-neutral-200 bg-white shadow-sm">
+              {/* Live destination preview header */}
+              <div className="relative h-28 bg-gradient-to-br from-terracotta-500 to-terracotta-400">
+                {destinationPhoto && !summaryImgFailed && (
+                  <img
+                    src={destinationPhoto}
+                    alt={form.destination || 'Destination preview'}
+                    onError={() => setSummaryImgFailed(true)}
+                    className="absolute inset-0 h-full w-full object-cover"
+                  />
+                )}
+                <div className="absolute inset-0 bg-gradient-to-t from-black/65 via-black/15 to-black/30" />
+                <div className="absolute bottom-3 left-4 right-4">
+                  <p className="text-[10px] font-semibold uppercase tracking-wider text-white/80">
+                    Live Trip Preview
+                  </p>
+                  <p className="flex items-center gap-1 truncate text-sm font-semibold text-white">
+                    <MapPin size={14} className="shrink-0" />
+                    <span className="truncate">{form.destination || 'Your destination'}</span>
+                  </p>
+                </div>
+              </div>
+
+              <div className="space-y-3 p-5">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="inline-flex items-center gap-1.5 text-xs text-ink-500">
+                    <Calendar size={13} className="text-ink-400" /> {dateRangeLabel}
+                  </span>
+                  <span className="inline-flex items-center gap-1 rounded-full border border-terracotta-200 bg-terracotta-50 px-2 py-0.5 text-[10px] font-bold text-terracotta-700">
+                    {durationLabel}
+                  </span>
+                </div>
+
+                <div className="rounded-xl border border-forest-100 bg-forest-50/60 px-3 py-2.5">
+                  <p className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-forest-700">
+                    <Wallet size={13} /> Per-Person Daily Budget
+                  </p>
+                  <p className="mt-0.5 text-lg font-bold text-ink-900">
+                    {perPersonPerDay > 0
+                      ? `${currencySymbol}${Math.round(perPersonPerDay).toLocaleString('en-IN')}`
+                      : '—'}
+                    <span className="ml-1 text-xs font-medium text-ink-400">/ person / day</span>
+                  </p>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <span className="inline-flex items-center gap-1 rounded-full border border-ink-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-ink-700">
+                    {form.group_preference === 'ladies_only' ? (
+                      <ShieldCheck size={12} className="text-terracotta-500" />
+                    ) : form.group_preference === 'gents_only' ? (
+                      <UserCheck size={12} className="text-ink-700" />
+                    ) : (
+                      <Users size={12} className="text-forest-600" />
+                    )}
+                    {GROUP_PREFS.find((g) => g.id === form.group_preference)?.label}
+                  </span>
+                  {selectedStyles.slice(0, 4).map((sid) => (
+                    <span
+                      key={sid}
+                      className="inline-flex items-center rounded-full border border-terracotta-200 bg-terracotta-50 px-2.5 py-1 text-[11px] font-medium text-terracotta-700"
+                    >
+                      {TRIP_STYLES.find((s) => s.id === sid)?.label ?? sid}
+                    </span>
+                  ))}
+                  {selectedStyles.length === 0 && (
+                    <span className="text-[11px] text-ink-400">No styles selected yet</span>
+                  )}
+                </div>
+              </div>
+            </div>
+
+            {/* What the AI will build */}
+            <div className="rounded-2xl border border-neutral-200 bg-white p-5 shadow-sm">
+              <h3 className="flex items-center gap-1.5 text-sm font-bold text-ink-900">
+                <Sparkles size={15} className="text-terracotta-500" /> What the AI builds
+              </h3>
+              <ul className="mt-3 space-y-2.5 text-xs text-ink-600">
+                <li className="flex items-start gap-2">
+                  <Route size={15} className="mt-0.5 shrink-0 text-forest-600" />
+                  <span>
+                    <span className="font-semibold text-ink-800">Day-by-day route optimization</span> — the
+                    most efficient loop with minimal backtracking.
+                  </span>
+                </li>
+                <li className="flex items-start gap-2">
+                  <Sun size={15} className="mt-0.5 shrink-0 text-terracotta-500" />
+                  <span>
+                    <span className="font-semibold text-ink-800">Golden-hour &amp; crowd-beat timing</span> —
+                    the best light and quietest hours at each spot.
+                  </span>
+                </li>
+                <li className="flex items-start gap-2">
+                  <CloudSun size={15} className="mt-0.5 shrink-0 text-forest-600" />
+                  <span>
+                    <span className="font-semibold text-ink-800">Live weather &amp; offline survival pack</span> —
+                    forecasts plus maps and essentials that work without signal.
+                  </span>
+                </li>
+              </ul>
+            </div>
+          </aside>
+        </div>
       </div>
     </div>
   )
