@@ -66,7 +66,7 @@ async function mockSupabase(page: Page) {
 
 async function signIn(page: Page) {
   await mockSupabase(page);
-  await page.goto('/login');
+  await page.goto('/login', { waitUntil: 'domcontentloaded' });
   await page.locator('#email').fill('test@example.com');
   await page.locator('#password').fill('secret123');
   await page.locator('input[type="checkbox"]').first().check();
