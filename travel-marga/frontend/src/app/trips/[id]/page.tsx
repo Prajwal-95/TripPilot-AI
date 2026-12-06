@@ -39,6 +39,7 @@ import {
   WifiOff,
   X,
   UtensilsCrossed,
+  Wallet,
 } from 'lucide-react'
 import { InteractiveMap } from '@/components/workspace/interactive-map'
 import { googleMapsUrl, hasCoordinates } from '@/lib/maps'
@@ -326,6 +327,13 @@ function DayContainer({
   const orderedActivities = activities.slice().sort((a, b) => a.position - b.position)
   const dayContainerId = `day-${day.id}`
   const dayRouteUrl = buildFullDayRouteUrl(orderedActivities, trip.destination)
+  // Daily Budget Limit: total trip budget split evenly across all trip days,
+  // falling back to this day's activity cost when no total budget is set.
+  const dayCount = availableDays.length || 1
+  const dailyBudgetMinor =
+    trip.budget_minor && trip.budget_minor > 0
+      ? Math.round(trip.budget_minor / dayCount)
+      : orderedActivities.reduce((sum, a) => sum + (a.estimated_cost_minor || 0), 0)
   const [showDayRerollFeedback, setShowDayRerollFeedback] = useState(false)
   const [dayRerollFeedback, setDayRerollFeedback] = useState('')
   const dayRerollPopoverRef = useRef<HTMLDivElement>(null)
@@ -392,11 +400,9 @@ function DayContainer({
           {day.theme ? <p className="text-sm font-medium text-neutral-800 mt-0.5">{day.theme}</p> : null}
         </div>
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1.5 sm:justify-end">
-          <span className="whitespace-nowrap text-xs font-semibold text-neutral-700">
-            Est. <span className="font-bold text-neutral-950">{formatCost(
-              orderedActivities.reduce((sum, a) => sum + (a.estimated_cost_minor || 0), 0),
-              trip.currency
-            )}</span>
+          <span className="whitespace-nowrap inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-emerald-500/40 bg-emerald-50 text-emerald-700 text-xs font-bold">
+            <Wallet className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+            Day Budget Limit: {formatCost(dailyBudgetMinor, trip.currency)}
           </span>
           <RoleGate role={userRole} required={['owner', 'editor']}>
             <button

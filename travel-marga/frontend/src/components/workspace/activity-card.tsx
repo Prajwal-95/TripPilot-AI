@@ -2,10 +2,9 @@
 
 import React, { useState, useRef, useEffect } from 'react';
 import type { Activity, ActivityPriority } from '@/types/api';
-import { getCategoryStyle, formatTime12h, formatDuration, formatINR } from '@/lib/category-styles';
+import { getCategoryStyle, formatTime12h, formatDuration } from '@/lib/category-styles';
 import { MapPin, Trash2, Clock, AlertTriangle, RefreshCw, Sparkles, Pen, ChevronDown, GripVertical, ThumbsUp, ThumbsDown, Star } from 'lucide-react';
 import { googleMapsUrl, hasCoordinates } from '@/lib/maps';
-import { RatingStars } from '@/components/workspace/rating-stars';
 import { ConflictIndicator } from '@/components/workspace/conflict-indicator';
 import { CrowdBadge } from '@/components/workspace/crowd-radar';
 import { RoleGate } from '@/components/workspace/role-gate';
@@ -200,11 +199,6 @@ export const ActivityCard: React.FC<ActivityCardProps> = ({
                 <MapPin size={12} className="shrink-0 text-orange-600" />
                 <span className="truncate">{activity.location_name || 'Address unavailable'}</span>
               </span>
-              {activity.estimated_cost_minor > 0 && (
-                <span className="font-semibold tabular-nums text-neutral-900">
-                  {formatINR(activity.estimated_cost_minor, 'INR')}
-                </span>
-              )}
             </div>
             {activity.notes && !showNotes && (
               <p className="mt-1.5 text-[12.5px] text-neutral-800 leading-relaxed line-clamp-1">{activity.notes}</p>
@@ -438,7 +432,7 @@ export const ActivityCard: React.FC<ActivityCardProps> = ({
           </div>
         )}
 
-        {/* Single tidy footer row: Group Vote (left) + Star Rating (right) */}
+        {/* Footer: Group Vote only (rating row removed for a cleaner card) */}
         <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 border-t border-neutral-200 pt-2.5">
           <div className="inline-flex items-center gap-1.5">
             <div className="inline-flex items-center gap-1 rounded-full border border-neutral-300 bg-neutral-50 text-neutral-900 text-xs font-semibold tabular-nums select-none overflow-hidden">
@@ -468,7 +462,6 @@ export const ActivityCard: React.FC<ActivityCardProps> = ({
             </div>
             <span className="text-[10.5px] uppercase tracking-wider text-neutral-500 font-semibold">group vote</span>
           </div>
-          <RatingStars activityId={activity.id} initialRating={0} />
         </div>
       </div>
     </div>

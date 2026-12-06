@@ -230,14 +230,33 @@ for (const vp of [
         expect(ok, `${label} should render as a bordered button`).toBe(true);
       }
 
-      // 5) Zero horizontal overflow.
+      // 5) Zero per-stop rupee (₹) price tags inside activity cards.
+      const rupeeInCards = await page.evaluate(() => {
+        const cards = Array.from(document.querySelectorAll('[data-activity-id]'));
+        return cards.reduce((n, c) => n + ((c.textContent || '').match(/₹/g) || []).length, 0);
+      });
+      expect(rupeeInCards).toBe(0);
+
+      // 6) Day header shows a "Day Budget Limit" badge (total budget / day count).
+      const dayHeaderText = await page.locator('section[id^="day-"] > div').first().innerText();
+      expect(dayHeaderText).toContain('Day Budget Limit:');
+      // Mock trip budget 150000 minor across 2 days => ₹750 per day.
+      expect(dayHeaderText).toContain('₹750');
+
+      // 7) Zero 5-star rating widgets on activity cards.
+      const ratingWidgets = await page
+        .locator('[data-activity-id] [role="radiogroup"][aria-label^="Rate activity"]')
+        .count();
+      expect(ratingWidgets).toBe(0);
+
+      // 8) Zero horizontal overflow.
       const overflow = await page.evaluate(() => ({
         scrollWidth: document.documentElement.scrollWidth,
         innerWidth: window.innerWidth,
       }));
       expect(overflow.scrollWidth).toBeLessThanOrEqual(overflow.innerWidth + 1);
 
-      // 6) Zero console errors (ignore expected network noise from mocked hosts).
+      // 9) Zero console errors (ignore expected network noise from mocked hosts).
       const realErrors = errors.filter(
         (e) => !/Failed to load resource|net::ERR|images\.unsplash\.com|localhost:8000|WebSocket|realtime/i.test(e),
       );
