@@ -29,6 +29,11 @@ interface TripGroupChatProps {
   isOwner?: boolean;
   /** Trip destination — used for the meetup walking-directions fallback. */
   destination?: string;
+  /** Controlled open state. When provided, the floating launcher is hidden and
+   *  the parent (e.g. the Trip Workspace Sidebar) owns visibility. */
+  open?: boolean;
+  /** Called when the drawer requests to close (controlled mode). */
+  onClose?: () => void;
 }
 
 const MEMBER_ROLE_LABEL: Record<string, string> = {
@@ -47,14 +52,23 @@ const MEMBER_ROLE_LABEL: Record<string, string> = {
  * filtered to this trip, and shows an unread badge when messages arrive while
  * the drawer is closed.
  */
-export function TripGroupChat({ tripId, isMember, isOwner = false, destination }: TripGroupChatProps) {
+export function TripGroupChat({ tripId, isMember, isOwner = false, destination, open: controlledOpen, onClose }: TripGroupChatProps) {
   const { user } = useAuth();
   const supabase = useMemo(() => createBrowserClient(), []);
   const channelRef = useRef<any>(null);
   const endRef = useRef<HTMLDivElement>(null);
   const lastReadRef = useRef<number>(0);
 
-  const [open, setOpen] = useState(false);
+  const isControlled = controlledOpen !== undefined;
+  const [internalOpen, setInternalOpen] = useState(false);
+  const open = isControlled ? !!controlledOpen : internalOpen;
+  const setOpen = (next: boolean) => {
+    if (isControlled) {
+      if (!next) onClose?.();
+    } else {
+      setInternalOpen(next);
+    }
+  };
   const [loading, setLoading] = useState(false);
   const [posting, setPosting] = useState(false);
   const [messages, setMessages] = useState<GroupChatMessage[]>([]);
@@ -148,7 +162,9 @@ export function TripGroupChat({ tripId, isMember, isOwner = false, destination }
 
   return (
     <>
-      {/* Floating launcher with unread / member-count badge */}
+      {/* Floating launcher with unread / member-count badge (hidden in
+          controlled mode — the sidebar owns the trigger then). */}
+      {!isControlled && (
       <button
         type="button"
         onClick={() => setOpen(true)}
@@ -167,6 +183,7 @@ export function TripGroupChat({ tripId, isMember, isOwner = false, destination }
           </span>
         ) : null}
       </button>
+      )}
 
       {/* Drawer */}
       {open && (

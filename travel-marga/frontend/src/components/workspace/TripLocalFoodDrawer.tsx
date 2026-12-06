@@ -102,7 +102,11 @@ export function TripLocalFoodDrawer({
       setError(null);
       try {
         const res = await api.generateLocalFood(tripId, { day_number: day, dietary: diet });
-        setGuide(res);
+        setGuide({
+          ...(res as LocalFoodGuideResponse),
+          must_try_dishes: Array.isArray(res?.must_try_dishes) ? res.must_try_dishes : [],
+          recommended_spots: Array.isArray(res?.recommended_spots) ? res.recommended_spots : [],
+        });
       } catch (err) {
         setError(err instanceof Error ? err.message : 'Failed to load local food guide');
       } finally {

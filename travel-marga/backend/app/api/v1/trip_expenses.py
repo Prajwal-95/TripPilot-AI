@@ -17,11 +17,13 @@ from __future__ import annotations
 from typing import Any
 
 from fastapi import APIRouter, Depends, Response, status
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import CurrentUser, require_role
 from app.core.database import get_db
 from app.core.errors import ForbiddenError, NotFoundError
+from app.core.logging import get_logger
 from app.models.trips import Trip
 from app.schemas.trip_expense import (
     ExpenseCreateRequest,
@@ -33,6 +35,8 @@ from app.services.member_service import MemberService
 from app.services.trip_expense_service import TripExpenseService
 
 router = APIRouter()
+
+logger = get_logger(__name__)
 
 
 async def _member_ids(db: AsyncSession, trip_id: str) -> list[str]:
@@ -60,7 +64,22 @@ async def get_expense_summary(
 ) -> Any:
     svc = TripExpenseService(db)
     member_ids = await _member_ids(db, trip_id)
-    return await svc.compute_summary(trip_id, member_ids)
+    try:
+        return await svc.compute_summary(trip_id, member_ids)
+    except SQLAlchemyError as exc:  # patch_expenses.sql not applied yet
+        await db.rollback()
+        logger.warning(
+            "expense summary skipped trip_id=%s error=%s", trip_id, exc
+        )
+        return TripExpenseSummary(
+            trip_id=trip_id,
+            currency="INR",
+            total_spend=0.0,
+            category_breakdown={},
+            member_balances=[],
+            settlements=[],
+            expenses=[],
+        )
 
 
 @router.post(

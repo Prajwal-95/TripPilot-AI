@@ -172,17 +172,20 @@ class GroupPollService:
     async def set_activity_vote(
         self, *, trip_id: str, activity_id: str, user_id: str, vote: int
     ) -> dict:
+        # Query by the UNIQUE key (activity_id, user_id) — NOT trip_id — so an
+        # existing row is always found and we never blindly insert (which caused
+        # ``UniqueViolationError: activity_votes_activity_id_user_id_key``).
         existing = (
             await self.session.execute(
                 select(Vote).where(
-                    Vote.trip_id == trip_id,
                     Vote.activity_id == activity_id,
                     Vote.user_id == user_id,
                 )
             )
-        ).scalar_one_or_none()
+        ).scalars().first()
 
         if vote == 0:
+            # Explicit clear.
             if existing is not None:
                 await self.session.delete(existing)
                 await self.session.flush()
@@ -197,9 +200,15 @@ class GroupPollService:
                     value=vote,
                 )
             )
+            await self.session.flush()
+        elif existing.value == vote:
+            # Same value clicked again -> toggle off.
+            await self.session.delete(existing)
+            await self.session.flush()
         else:
+            # Different value -> update in place.
             existing.value = vote
-        await self.session.flush()
+            await self.session.flush()
         return await self.activity_vote_summary(trip_id, activity_id, user_id)
 
     async def activity_vote_summary(

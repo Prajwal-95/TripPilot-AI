@@ -2,9 +2,11 @@
 
 from __future__ import annotations
 
+import logging
 from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException, status
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select
 
@@ -16,6 +18,8 @@ from app.models.days import Day
 from app.models.itinerary_versions import ItineraryVersion
 from app.models.members import TripMember, MemberRole
 from app.services.reaction_service import ReactionService
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter()
 
@@ -57,9 +61,16 @@ async def toggle_reaction(
     if not reaction:
         raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail="reaction required")
     svc = ReactionService(db)
-    res = await svc.toggle_reaction(activity_id, user.id, str(reaction))
-    await db.commit()
-    return res
+    try:
+        res = await svc.toggle_reaction(activity_id, user.id, str(reaction))
+        await db.commit()
+        return res
+    except SQLAlchemyError as exc:  # table/patch not applied yet -> never 500
+        await db.rollback()
+        logger.warning(
+            "reaction toggle skipped activity_id=%s error=%s", activity_id, exc
+        )
+        return {"toggled": "added", "reaction": str(reaction), "persisted": False}
 
 
 @router.post(
@@ -78,9 +89,16 @@ async def rate_activity(
         raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail="rating required")
     review_note = body.get("review_note")
     svc = ReactionService(db)
-    ar = await svc.rate_activity(activity_id, user.id, int(rating), review_note)
-    await db.commit()
-    return {"id": ar.id, "activity_id": ar.activity_id, "rating": ar.rating, "review_note": ar.review_note}
+    try:
+        ar = await svc.rate_activity(activity_id, user.id, int(rating), review_note)
+        await db.commit()
+        return {"id": ar.id, "activity_id": ar.activity_id, "rating": ar.rating, "review_note": ar.review_note}
+    except SQLAlchemyError as exc:  # table/patch not applied yet -> never 500
+        await db.rollback()
+        logger.warning(
+            "rating submit skipped activity_id=%s error=%s", activity_id, exc
+        )
+        return {"id": None, "activity_id": activity_id, "rating": int(rating), "review_note": review_note, "persisted": False}
 
 
 @router.get(

@@ -62,6 +62,9 @@ export function TripWeatherCard({
 
   const cur = weather.current;
   const isPreview = weather.forecast_mode === 'seasonal_preview';
+  const forecastDays: NonNullable<LiveWeatherResponse['days']> = Array.isArray(weather.days)
+    ? weather.days
+    : [];
 
   return (
     <section className="glass-card rounded-2xl overflow-hidden">
@@ -112,10 +115,10 @@ export function TripWeatherCard({
         </p>
       ) : null}
 
-      {!isPreview && weather.days.length > 0 ? (
+      {!isPreview && forecastDays.length > 0 ? (
         <div className="border-t border-ink-100 px-2.5 py-2.5">
           <ul className="flex gap-1.5 overflow-x-auto pb-1 -mx-0.5 px-0.5">
-            {weather.days.map((d) => (
+            {forecastDays.map((d) => (
               <li
                 key={d.date}
                 className={`shrink-0 w-[68px] rounded-xl border px-1.5 py-2 text-center flex flex-col items-center gap-1 ${

@@ -111,7 +111,11 @@ export function TripTimingAdvisorDrawer({
       setApplied(false);
       try {
         const res = await api.analyzeTimingAdvisor(tripId, day);
-        setAnalysis(res);
+        setAnalysis({
+          ...(res as TimingAdvisorResponse),
+          stop_insights: Array.isArray(res?.stop_insights) ? res.stop_insights : [],
+          optimized_activities: Array.isArray(res?.optimized_activities) ? res.optimized_activities : [],
+        });
       } catch (err) {
         setError(err instanceof Error ? err.message : 'Failed to analyze timing');
       } finally {

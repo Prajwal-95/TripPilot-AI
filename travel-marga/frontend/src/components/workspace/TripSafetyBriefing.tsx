@@ -109,7 +109,13 @@ export function TripSafetyBriefing({ tripId, open, onClose }: TripSafetyBriefing
           tripId,
           choice === 'auto' ? null : choice
         );
-        setBriefing(res);
+        setBriefing({
+          ...(res as SafetyBriefingResponse),
+          common_scams: Array.isArray(res?.common_scams) ? res.common_scams : [],
+          cultural_etiquette: Array.isArray(res?.cultural_etiquette) ? res.cultural_etiquette : [],
+          transport_and_women_safety: Array.isArray(res?.transport_and_women_safety) ? res.transport_and_women_safety : [],
+          money_and_tipping: Array.isArray(res?.money_and_tipping) ? res.money_and_tipping : [],
+        });
       } catch (err) {
         setError(err instanceof Error ? err.message : 'Failed to generate safety guide');
       } finally {

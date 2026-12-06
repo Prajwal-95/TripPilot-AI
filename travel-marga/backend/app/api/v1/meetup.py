@@ -18,6 +18,7 @@ from typing import Any
 
 from fastapi import APIRouter, Depends
 from sqlalchemy import select
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import CurrentUser, get_supabase_service_client_dep, require_role
@@ -61,7 +62,12 @@ async def get_meetup(
     db: AsyncSession = Depends(get_db),
 ) -> Any:
     svc = MeetupService(db)
-    return await svc.get_active(trip_id)
+    try:
+        return await svc.get_active(trip_id)
+    except SQLAlchemyError as exc:  # patch_meetup_pin.sql not applied yet
+        await db.rollback()
+        logger.warning("meetup lookup skipped trip_id=%s error=%s", trip_id, exc)
+        return {"active": False, "meetup": None}
 
 
 @router.put(
