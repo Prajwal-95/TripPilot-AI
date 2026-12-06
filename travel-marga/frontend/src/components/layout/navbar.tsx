@@ -25,7 +25,7 @@ export function Navbar({ className = '' }: { className?: string }) {
   const navLinks = isAuthenticated
     ? [
         { href: '/dashboard', label: 'Dashboard', icon: <LayoutDashboard size={16} /> },
-        { href: '/community', label: 'Community', icon: <MessageCircle size={16} /> },
+        { href: '/community', label: 'World Chat', icon: <MessageCircle size={16} /> },
         { href: '/profile', label: 'Profile', icon: <User size={16} /> },
         { href: '/settings', label: 'Settings', icon: <Settings size={16} /> },
       ]

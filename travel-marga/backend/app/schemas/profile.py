@@ -11,7 +11,9 @@ class ProfileUpdateRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     display_name: str | None = Field(default=None, max_length=255)
-    avatar_url: str | None = Field(default=None, max_length=1000)
+    # Allow compressed data-URI avatars (data:image/...;base64,...) up to ~500 KB
+    # so canvas-resized images save without a 422 validation error.
+    avatar_url: str | None = Field(default=None, max_length=500_000)
     bio: str | None = Field(default=None, max_length=300)
     home_city: str | None = Field(default=None, max_length=255)
     gender: str | None = None

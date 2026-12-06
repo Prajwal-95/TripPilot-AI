@@ -328,10 +328,10 @@ export default function CommunityPage() {
           <div className="flex items-center justify-between gap-3">
             <div className="min-w-0">
               <h1 className="font-serif text-3xl sm:text-4xl font-bold tracking-tight text-white drop-shadow-sm inline-flex items-center gap-2">
-                <Users size={26} className="shrink-0" /> Community Hub
+                <Users size={26} className="shrink-0" /> World Chat
               </h1>
               <p className="mt-2 text-sm sm:text-base text-white/90">
-                Public travel lobby. Share trip invites, find co-travelers, and join trips.
+                Talk live with fellow travelers around the world. Share trip invites and find co-travelers.
               </p>
             </div>
             {user && (
@@ -358,6 +358,23 @@ export default function CommunityPage() {
       )}
 
       <div className="max-w-3xl w-full mx-auto px-6 py-8 flex-1">
+        {/* Live World Chat — prominent header + online indicator */}
+        <div className="mb-5 rounded-2xl border border-forest-100 bg-forest-50/60 px-5 py-4">
+          <div className="flex items-center justify-between gap-3">
+            <div className="min-w-0">
+              <h2 className="font-serif text-xl sm:text-2xl font-bold text-ink-900 inline-flex items-center gap-2">
+                <span aria-hidden="true">🌍</span> Global Traveler World Chat
+              </h2>
+              <p className="mt-1 text-sm text-ink-500">
+                Talk live with fellow travelers — share plans, ask questions, find your next adventure.
+              </p>
+            </div>
+            <span className="hidden sm:inline-flex items-center gap-1.5 shrink-0 rounded-full bg-white border border-forest-200 px-3 py-1 text-xs font-semibold text-forest-700">
+              <span className="w-2 h-2 rounded-full bg-forest-500 animate-pulse" /> Live
+            </span>
+          </div>
+        </div>
+
         {/* My Trip Groups quick-switcher */}
         {userTrips.length > 0 && (
           <div className="mb-4">

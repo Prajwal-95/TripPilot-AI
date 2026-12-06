@@ -116,6 +116,57 @@ async def test_put_me_updates_avatar_only(client: AsyncClient):
     assert res.json()["avatar_url"] == "https://cdn.example.com/avatar.jpg"
 
 
+@pytest.mark.asyncio
+async def test_put_me_data_uri_avatar_round_trips(client: AsyncClient):
+    """A compressed ``data:image/jpeg;base64,...`` avatar persists intact.
+
+    The JWT carries NO avatar (``current_user.avatar_url`` is ``None``), so the
+    stored ``traveler_profiles.avatar_url`` must win and be returned verbatim on
+    a subsequent GET — no truncation, no 422, no loss after navigating away.
+    """
+    _uid, headers = _token(email="datauri@example.com", display_name="Data URI User")
+    # A >1000-char base64 payload (larger than the old String(1000) cap).
+    base64_blob = "A" * 2048
+    data_uri = f"data:image/jpeg;base64,{base64_blob}"
+    assert len(data_uri) > 1000
+
+    # First read auto-creates the row with avatar_url = None (JWT has none).
+    first = await client.get("/api/v1/profiles/me", headers=headers)
+    assert first.status_code == 200, first.text
+    assert first.json()["avatar_url"] is None
+
+    put = await client.put(
+        "/api/v1/profiles/me",
+        json={"avatar_url": data_uri},
+        headers=headers,
+    )
+    assert put.status_code == 200, put.text
+    assert put.json()["avatar_url"] == data_uri
+
+    # A fresh GET (as happens after navigating away and back) returns it intact.
+    again = await client.get("/api/v1/profiles/me", headers=headers)
+    assert again.status_code == 200, again.text
+    assert again.json()["avatar_url"] == data_uri
+
+
+@pytest.mark.asyncio
+async def test_put_me_keeps_avatar_when_saving_other_fields(client: AsyncClient):
+    """Saving other fields must NOT overwrite an existing avatar with null."""
+    _uid, headers = _token(email="keepavatar@example.com", display_name="Keep Avatar")
+    data_uri = "data:image/webp;base64," + ("B" * 1500)
+    await client.put("/api/v1/profiles/me", json={"avatar_url": data_uri}, headers=headers)
+
+    # Save profile fields WITHOUT avatar_url (key omitted → exclude_unset).
+    res = await client.put(
+        "/api/v1/profiles/me",
+        json={"bio": "Updated bio", "home_city": "Paris, France"},
+        headers=headers,
+    )
+    assert res.status_code == 200, res.text
+    assert res.json()["avatar_url"] == data_uri
+    assert res.json()["bio"] == "Updated bio"
+
+
 # --------------------------------------------------------------------------- #
 # Graceful degradation — traveler_profiles missing → 200, never 500
 # --------------------------------------------------------------------------- #

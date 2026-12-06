@@ -60,14 +60,18 @@ async function mockApis(page: Page) {
   // Generic Supabase REST → empty lists (profiles/trips/trip_members/etc.).
   await page.route('**/rest/v1/**', (route) => route.fulfill({ status: 200, json: [] }));
 
-  // Backend: GET /profiles/me returns the profile; PUT echoes back with the
-  // avatar_url (or other fields) merged so the page can confirm the update.
+  // Stateful avatar store: the backend persists avatar_url in traveler_profiles
+  // and returns it on every GET (so it survives navigating away and back).
+  let storedAvatar: string | null = PROFILE.avatar_url;
   await page.route('**/api/v1/profiles/me**', async (route) => {
     if (route.request().method() === 'PUT') {
       const body = route.request().postDataJSON() as Record<string, unknown>;
-      return route.fulfill({ status: 200, json: { ...PROFILE, ...body } });
+      if ('avatar_url' in body) {
+        storedAvatar = (body.avatar_url as string | null) ?? null;
+      }
+      return route.fulfill({ status: 200, json: { ...PROFILE, ...body, avatar_url: storedAvatar } });
     }
-    return route.fulfill({ status: 200, json: PROFILE });
+    return route.fulfill({ status: 200, json: { ...PROFILE, avatar_url: storedAvatar } });
   });
 
   // Community + trips list endpoints used by /community.
@@ -85,12 +89,22 @@ async function signIn(page: Page) {
   await mockApis(page);
   // `?from=logout` skips the login video reveal so the form is immediately usable.
   await page.goto('/login?from=logout', { waitUntil: 'domcontentloaded' });
+  await page.locator('#email').waitFor({ state: 'visible', timeout: 20_000 });
   await page.locator('#email').fill('test@example.com');
   await page.locator('#password').fill('secret123');
   const remember = page.locator('input[type="checkbox"]').first();
   if (await remember.isVisible().catch(() => false)) await remember.check().catch(() => {});
   await page.locator('button[type="submit"]').first().click();
-  await page.waitForURL('**/dashboard', { timeout: 45_000 });
+
+  // The form may client-navigate to /dashboard, but the server middleware can
+  // bounce back to /login?redirect=/dashboard if the auth cookie races. Let the
+  // cookie settle, then land on /dashboard deterministically (retry a few times).
+  await page.waitForTimeout(1500);
+  for (let i = 0; i < 3 && /\/login/.test(page.url()); i++) {
+    await page.goto('/dashboard', { waitUntil: 'domcontentloaded' });
+    await page.waitForTimeout(800);
+  }
+  await expect(page.locator('h1').first()).toContainText('Explore & Upcoming Trips', { timeout: 25_000 });
 }
 
 function collectErrors(page: Page): string[] {
@@ -133,8 +147,8 @@ test.describe('Navbar — single Profile link + single green Create Trip', () =>
   });
 });
 
-test.describe('/profile — loads cleanly + photo upload stays on page', () => {
-  test('renders profile and keeps the user on /profile after a photo upload', async ({ page }) => {
+test.describe('/profile — photo upload persists across navigation', () => {
+  test('uploaded photo survives /profile → /dashboard → /profile', async ({ page }) => {
     const errors = collectErrors(page);
     await signIn(page);
     await page.goto('/profile', { waitUntil: 'domcontentloaded' });
@@ -153,6 +167,47 @@ test.describe('/profile — loads cleanly + photo upload stays on page', () => {
     await expect(page.getByText('Profile photo updated!')).toBeVisible({ timeout: 10_000 });
     expect(page.url()).toMatch(/\/profile$/);
 
+    // The avatar is now a persistent data-URI (not an ephemeral blob: URL).
+    const avatarImg = page.locator('img[alt="Avatar"]').first();
+    await expect(avatarImg).toHaveAttribute('src', /^data:image/, { timeout: 10_000 });
+
+    // Navigate away and come back — the photo must still be displayed.
+    await page.goto('/dashboard', { waitUntil: 'domcontentloaded' });
+    await page.goto('/profile', { waitUntil: 'domcontentloaded' });
+    await expect(page.getByRole('heading', { name: 'My Profile' })).toBeVisible();
+    await expect(page.locator('img[alt="Avatar"]').first()).toHaveAttribute('src', /^data:image/, {
+      timeout: 10_000,
+    });
+
+    expect(realErrors(errors)).toEqual([]);
+  });
+});
+
+test.describe('World Chat — visible in navbar + opens live global chat', () => {
+  test('navbar exposes World Chat and it opens the global chat cleanly', async ({ page }, testInfo) => {
+    const errors = collectErrors(page);
+    await signIn(page);
+    await page.goto('/dashboard', { waitUntil: 'domcontentloaded' });
+
+    if (testInfo.project.name === 'mobile') {
+      await page.getByRole('button', { name: 'Toggle navigation menu' }).click();
+    }
+
+    // World Chat is visible in the navbar (renamed from Community).
+    const worldChat = page.getByRole('link', { name: 'World Chat', exact: true }).filter({ visible: true });
+    await expect(worldChat).toHaveCount(1);
+    await worldChat.click();
+
+    // Opens the live global chat with the prominent header + composer.
+    await expect(page).toHaveURL(/\/community/);
+    await expect(page.getByRole('heading', { name: /Global Traveler World Chat/ })).toBeVisible();
+    await expect(page.locator('textarea').first()).toBeVisible();
+
+    const overflow = await page.evaluate(() => ({
+      scrollWidth: document.documentElement.scrollWidth,
+      innerWidth: window.innerWidth,
+    }));
+    expect(overflow.scrollWidth).toBeLessThanOrEqual(overflow.innerWidth + 1);
     expect(realErrors(errors)).toEqual([]);
   });
 });

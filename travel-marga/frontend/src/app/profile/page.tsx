@@ -4,7 +4,6 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '@/context/auth-context';
 import { api } from '@/lib/api-client';
-import { uploadMedia } from '@/lib/services/upload-service';
 import { Navbar } from '@/components/layout/navbar';
 import type { TravelerProfile } from '@/types/api';
 import {
@@ -59,6 +58,41 @@ function initials(name: string): string {
       .join('')
       .toUpperCase() || '?'
   );
+}
+
+/**
+ * Resize + compress an uploaded image on an HTML canvas so it can be persisted
+ * as a compact ``data:image/jpeg;base64,...`` data-URI (~25-45 KB). A data-URI
+ * survives navigation (unlike an ephemeral ``blob:`` object URL), so the avatar
+ * is still there when the user leaves /profile and comes back.
+ */
+async function compressImage(file: File, max = 256, quality = 0.82): Promise<string> {
+  const dataUrl = await new Promise<string>((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result as string);
+    reader.onerror = () => reject(reader.error ?? new Error('read failed'));
+    reader.readAsDataURL(file);
+  });
+  const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+    const el = new Image();
+    el.onload = () => resolve(el);
+    el.onerror = () => reject(new Error('decode failed'));
+    el.src = dataUrl;
+  });
+  const longest = Math.max(img.width, img.height) || 1;
+  const scale = Math.min(1, max / longest);
+  const w = Math.max(1, Math.round(img.width * scale));
+  const h = Math.max(1, Math.round(img.height * scale));
+  const canvas = document.createElement('canvas');
+  canvas.width = w;
+  canvas.height = h;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return dataUrl;
+  // White background so transparent PNGs don't turn black as JPEG.
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(0, 0, w, h);
+  ctx.drawImage(img, 0, 0, w, h);
+  return canvas.toDataURL('image/jpeg', quality);
 }
 
 export default function ProfilePage() {
@@ -146,15 +180,28 @@ export default function ProfilePage() {
       setUploading(true);
       setBanner(null);
       try {
-        const { url } = await uploadMedia(file);
-        setAvatarPreview(url); // instant preview
+        // Compress on a canvas → persistent data-URI (survives navigation).
+        const dataUrl = await compressImage(file);
+        setAvatarPreview(dataUrl); // instant preview
         // Persist via PUT /api/v1/profiles/me and stay on /profile.
-        const updated = await api.updateMyTravelerProfile({ avatar_url: url });
+        const updated = await api.updateMyTravelerProfile({ avatar_url: dataUrl });
         setProfile(updated);
+        setAvatarPreview(updated.avatar_url ?? dataUrl);
+        // Keep cached auth/profile state in sync so other surfaces see it too.
+        if (typeof window !== 'undefined') {
+          try {
+            const current = JSON.parse(localStorage.getItem('travel-marga_user') || '{}');
+            localStorage.setItem(
+              'travel-marga_user',
+              JSON.stringify({ ...current, avatar_url: updated.avatar_url ?? dataUrl }),
+            );
+          } catch {
+            /* storage unavailable — non-fatal */
+          }
+        }
         showBanner('success', 'Profile photo updated!');
       } catch (err) {
         console.error('Avatar upload failed:', err);
-        setAvatarPreview(URL.createObjectURL(file));
         showBanner('error', 'Could not upload your photo. Please try again.');
       } finally {
         setUploading(false);
@@ -185,6 +232,10 @@ export default function ProfilePage() {
     try {
       const updated = await api.updateMyTravelerProfile({
         display_name: displayName.trim() || undefined,
+        // Include the current avatar so Save never overwrites it with null/"".
+        // ``undefined`` is dropped by JSON.stringify → exclude_unset keeps the
+        // stored value untouched when there is no photo.
+        avatar_url: avatarPreview || undefined,
         bio: bio.trim() || null,
         home_city: homeCity.trim() || null,
         gender: gender || null,
@@ -194,6 +245,7 @@ export default function ProfilePage() {
         emergency_contact_phone: emergencyPhone.trim() || null,
       });
       setProfile(updated);
+      if (updated.avatar_url) setAvatarPreview(updated.avatar_url);
       showBanner('success', 'Profile saved successfully.');
     } catch (err) {
       console.error('Save failed:', err);
@@ -201,7 +253,7 @@ export default function ProfilePage() {
     } finally {
       setSaving(false);
     }
-  }, [displayName, bio, homeCity, gender, styles, languages, emergencyName, emergencyPhone, showBanner]);
+  }, [displayName, avatarPreview, bio, homeCity, gender, styles, languages, emergencyName, emergencyPhone, showBanner]);
 
   if (!isReady || isLoading) {
     return (

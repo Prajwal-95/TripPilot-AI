@@ -13,7 +13,10 @@ class TravelerProfile(Base):
 
     user_id: Mapped[str] = id_column()
     display_name: Mapped[str] = mapped_column(String(255), nullable=False)
-    avatar_url: Mapped[str | None] = mapped_column(String(1000), nullable=True)
+    # avatar_url holds either a remote URL or a compressed ``data:image/...``
+    # data-URI (canvas-resized JPEG/WebP, ~25-45 KB). Use TEXT so large base64
+    # payloads persist in Postgres without truncation.
+    avatar_url: Mapped[str | None] = mapped_column(Text, nullable=True)
     bio: Mapped[str | None] = mapped_column(Text, nullable=True)
     home_city: Mapped[str | None] = mapped_column(String(255), nullable=True)
     gender: Mapped[str | None] = mapped_column(String(32), nullable=True)
