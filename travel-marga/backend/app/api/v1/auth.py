@@ -57,11 +57,16 @@ async def me(
         return profile_resp.data
 
     # Profile doesn't exist in Supabase (e.g. local-registered user).
-    # Fall back to the SQLAlchemy users table.
+    # Fall back to the SQLAlchemy users table — but the live Supabase DB has
+    # NO public.users table, so swallow SQLAlchemyError and degrade gracefully.
+    from sqlalchemy.exc import SQLAlchemyError
     from sqlalchemy import select as _select
 
-    result = await db.execute(_select(User).where(User.id == user["id"]))
-    db_user = result.scalar_one_or_none()
+    try:
+        result = await db.execute(_select(User).where(User.id == user["id"]))
+        db_user = result.scalar_one_or_none()
+    except SQLAlchemyError:
+        db_user = None
     if db_user:
         return {
             "id": db_user.id,

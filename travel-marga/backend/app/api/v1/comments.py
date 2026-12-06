@@ -7,10 +7,10 @@ from typing import Any
 from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.api.deps import get_current_user, require_role
+from app.api.deps import CurrentUser, get_current_user, require_role
 from app.core.database import get_db
+from app.core.identity import display_name_map
 from app.models.members import MemberRole
-from app.models.users import User
 from app.schemas.comment import (
     CommentCreateRequest,
     CommentResponse,
@@ -23,8 +23,23 @@ from app.services.comment_service import CommentService
 router = APIRouter()
 
 
-def _user_dict(u: User) -> dict[str, Any]:
-    return {"id": u.id, "email": u.email, "display_name": u.display_name, "avatar_url": u.avatar_url}
+def _user_dict(u: Any) -> dict[str, Any]:
+    """Build a public user dict from a JWT payload / mapping (never the DB)."""
+    if u is None:
+        return None
+    if isinstance(u, dict):
+        return {
+            "id": u.get("id") or u.get("user_id"),
+            "email": u.get("email"),
+            "display_name": u.get("display_name"),
+            "avatar_url": u.get("avatar_url"),
+        }
+    return {
+        "id": getattr(u, "id", None),
+        "email": getattr(u, "email", None),
+        "display_name": getattr(u, "display_name", None),
+        "avatar_url": getattr(u, "avatar_url", None),
+    }
 
 
 def _format_comment(c: Any, user: dict[str, Any] | None = None) -> dict[str, Any]:
@@ -51,7 +66,7 @@ def _format_comment(c: Any, user: dict[str, Any] | None = None) -> dict[str, Any
 async def create_comment(
     trip_id: str,
     body: CommentCreateRequest,
-    user: User = Depends(get_current_user),
+    user: CurrentUser = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ) -> Any:
     svc = CommentService(db)
@@ -80,10 +95,12 @@ async def list_comments(
 ) -> Any:
     svc = CommentService(db)
     comments, _ = await svc.list_comments(trip_id, target_type, target_id)
+    # Best-effort display-name enrichment (never queries public.users).
+    name_map = await display_name_map(db, None, [c.user_id for c in comments])
     out = []
     for c in comments:
-        u = await db.get(User, c.user_id)
-        out.append(_format_comment(c, _user_dict(u) if u else None))
+        user = {"id": c.user_id, "display_name": name_map.get(c.user_id)} if c.user_id else None
+        out.append(_format_comment(c, user))
     return out
 
 
@@ -97,7 +114,7 @@ async def list_comments(
 async def delete_comment(
     trip_id: str,
     comment_id: str,
-    user: User = Depends(get_current_user),
+    user: CurrentUser = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ) -> Response:
     svc = CommentService(db)
@@ -128,7 +145,7 @@ async def delete_comment(
 async def toggle_reaction(
     trip_id: str,
     body: ReactionToggleRequest,
-    user: User = Depends(get_current_user),
+    user: CurrentUser = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ) -> Any:
     svc = CommentService(db)

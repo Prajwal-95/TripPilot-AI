@@ -20,6 +20,7 @@ from typing import Any
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.identity import display_name_map
 from app.core.logging import get_logger
 from app.integrations.llm import get_llm_provider
 from app.models.activities import Activity
@@ -27,7 +28,6 @@ from app.models.days import Day
 from app.models.itinerary_versions import ItineraryVersion
 from app.models.members import TripMember
 from app.models.trips import Trip
-from app.models.users import User
 
 logger = get_logger(__name__)
 
@@ -135,12 +135,12 @@ async def _load_context(session: AsyncSession, trip: Trip) -> dict[str, Any]:
 
     member_rows = (
         await session.execute(
-            select(User.display_name)
-            .join(TripMember, TripMember.user_id == User.id)
-            .where(TripMember.trip_id == trip.id)
+            select(TripMember.user_id).where(TripMember.trip_id == trip.id)
         )
     ).all()
-    members = [name for (name,) in member_rows if name]
+    member_ids = [uid for (uid,) in member_rows if uid]
+    name_map = await display_name_map(session, None, member_ids)
+    members = [name_map.get(uid, uid) for uid in member_ids]
 
     return {
         "title": trip.title,

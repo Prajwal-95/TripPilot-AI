@@ -16,11 +16,11 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.errors import ForbiddenError, NotFoundError, ValidationError
+from app.core.identity import resolve_identity
 from app.core.logging import get_logger
 from app.integrations.llm import get_llm_provider
 from app.models.trips import Trip
 from app.models.trip_packing_items import TripPackingItem
-from app.models.users import User
 from app.services.itinerary_service import ItineraryService
 
 logger = get_logger(__name__)
@@ -43,14 +43,11 @@ class TripPackingService:
         return item
 
     async def _display_name(self, user_id: str) -> str:
-        row = (
-            await self.session.execute(
-                select(User.display_name, User.email).where(User.id == user_id)
-            )
-        ).first()
-        if row is None:
-            return user_id
-        return row[0] or (row[1].split("@")[0] if row[1] else user_id)
+        # Best-effort: JWT metadata isn't available this deep in the service, so
+        # enrich from traveler_profiles and fall back to the id. Never queries
+        # the non-existent public.users table.
+        name, _email = await resolve_identity(self.session, None, user_id)
+        return name
 
     async def list_items(self, trip_id: str, current_user_id: str) -> dict[str, list[dict]]:
         result = await self.session.execute(

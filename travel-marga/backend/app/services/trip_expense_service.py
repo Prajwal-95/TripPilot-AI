@@ -18,10 +18,10 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.errors import NotFoundError, ValidationError
+from app.core.identity import display_name_map
 from app.models.expense_splits import ExpenseSplit  # noqa: F401  (legacy, unused)
 from app.models.trip_expense_splits import TripExpenseSplit
 from app.models.trip_expenses import TripExpense
-from app.models.users import User
 
 _CENT = Decimal("0.01")
 
@@ -198,15 +198,8 @@ class TripExpenseService:
     # Balance + settlement computation
     # ------------------------------------------------------------------ #
     async def _resolve_names(self, user_ids: set[str]) -> dict[str, str]:
-        names: dict[str, str] = {}
-        if not user_ids:
-            return names
-        result = await self.session.execute(
-            select(User.id, User.display_name, User.email).where(User.id.in_(list(user_ids)))
-        )
-        for row in result.all():
-            names[row[0]] = row[1] or (row[2].split("@")[0] if row[2] else row[0])
-        return names
+        # Best-effort traveler_profiles enrichment (never queries public.users).
+        return await display_name_map(self.session, None, list(user_ids))
 
     async def display_name(self, user_id: str) -> str:
         """Resolve a single user's display name (id/email-prefix fallback)."""

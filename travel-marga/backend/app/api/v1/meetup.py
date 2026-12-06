@@ -17,16 +17,15 @@ from __future__ import annotations
 from typing import Any
 
 from fastapi import APIRouter, Depends
-from sqlalchemy import select
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import CurrentUser, get_supabase_service_client_dep, require_role
 from app.core.database import get_db
+from app.core.identity import resolve_identity
 from app.core.logging import get_logger
 from app.core.supabase import run_supabase
 from app.models.trips import Trip
-from app.models.users import User
 from app.schemas.live_safety import MeetupPinRequest
 from app.services.meetup_service import (
     MeetupService,
@@ -38,17 +37,6 @@ from app.services.meetup_service import (
 logger = get_logger(__name__)
 
 router = APIRouter()
-
-
-async def _display_name(db: AsyncSession, user_id: str) -> str:
-    row = (
-        await db.execute(
-            select(User.display_name, User.email).where(User.id == user_id)
-        )
-    ).first()
-    if row is None:
-        return user_id
-    return row[0] or (row[1].split("@")[0] if row[1] else user_id)
 
 
 @router.get(
@@ -90,7 +78,9 @@ async def put_meetup(
         raise NotFoundError("Trip not found")
 
     user_id = editor["user_id"]
-    user_name = await _display_name(db, user_id)
+    # Resolve display name / email from the JWT (current_user) with a best-effort
+    # traveler_profiles enrichment — never queries the non-existent public.users.
+    user_name, _user_email = await resolve_identity(db, editor, user_id)
     meet_at = resolve_meet_at(body.meet_at_iso, body.minutes_from_now)
 
     svc = MeetupService(db)

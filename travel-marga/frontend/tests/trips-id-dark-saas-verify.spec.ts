@@ -98,6 +98,22 @@ const WEATHER = {
   source: 'open-meteo',
 };
 
+const MEETUP = {
+  active: true,
+  meetup: {
+    trip_id: TRIP_ID,
+    place_name: 'railway station belagavi',
+    landmark_note: 'Near the main entrance clock tower',
+    lat: null,
+    lng: null,
+    meet_at: new Date(nowSec * 1000 + 45 * 60 * 1000).toISOString(),
+    pinned_by_id: 'u_test',
+    pinned_by_name: 'Test Traveler',
+    is_active: true,
+    updated_at: new Date(nowSec * 1000).toISOString(),
+  },
+};
+
 async function mockApis(page: Page) {
   // Abort the intro video so the login form reveals immediately (otherwise it
   // stays hidden until the ~long video nearly finishes).
@@ -111,6 +127,14 @@ async function mockApis(page: Page) {
   await page.route(`${API}/activity-votes`, (route) => route.fulfill({ status: 200, json: [] }));
   await page.route(`${API}/applications`, (route) => route.fulfill({ status: 200, json: [] }));
   await page.route(`${API}/live-weather`, (route) => route.fulfill({ status: 200, json: WEATHER }));
+  // Meetup pin (GET returns the saved pin; PUT echoes it back so the hero card
+  // renders the persisted "railway station belagavi" and survives a reload).
+  await page.route(`${API}/meetup`, (route) => {
+    if (route.request().method() === 'PUT') {
+      return route.fulfill({ status: 200, json: MEETUP });
+    }
+    return route.fulfill({ status: 200, json: MEETUP });
+  });
 }
 
 async function openTrip(page: Page) {
@@ -264,6 +288,31 @@ for (const vp of [
 
       await page.screenshot({ path: `output/playwright/trips-id-light-${vp.name}.png`, fullPage: true });
       void testInfo;
+    });
+
+    test('saved meetup point renders in the hero card and persists across reload', async ({ page }) => {
+      test.setTimeout(90_000);
+      const errors: string[] = [];
+      page.on('console', (msg) => { if (msg.type() === 'error') errors.push(msg.text()); });
+      page.on('pageerror', (err) => errors.push(err.message));
+
+      await openTrip(page);
+
+      // Hero meetup card shows the persisted place name.
+      const hero = page.locator('text=Pre-Trip Meetup Point').first();
+      await expect(hero).toBeVisible({ timeout: 20_000 });
+      await expect(page.getByText('railway station belagavi').first()).toBeVisible({ timeout: 20_000 });
+
+      // Reload → the saved meetup point persists (GET returns the same pin).
+      await page.reload({ waitUntil: 'networkidle' });
+      await expect(page.locator('main')).toBeVisible({ timeout: 20_000 });
+      await expect(page.getByText('railway station belagavi').first()).toBeVisible({ timeout: 20_000 });
+
+      // Zero console errors (ignore expected network noise from mocked hosts).
+      const realErrors = errors.filter(
+        (e) => !/Failed to load resource|net::ERR|images\.unsplash\.com|localhost:8000|WebSocket|realtime/i.test(e),
+      );
+      expect(realErrors).toEqual([]);
     });
   });
 }

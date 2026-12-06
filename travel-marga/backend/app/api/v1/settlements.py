@@ -9,8 +9,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import get_current_user, require_role
 from app.core.database import get_db
+from app.core.identity import display_name_map
 from app.models.members import MemberRole
-from app.models.users import User
 from app.services.receipt_ocr_service import ReceiptOCRService
 from app.services.settlement_service import SettlementService
 
@@ -60,19 +60,21 @@ async def ocr_parse_receipt(
 )
 async def get_upi_uris(
     trip_id: str,
-    user: User = Depends(get_current_user),
+    user: Any = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ) -> Any:
     settlement_svc = SettlementService(db)
     result = await settlement_svc.compute(trip_id)
     transfers = result.get("transfers", [])
 
-    # Enrich transfers with UPI URIs if creditor has UPI ID
+    # Best-effort name enrichment (never queries public.users). The live
+    # Supabase DB has no public.users table, so UPI ids are unavailable here;
+    # we degrade gracefully to a name + no deep link.
+    name_map = await display_name_map(db, user, [t["to_user_id"] for t in transfers])
     enriched = []
     for t in transfers:
-        creditor = await db.get(User, t["to_user_id"])
-        upi_id = creditor.upi_id if creditor else None
-        payee_name = creditor.display_name if creditor else "Travel Marga User"
+        payee_name = name_map.get(t["to_user_id"], "Travel Marga User")
+        upi_id = None
         uri = (
             settlement_svc.generate_upi_uri(upi_id, payee_name, t["amount_minor"], f"Trip settlement #{trip_id[:8]}")
             if upi_id

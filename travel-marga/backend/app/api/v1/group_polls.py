@@ -19,15 +19,14 @@ from __future__ import annotations
 from typing import Any
 
 from fastapi import APIRouter, Depends
-from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import CurrentUser, get_supabase_service_client_dep, require_role
 from app.core.database import get_db
 from app.core.errors import NotFoundError
+from app.core.identity import resolve_identity
 from app.core.logging import get_logger
 from app.core.supabase import run_supabase
-from app.models.users import User
 from app.schemas.group_poll import (
     ActivityVoteRequest,
     PollCreateRequest,
@@ -38,17 +37,6 @@ from app.services.group_poll_service import GroupPollService
 logger = get_logger(__name__)
 
 router = APIRouter()
-
-
-async def _display_name(db: AsyncSession, user_id: str) -> str:
-    row = (
-        await db.execute(
-            select(User.display_name, User.email).where(User.id == user_id)
-        )
-    ).first()
-    if row is None:
-        return user_id
-    return row[0] or (row[1].split("@")[0] if row[1] else user_id)
 
 
 @router.get(
@@ -80,7 +68,7 @@ async def create_poll(
 ) -> Any:
     svc = GroupPollService(db)
     creator_id = member["user_id"]
-    creator_name = await _display_name(db, creator_id)
+    creator_name, _ = await resolve_identity(db, member, creator_id)
 
     poll = await svc.create_poll(
         trip_id,
@@ -124,7 +112,7 @@ async def vote(
 ) -> Any:
     svc = GroupPollService(db)
     user_id = member["user_id"]
-    user_name = await _display_name(db, user_id)
+    user_name, _ = await resolve_identity(db, member, user_id)
     result = await svc.cast_vote(
         poll_id=poll_id,
         option_id=body.option_id,

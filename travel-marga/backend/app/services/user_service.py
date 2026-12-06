@@ -5,20 +5,32 @@ from __future__ import annotations
 from datetime import UTC, datetime
 
 from sqlalchemy import func, select
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.errors import NotFoundError
+from app.core.logging import get_logger
 from app.models.join_request import JoinRequest, JoinRequestStatus
 from app.models.members import TripMember
 from app.models.users import User
+
+logger = get_logger(__name__)
 
 
 class UserService:
     def __init__(self, session: AsyncSession) -> None:
         self.session = session
 
-    async def get_by_id(self, user_id: str) -> User:
-        user = await self.session.get(User, user_id)
+    async def get_by_id(self, user_id: str) -> User | None:
+        # The live Supabase DB has NO public.users table; swallow SQLAlchemyError
+        # so account endpoints degrade gracefully instead of crashing with
+        # ``relation "users" does not exist``. A genuinely missing user (table
+        # present) still raises NotFoundError to preserve existing semantics.
+        try:
+            user = await self.session.get(User, user_id)
+        except SQLAlchemyError as exc:
+            logger.debug("users lookup skipped user_id=%s error=%s", user_id, exc)
+            return None
         if user is None:
             raise NotFoundError("User not found")
         return user

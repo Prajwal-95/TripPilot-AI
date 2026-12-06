@@ -32,6 +32,7 @@ from typing import Any
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.identity import display_name_map
 from app.core.logging import get_logger
 from app.models.activities import Activity
 from app.models.days import Day
@@ -40,7 +41,6 @@ from app.models.members import TripMember
 from app.models.trip_meetup_pins import TripMeetupPin
 from app.models.trip_packing_items import TripPackingItem
 from app.models.trips import Trip
-from app.models.users import User
 from app.services.live_safety_service import emergency_info
 
 logger = get_logger(__name__)
@@ -109,38 +109,31 @@ def _priority_badge(priority: str | None) -> str:
 # --------------------------------------------------------------------------- #
 async def _load_roster(db: AsyncSession, trip: Trip) -> list[dict[str, str]]:
     """Return the approved member roster (owner first), display names + roles."""
-    rows = list(
+    member_rows = list(
         (
             await db.execute(
-                select(TripMember, User)
-                .join(User, User.id == TripMember.user_id, isouter=True)
-                .where(TripMember.trip_id == trip.id)
+                select(TripMember).where(TripMember.trip_id == trip.id)
             )
-        ).all()
+        ).scalars().all()
     )
+
+    member_ids = [trip.owner_id] + [m.user_id for m in member_rows]
+    name_map = await display_name_map(db, None, member_ids)
 
     roster: dict[str, dict[str, str]] = {}
 
-    def _name(user: User | None, user_id: str) -> str:
-        if user is None:
-            return user_id
-        return user.display_name or (user.email.split("@")[0] if user.email else user_id)
-
     # Owner is always shown first, even if not present in trip_members.
-    owner_row = (
-        await db.execute(select(User).where(User.id == trip.owner_id))
-    ).scalar_one_or_none()
     roster[trip.owner_id] = {
         "user_id": trip.owner_id,
-        "name": _name(owner_row, trip.owner_id),
+        "name": name_map.get(trip.owner_id, trip.owner_id),
         "role": "owner",
     }
 
-    for member, user in rows:
+    for member in member_rows:
         role_value = member.role.value if hasattr(member.role, "value") else str(member.role)
         roster[member.user_id] = {
             "user_id": member.user_id,
-            "name": _name(user, member.user_id),
+            "name": name_map.get(member.user_id, member.user_id),
             "role": role_value,
         }
 

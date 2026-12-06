@@ -15,15 +15,14 @@ from __future__ import annotations
 from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException, status
-from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import CurrentUser, get_supabase_service_client_dep, require_role
 from app.core.database import get_db
+from app.core.identity import resolve_identity
 from app.core.logging import get_logger
 from app.core.supabase import run_supabase
 from app.models.trips import Trip
-from app.models.users import User
 from app.schemas.live_safety import (
     ApplyReorganizationRequest,
     CabCardRequest,
@@ -36,17 +35,6 @@ from app.services.live_safety_service import LiveSafetyService, announcement_tex
 logger = get_logger(__name__)
 
 router = APIRouter()
-
-
-async def _display_name(db: AsyncSession, user_id: str) -> str:
-    row = (
-        await db.execute(
-            select(User.display_name, User.email).where(User.id == user_id)
-        )
-    ).first()
-    if row is None:
-        return user_id
-    return row[0] or (row[1].split("@")[0] if row[1] else user_id)
 
 
 async def _destination(db: AsyncSession, trip_id: str) -> str:
@@ -84,7 +72,7 @@ async def post_checkin(
 ) -> Any:
     svc = LiveSafetyService(db)
     user_id = member["user_id"]
-    user_name = await _display_name(db, user_id)
+    user_name, _ = await resolve_identity(db, member, user_id)
 
     checkin = await svc.record_checkin(
         trip_id,
@@ -151,7 +139,7 @@ async def location_ping(
 ) -> Any:
     svc = LiveSafetyService(db)
     user_id = member["user_id"]
-    user_name = await _display_name(db, user_id)
+    user_name, _ = await resolve_identity(db, member, user_id)
     result = await svc.location_ping(
         trip_id,
         user_id=user_id,

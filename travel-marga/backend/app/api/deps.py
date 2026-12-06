@@ -236,6 +236,20 @@ def require_role(min_role: str) -> Callable[..., Any]:
 
         user_id = user["id"]
 
+        # Carry the caller's identity (email / display_name / avatar /
+        # user_metadata) into the role-scoped payload so downstream endpoints can
+        # read it directly instead of querying the (non-existent) public.users
+        # table. ``user`` here is the full payload from ``get_current_user``.
+        identity_keys = ("email", "display_name", "avatar_url", "user_metadata")
+
+        def _scoped(role_value: str) -> CurrentUser:
+            scoped = CurrentUser(role=role_value, trip_id=trip_id, user_id=user_id)
+            for key in identity_keys:
+                value = user.get(key)
+                if value is not None:
+                    scoped[key] = value
+            return scoped
+
         # --- Primary: SQLAlchemy (matches the routes that use get_db) --------
         trip = await db.get(Trip, trip_id)
         if trip is not None:
@@ -246,7 +260,7 @@ def require_role(min_role: str) -> Callable[..., Any]:
                 )
             # Owner bypasses role check.
             if trip.owner_id == user_id:
-                return CurrentUser(role="owner", trip_id=trip_id, user_id=user_id)
+                return _scoped("owner")
 
             member = (
                 await db.execute(
@@ -268,7 +282,7 @@ def require_role(min_role: str) -> Callable[..., Any]:
                     status_code=status.HTTP_403_FORBIDDEN,
                     detail=f"Requires role '{min_role}', you are '{role_value}'",
                 )
-            return CurrentUser(role=role_value, trip_id=trip_id, user_id=user_id)
+            return _scoped(role_value)
 
         # --- Fallback: Supabase (trips created via Supabase-backed routes) ---
         if supabase is not None:
@@ -278,7 +292,7 @@ def require_role(min_role: str) -> Callable[..., Any]:
             trip_data = trip_resp.data if trip_resp else None
             if trip_data and not trip_data.get("deleted_at"):
                 if trip_data["owner_id"] == user_id:
-                    return CurrentUser(role="owner", trip_id=trip_id, user_id=user_id)
+                    return _scoped("owner")
                 member_resp = await run_supabase(
                     lambda: supabase.from_("trip_members").select("role, user_id").eq("trip_id", trip_id).eq("user_id", user_id).maybe_single().execute()
                 )
@@ -291,7 +305,7 @@ def require_role(min_role: str) -> Callable[..., Any]:
                             status_code=status.HTTP_403_FORBIDDEN,
                             detail=f"Requires role '{min_role}', you are '{role_value}'",
                         )
-                    return CurrentUser(role=role_value, trip_id=trip_id, user_id=user_id)
+                    return _scoped(role_value)
 
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,

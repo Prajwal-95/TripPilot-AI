@@ -8,11 +8,11 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.errors import NotFoundError
+from app.core.identity import display_name_map
 from app.models.emergency_directory import EmergencyDirectory
 from app.models.members import TripMember
 from app.models.member_safety_profile import MemberSafetyProfile
 from app.models.trips import Trip
-from app.models.users import User
 from app.schemas.emergency import (
     EmergencyDirectoryUpdate,
     SafetyProfileCreateUpdate,
@@ -163,25 +163,21 @@ class EmergencyService:
         )
         profiles = list(result.scalars().all())
 
-        user_map: dict[str, User] = {}
+        name_map: dict[str, str] = {}
         if profiles:
             user_ids = list({p.user_id for p in profiles})
-            users_result = await self.session.execute(
-                select(User).where(User.id.in_(user_ids))
-            )
-            user_map = {u.id: u for u in users_result.scalars().all()}
+            name_map = await display_name_map(self.session, None, user_ids)
 
         cards: list[dict[str, Any]] = []
         for p in profiles:
             if not is_owner and p.user_id != caller_id and not p.is_shared_with_group:
                 continue
-            user = user_map.get(p.user_id)
             cards.append(
                 {
                     "id": p.id,
                     "trip_id": p.trip_id,
                     "user_id": p.user_id,
-                    "display_name": user.display_name if user else None,
+                    "display_name": name_map.get(p.user_id),
                     "blood_type": p.blood_type,
                     "allergies": p.allergies,
                     "medications": p.medications,

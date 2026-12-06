@@ -41,7 +41,7 @@ async def _setup_trip_with_members(session: AsyncSession, owner_id: str):
     session.add(trip)
     await session.flush()
     session.add(TripMember(trip_id=trip.id, user_id=owner_id, role="owner"))
-    session.add(TripMember(trip_id=trip.id, user_id="other-user", role="viewer"))
+    session.add(TripMember(trip_id=trip.id, user_id="99999999-9999-9999-9999-999999999999", role="viewer"))
     await session.commit()
     return trip
 

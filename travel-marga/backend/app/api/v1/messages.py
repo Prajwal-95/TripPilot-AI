@@ -7,11 +7,11 @@ from typing import Any
 from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.api.deps import get_current_user, require_role
+from app.api.deps import CurrentUser, get_current_user, require_role
 from app.core.database import get_db
+from app.core.identity import display_name_map
 from app.models.members import MemberRole
 from app.models.messages import Message
-from app.models.users import User
 from app.schemas.message import (
     MessageCreateRequest,
     MessageResponse,
@@ -36,12 +36,22 @@ def _format_message(m: Message, user: dict[str, Any] | None = None, reply_count:
     }
 
 
-def _user_dict(u: User) -> dict[str, Any]:
+def _user_dict(u: Any) -> dict[str, Any]:
+    """Build a public user dict from a JWT payload / mapping (never the DB)."""
+    if u is None:
+        return None
+    if isinstance(u, dict):
+        return {
+            "id": u.get("id") or u.get("user_id"),
+            "email": u.get("email"),
+            "display_name": u.get("display_name"),
+            "avatar_url": u.get("avatar_url"),
+        }
     return {
-        "id": u.id,
-        "email": u.email,
-        "display_name": u.display_name,
-        "avatar_url": u.avatar_url,
+        "id": getattr(u, "id", None),
+        "email": getattr(u, "email", None),
+        "display_name": getattr(u, "display_name", None),
+        "avatar_url": getattr(u, "avatar_url", None),
     }
 
 
@@ -55,7 +65,7 @@ def _user_dict(u: User) -> dict[str, Any]:
 async def post_message(
     trip_id: str,
     body: MessageCreateRequest,
-    user: User = Depends(get_current_user),
+    user: CurrentUser = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ) -> Any:
     svc = MessageService(db)
@@ -84,11 +94,13 @@ async def list_messages(
     svc = MessageService(db)
     messages = await svc.list(trip_id, limit=limit, before=before)
 
+    # Best-effort display-name enrichment (never queries public.users).
+    name_map = await display_name_map(db, None, [m.user_id for m in messages])
     out = []
     for m in messages:
         reply_count = await svc.count_replies(m.id) if m.parent_id is None else 0
-        user = await db.get(User, m.user_id)
-        out.append(_format_message(m, _user_dict(user) if user else None, reply_count))
+        user = {"id": m.user_id, "display_name": name_map.get(m.user_id)} if m.user_id else None
+        out.append(_format_message(m, user, reply_count))
     return out
 
 
@@ -102,7 +114,7 @@ async def update_message(
     trip_id: str,
     message_id: str,
     body: MessageUpdateRequest,
-    user: User = Depends(get_current_user),
+    user: CurrentUser = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ) -> Any:
     svc = MessageService(db)
@@ -126,7 +138,7 @@ async def update_message(
 async def delete_message(
     trip_id: str,
     message_id: str,
-    user: User = Depends(get_current_user),
+    user: CurrentUser = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ) -> Response:
     svc = MessageService(db)

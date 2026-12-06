@@ -31,6 +31,25 @@ def _serialize(db_user: Any, trip_count: int) -> dict[str, Any]:
     }
 
 
+def _serialize_from_token(user: CurrentUser, trip_count: int) -> dict[str, Any]:
+    """Fallback profile built purely from the JWT (no public.users table)."""
+    metadata = user.get("user_metadata") or {}
+    if not isinstance(metadata, dict):
+        metadata = {}
+    return {
+        "id": user.get("id") or user.get("user_id"),
+        "email": user.get("email", ""),
+        "display_name": user.get("display_name") or metadata.get("display_name") or metadata.get("full_name") or "",
+        "avatar_url": user.get("avatar_url") or metadata.get("avatar_url"),
+        "bio": metadata.get("bio"),
+        "preferred_currency": "USD",
+        "timezone": "UTC",
+        "trip_count": trip_count,
+        "created_at": "",
+        "updated_at": "",
+    }
+
+
 @router.get("/users/me", response_model=UserProfileOut, summary="Current user profile")
 async def get_me(
     user: CurrentUser = Depends(get_current_user),
@@ -38,9 +57,12 @@ async def get_me(
 ) -> Any:
     svc = UserService(db)
     # The bearer token only carries id/email; load the full row so optional
-    # profile fields (display_name, bio, ...) resolve to real values.
+    # profile fields (display_name, bio, ...) resolve to real values. When the
+    # users table is absent (live Supabase), fall back to the JWT claims.
+    trip_count = await svc.count_trips(user.id)
     db_user = await svc.get_by_id(user.id)
-    trip_count = await svc.count_trips(db_user.id)
+    if db_user is None:
+        return _serialize_from_token(user, trip_count)
     return _serialize(db_user, trip_count)
 
 
@@ -52,6 +74,10 @@ async def patch_me(
 ) -> Any:
     svc = UserService(db)
     db_user = await svc.get_by_id(user.id)
+    if db_user is None:
+        # No local users row (live Supabase): echo the JWT profile unchanged.
+        trip_count = await svc.count_trips(user.id)
+        return _serialize_from_token(user, trip_count)
     payload = body.model_dump(exclude_unset=True)
     updated = await svc.update_profile(db_user, payload)
     trip_count = await svc.count_trips(updated.id)
@@ -67,6 +93,7 @@ async def delete_me(
 ) -> Response:
     svc = UserService(db)
     db_user = await svc.get_by_id(user.id)
-    await svc.deactivate(db_user)
-    await db.commit()
+    if db_user is not None:
+        await svc.deactivate(db_user)
+        await db.commit()
     return Response(status_code=204)
