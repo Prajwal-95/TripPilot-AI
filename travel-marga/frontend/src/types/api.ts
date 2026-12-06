@@ -886,6 +886,24 @@ export interface CommunityTripInvite {
   custom_message?: string;
 }
 
+/** A real user-published community trip invite (from GET /community/invites). */
+export interface CommunityInvite {
+  id: string;
+  trip_id: string;
+  owner_id: string;
+  owner_name: string;
+  title: string;
+  destination: string;
+  start_date: string;
+  end_date: string;
+  travelers: number;
+  budget_minor: number;
+  currency: string;
+  group_preference: string;
+  custom_message: string;
+  created_at: string;
+}
+
 export interface GroupChatMessage {
   id: string;
   trip_id: string;

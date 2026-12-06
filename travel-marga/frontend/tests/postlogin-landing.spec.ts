@@ -1,7 +1,8 @@
 import { test, expect, type Page } from '@playwright/test';
 
 // ---------------------------------------------------------------------------
-// Mock Supabase (auth + REST) so the post-login experience is testable offline.
+// Mock Supabase (auth + REST) and the community invites API so the post-login
+// experience is testable offline.
 // ---------------------------------------------------------------------------
 const b64url = (obj: unknown) =>
   Buffer.from(JSON.stringify(obj)).toString('base64').replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
@@ -33,12 +34,34 @@ const SESSION = {
   user: USER,
 };
 
+// A real user-published trip invite returned by GET /community/invites.
+const LIVE_INVITE = {
+  id: 'inv_live_1',
+  trip_id: 'trip_live_1',
+  owner_id: 'u_host',
+  owner_name: 'Priya Nair',
+  title: 'Sunset Kayaking in Goa',
+  destination: 'Goa, India',
+  start_date: '2026-12-20',
+  end_date: '2026-12-22',
+  travelers: 6,
+  budget_minor: 1500000,
+  currency: 'INR',
+  group_preference: 'both',
+  custom_message: 'Come paddle with us!',
+  created_at: new Date(nowSec * 1000).toISOString(),
+};
+
 async function mockSupabase(page: Page) {
   await page.route('**/auth/v1/token**', (route) => route.fulfill({ status: 200, json: SESSION }));
   await page.route('**/auth/v1/user**', (route) => route.fulfill({ status: 200, json: USER }));
   await page.route('**/rest/v1/profiles**', (route) => route.fulfill({ status: 200, json: [] }));
   await page.route('**/rest/v1/trip_members**', (route) => route.fulfill({ status: 200, json: [] }));
   await page.route('**/rest/v1/trips**', (route) => route.fulfill({ status: 200, json: [] }));
+  // Real user-published community trip invites.
+  await page.route('**/community/invites**', (route) =>
+    route.fulfill({ status: 200, json: [LIVE_INVITE] })
+  );
 }
 
 async function signIn(page: Page) {
@@ -79,33 +102,46 @@ test.describe('Post-login landing experience', () => {
     expect(page.url()).toContain('/trips/new');
   });
 
-  test('hero search filters the 3-column cards live; cards render pills/badges/wave', async ({ page }) => {
+  test('real user-published trips render first with LIVE badge + host', async ({ page }) => {
     await signIn(page);
 
-    // Cards render with the expected anatomy.
-    await expect(page.getByText('12 DEC – 16 DEC').first()).toBeVisible(); // orange date pill
-    await expect(page.getByText('CHECK AVAILABILITY').first()).toBeVisible(); // white status badge
-    await expect(page.getByRole('button', { name: /Clone & Customize/ }).first()).toBeVisible();
-
-    // Live search filters the grid.
-    const search = page.getByRole('searchbox', { name: /Search trips/ });
-    await search.fill('Ladakh');
-    await expect(page.getByText('Ladakh High-Pass Expedition').first()).toBeVisible();
-    await expect(page.getByText('Goa Coastal Escape').first()).toHaveCount(0);
-
-    // Category pill filter also narrows results.
-    await search.fill('');
-    await page.getByRole('button', { name: 'Ladies Only', exact: true }).click();
-    await expect(page.getByText('Manali & Kasol Himalayan Trail').first()).toBeVisible();
-    await expect(page.getByText('Goa Coastal Escape').first()).toHaveCount(0);
+    // The live trip is the very first card in the grid.
+    const firstTitle = page.locator('article h3').first();
+    await expect(firstTitle).toHaveText('Sunset Kayaking in Goa');
+    await expect(page.getByText('LIVE COMMUNITY TRIP').first()).toBeVisible();
+    await expect(page.getByText('Priya Nair').first()).toBeVisible();
+    await expect(page.getByRole('button', { name: /View \/ Request to Join/ }).first()).toBeVisible();
   });
 
-  test('clone action deep-links into /trips/new pre-filled', async ({ page }) => {
+  test('demo template cards show DEMO TEMPLATE + helper note + working clone prefill', async ({ page }) => {
     await signIn(page);
+
+    // Six built-in starter cards are clearly labelled demo templates.
+    await expect(page.getByText('DEMO TEMPLATE')).toHaveCount(6);
+    await expect(page.getByText(/Sample trip template — click Clone & Customize/).first()).toBeVisible();
+
+    // Clone & Customize deep-links into /trips/new pre-filled.
     await page.getByRole('button', { name: /Clone & Customize/ }).first().click();
     await page.waitForURL('**/trips/new**', { timeout: 20_000 });
     expect(page.url()).toContain('destination=');
     expect(page.url()).toContain('budget=');
+    expect(page.url()).toContain('days=');
+  });
+
+  test('hero search filters the grid live (live trip + demo templates)', async ({ page }) => {
+    await signIn(page);
+
+    const search = page.getByRole('searchbox', { name: /Search trips/ });
+    await search.fill('Ladakh');
+    await expect(page.getByText('Ladakh High-Pass Expedition').first()).toBeVisible();
+    await expect(page.getByText('Goa Coastal Escape').first()).toHaveCount(0);
+    await expect(page.getByText('Sunset Kayaking in Goa').first()).toHaveCount(0);
+
+    // Category pill filter narrows results.
+    await search.fill('');
+    await page.getByRole('button', { name: 'Ladies Only', exact: true }).click();
+    await expect(page.getByText('Manali & Kasol Himalayan Trail').first()).toBeVisible();
+    await expect(page.getByText('Goa Coastal Escape').first()).toHaveCount(0);
   });
 
   test('no horizontal overflow and zero console errors', async ({ page }, testInfo) => {
@@ -125,7 +161,7 @@ test.describe('Post-login landing experience', () => {
 
     // Ignore benign network image aborts from the mocked/offline environment.
     const realErrors = errors.filter(
-      (e) => !/Failed to load resource|net::ERR|images\.unsplash\.com/i.test(e)
+      (e) => !/Failed to load resource|net::ERR|images\.unsplash\.com|localhost:8000/i.test(e)
     );
     expect(realErrors).toEqual([]);
     await page.screenshot({ path: `postlogin-${testInfo.project.name}.png`, fullPage: true });

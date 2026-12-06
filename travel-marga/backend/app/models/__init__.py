@@ -33,6 +33,7 @@ from app.models.users import User  # noqa: F401
 from app.models.vote import Vote  # noqa: F401
 from app.models.budget_category import BudgetCategory  # noqa: F401
 from app.models.community_message import CommunityMessage  # noqa: F401
+from app.models.community_trip_invite import CommunityTripInvite  # noqa: F401
 from app.models.comment import Comment, CommentTargetType  # noqa: F401
 from app.models.trip_application import TripApplication  # noqa: F401
 from app.models.weather_cache import WeatherCache  # noqa: F401
@@ -78,6 +79,7 @@ __all__ = [
     "Trip",
     "User",
     "CommunityMessage",
+    "CommunityTripInvite",
     "Comment",
     "CommentTargetType",
     "TripApplication",

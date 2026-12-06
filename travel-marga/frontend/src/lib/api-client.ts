@@ -28,6 +28,7 @@ import type {
   ActivityVoteSummary,
   CommunityMessage,
   CommunityMessageType,
+  CommunityInvite,
   GroupPreference,
   GroupChatResponse,
   GroupChatMessage,
@@ -1147,6 +1148,11 @@ class ApiClient {
       method: 'POST',
       body: JSON.stringify(body),
     });
+  }
+
+  /** Real user-published community trip invites (newest first). */
+  async getCommunityInvites(limit = 100): Promise<CommunityInvite[]> {
+    return this.request<CommunityInvite[]>(`/community/invites?limit=${limit}`);
   }
 
   // ---- Private Trip Group Chat (members only) ----

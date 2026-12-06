@@ -31,6 +31,25 @@ class CommunityMessageResponse(BaseModel):
     updated_at: str
 
 
+class CommunityInviteResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: str
+    trip_id: str
+    owner_id: str
+    owner_name: str = ""
+    title: str = ""
+    destination: str = ""
+    start_date: str = ""
+    end_date: str = ""
+    travelers: int = 1
+    budget_minor: int = 0
+    currency: str = "INR"
+    group_preference: str = "both"
+    custom_message: str = ""
+    created_at: str
+
+
 class TripApplicationCreateRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 

@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation'
 import { Plus, Search, Compass, Calendar, MapPin } from 'lucide-react'
 import { useAuth } from '@/context/auth-context'
 import { supabaseApi } from '@/lib/supabase-api'
+import { api } from '@/lib/api-client'
 import type { Trip } from '@/types/api'
 import { Navbar } from '@/components/layout/navbar'
 import { Toast } from './components/Toast'
@@ -16,6 +17,7 @@ import {
   CATEGORY_PILLS,
   HERO_IMAGE,
   cloneTripHref,
+  communityInviteToCard,
   type ExploreTripCardData,
 } from '@/lib/explore-data'
 
@@ -31,6 +33,7 @@ export default function DashboardPage() {
   const [activeTab, setActiveTab] = useState<'explore' | 'mine'>('explore')
   const [search, setSearch] = useState('')
   const [category, setCategory] = useState<string>('All Trips')
+  const [liveInvites, setLiveInvites] = useState<ExploreTripCardData[]>([])
 
   const [isDeleteConfirmOpen, setIsDeleteConfirmOpen] = useState(false)
   const [deleteTarget, setDeleteTarget] = useState<Trip | null>(null)
@@ -56,6 +59,21 @@ export default function DashboardPage() {
 
   useEffect(() => {
     if (isAuthenticated) loadUserTrips()
+  }, [isAuthenticated])
+
+  // Load real user-published community trip invites (rendered first).
+  const loadLiveInvites = async () => {
+    try {
+      const invites = await api.getCommunityInvites(100)
+      setLiveInvites((Array.isArray(invites) ? invites : []).map(communityInviteToCard))
+    } catch {
+      // Non-fatal: the explore grid still shows demo templates.
+      setLiveInvites([])
+    }
+  }
+
+  useEffect(() => {
+    if (isAuthenticated) loadLiveInvites()
   }, [isAuthenticated])
 
   const showToast = (msg: string) => {
@@ -89,7 +107,8 @@ export default function DashboardPage() {
 
   const filteredCards = useMemo(() => {
     const q = search.trim().toLowerCase()
-    return EXPLORE_CARDS.filter((card) => {
+    // Real user-published trips first, then built-in demo templates.
+    return [...liveInvites, ...EXPLORE_CARDS].filter((card) => {
       const matchesCategory =
         category === 'All Trips' || card.categories.includes(category)
       if (!matchesCategory) return false
@@ -99,7 +118,7 @@ export default function DashboardPage() {
         .toLowerCase()
       return haystack.includes(q)
     })
-  }, [search, category])
+  }, [search, category, liveInvites])
 
   if (!isReady || isLoading || !isAuthenticated) {
     return (
@@ -222,13 +241,6 @@ export default function DashboardPage() {
               </button>
             )}
           </div>
-          <button
-            type="button"
-            onClick={() => router.push('/trips/new')}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-4 py-2 text-sm font-semibold text-white shadow-card transition-colors hover:bg-emerald-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 focus-visible:ring-offset-2"
-          >
-            <Plus size={16} /> Create Trip
-          </button>
         </div>
 
         {activeTab === 'explore' ? (

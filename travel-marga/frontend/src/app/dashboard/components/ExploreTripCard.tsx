@@ -45,8 +45,14 @@ export function ExploreTripCard({ card, onAction }: ExploreTripCardProps) {
           {card.dateLabel}
         </span>
 
-        {/* Top-right crisp white status badge */}
-        <span className="absolute right-3 top-3 rounded-full bg-white px-3 py-1 text-[10px] font-bold uppercase tracking-wider text-ink-900 shadow-sm">
+        {/* Top-right status badge — forest-green for live trips, white otherwise */}
+        <span
+          className={
+            card.live
+              ? 'absolute right-3 top-3 rounded-full bg-emerald-600 px-3 py-1 text-[10px] font-bold uppercase tracking-wider text-white shadow-sm'
+              : 'absolute right-3 top-3 rounded-full bg-white px-3 py-1 text-[10px] font-bold uppercase tracking-wider text-ink-900 shadow-sm'
+          }
+        >
           {card.status}
         </span>
 
@@ -98,6 +104,13 @@ export function ExploreTripCard({ card, onAction }: ExploreTripCardProps) {
             </span>
           ))}
         </div>
+
+        {/* Demo template helper note */}
+        {card.note && (
+          <p className="mt-3 rounded-lg bg-sand-50 px-3 py-2 text-[11px] leading-snug text-ink-500">
+            {card.note}
+          </p>
+        )}
 
         <div className="mt-4 flex-1" />
 
