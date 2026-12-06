@@ -6,8 +6,6 @@ import { useParams } from 'next/navigation'
 import { api, ApiError } from '@/lib/api-client'
 import { createBrowserClient } from '@/lib/supabase'
 import type { Trip, Day, Activity, ActivityPriority, GroupPreference, LiveWeatherResponse } from '@/types/api'
-import { Button } from '@/components/ui/button'
-import { Badge } from '@/components/ui/badge'
 import { RoleGate } from '@/components/workspace/role-gate'
 import { useAuth } from '@/context/auth-context'
 import { HostReviewPanel } from '@/components/community/HostReviewPanel'
@@ -228,7 +226,7 @@ function SidebarNavRow({
       type="button"
       onClick={onClick}
       disabled={disabled}
-      className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2.5 text-left text-sm font-medium text-ink-700 transition-colors hover:bg-orange-50 hover:text-orange-600 disabled:cursor-not-allowed disabled:opacity-60"
+      className="flex w-full items-center gap-2.5 rounded-lg border-l-2 border-transparent px-3 py-2.5 text-left text-sm font-semibold text-slate-200 transition-colors hover:border-orange-500 hover:bg-orange-500/15 hover:text-orange-300 disabled:cursor-not-allowed disabled:opacity-60"
     >
       <span className="min-w-0 flex-1">{label}</span>
       {right}
@@ -251,18 +249,18 @@ function AccordionSection({
   children: React.ReactNode;
 }) {
   return (
-    <div className="overflow-hidden rounded-xl border border-ink-200 bg-white">
+    <div className="overflow-hidden rounded-xl border border-slate-800 bg-slate-900/90">
       <button
         type="button"
         onClick={() => onToggle(id)}
         aria-expanded={open}
-        className="flex w-full items-center justify-between gap-2 px-3 py-3 text-left transition-colors hover:bg-orange-50"
+        className="flex w-full items-center justify-between gap-2 px-3 py-3 text-left transition-colors hover:bg-slate-800/70"
       >
-        <span className="text-[11px] font-bold uppercase tracking-wider text-ink-500">
+        <span className="text-[11px] font-bold uppercase tracking-wider text-slate-100">
           {title}
         </span>
         <span
-          className={`text-ink-400 transition-transform ${open ? 'rotate-180' : ''}`}
+          className={`text-slate-400 transition-transform ${open ? 'rotate-180' : ''}`}
           aria-hidden="true"
         >
           ▾
@@ -375,38 +373,37 @@ function DayContainer({
     <section
       ref={setNodeRef}
       key={day.id}
-      className={`glass-card overflow-hidden day-section-print ${isOver ? 'ring-2 ring-terracotta-400 bg-terracotta-50/30' : ''}`}
+      className={`overflow-hidden rounded-2xl border border-slate-700/80 bg-[#111827] shadow-lg shadow-black/30 day-section-print ${isOver ? 'ring-2 ring-orange-500 bg-orange-500/5' : ''}`}
       id={dayContainerId}
     >
-      <div className="flex flex-col gap-2 border-b border-ink-100 bg-sand-50 px-5 py-3 sm:flex-row sm:items-center sm:justify-between">
+      <div className="flex flex-col gap-2 border-b border-slate-700 bg-[#161F33] px-5 py-3 sm:flex-row sm:items-center sm:justify-between">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-            <h2 className="whitespace-nowrap font-serif text-lg font-bold text-ink-900">Day {day.day_index}</h2>
-            <span className="inline-flex items-center gap-1 whitespace-nowrap text-xs text-ink-500">
-              <Calendar size={12} className="shrink-0" /> {formatDayDate(day.date)}
+            <h2 className="whitespace-nowrap text-lg font-bold text-white">Day {day.day_index}</h2>
+            <span className="inline-flex items-center gap-1 whitespace-nowrap text-xs font-semibold text-slate-200">
+              <Calendar size={12} className="shrink-0 text-slate-400" /> {formatDayDate(day.date)}
             </span>
             {rainAlert?.rain_alert ? (
-              <span className="inline-flex items-center gap-1 text-[11px] font-semibold px-2 py-0.5 rounded-full bg-amber-50 text-amber-700 border border-amber-200">
+              <span className="inline-flex items-center gap-1 text-[11px] font-bold px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-300 border border-amber-500/40">
                 ☔ Rain Expected ({rainAlert.precip}%)
               </span>
             ) : null}
           </div>
-          {day.theme ? <p className="text-sm text-ink-600 mt-0.5">{day.theme}</p> : null}
+          {day.theme ? <p className="text-sm font-semibold text-slate-300 mt-0.5">{day.theme}</p> : null}
         </div>
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 sm:justify-end">
-          <span className="whitespace-nowrap text-xs text-ink-500">
-            Est. <span className="font-semibold text-ink-800">{formatCost(
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-1.5 sm:justify-end">
+          <span className="whitespace-nowrap text-xs font-semibold text-slate-300">
+            Est. <span className="font-bold text-white">{formatCost(
               orderedActivities.reduce((sum, a) => sum + (a.estimated_cost_minor || 0), 0),
               trip.currency
             )}</span>
           </span>
           <RoleGate role={userRole} required={['owner', 'editor']}>
-            <Button
-              variant="outline"
-              size="sm"
+            <button
+              type="button"
               onClick={() => onOptimizeDay(day.id)}
               disabled={isRerollingDay}
-              className="flex-shrink-0 whitespace-nowrap"
+              className="flex-shrink-0 whitespace-nowrap px-3 py-1.5 rounded-lg border border-slate-700 bg-slate-800/90 hover:bg-slate-700 hover:border-orange-500/60 text-slate-100 font-semibold text-xs transition-all disabled:opacity-50 disabled:cursor-not-allowed"
             >
               {isRerollingDay ? (
                 <span className="flex items-center gap-1.5">
@@ -417,16 +414,15 @@ function DayContainer({
                   <Wand2 className="w-3.5 h-3.5" /> AI Optimize
                 </span>
               )}
-            </Button>
+            </button>
           </RoleGate>
           <div className="relative" ref={dayRerollPopoverRef}>
             <RoleGate role={userRole} required={['owner', 'editor']}>
-              <Button
-                variant="outline"
-                size="sm"
+              <button
+                type="button"
                 onClick={() => setShowDayRerollFeedback(!showDayRerollFeedback)}
                 disabled={isRerollingDay}
-                className="flex-shrink-0 whitespace-nowrap"
+                className="flex-shrink-0 whitespace-nowrap px-3 py-1.5 rounded-lg border border-slate-700 bg-slate-800/90 hover:bg-slate-700 hover:border-orange-500/60 text-slate-100 font-semibold text-xs transition-all disabled:opacity-50 disabled:cursor-not-allowed"
                 aria-expanded={showDayRerollFeedback}
                 aria-haspopup="dialog"
               >
@@ -439,28 +435,28 @@ function DayContainer({
                   <RefreshCw className="w-3.5 h-3.5" /> Re-Roll Day
                 </span>
               )}
-            </Button>
+            </button>
           </RoleGate>
 
             {showDayRerollFeedback && (
-              <div className="absolute right-0 top-full mt-1.5 z-30 w-64 bg-white border border-ink-200 rounded-lg shadow-lg overflow-hidden animate-fade-in">
-                <div className="p-3 border-b border-ink-100">
-                  <p className="text-xs font-semibold text-ink-700 mb-2">Quick options</p>
+              <div className="absolute right-0 top-full mt-1.5 z-30 w-64 bg-[#111827] border border-slate-700 rounded-lg shadow-lg shadow-black/40 overflow-hidden animate-fade-in">
+                <div className="p-3 border-b border-slate-700">
+                  <p className="text-xs font-bold text-slate-100 mb-2">Quick options</p>
                   <div className="flex flex-wrap gap-1.5">
                     {QUICK_FEEDBACK_OPTIONS.map((opt) => (
                       <button
                         key={opt.value}
                         type="button"
                         onClick={() => handleDayRerollQuickFeedback(opt.value)}
-                        className="px-2.5 py-1.5 text-xs font-medium text-ink-700 bg-sand-50 border border-ink-200 rounded-full hover:bg-forest-50 hover:border-forest-200 hover:text-forest-700 transition-colors"
+                        className="px-2.5 py-1.5 text-xs font-semibold text-slate-200 bg-slate-800 border border-slate-700 rounded-full hover:bg-slate-700 hover:border-orange-500/60 hover:text-orange-300 transition-colors"
                       >
                         {opt.label}
                       </button>
                     ))}
                   </div>
                 </div>
-                <div className="p-3 border-b border-ink-100">
-                  <p className="text-xs font-semibold text-ink-700 mb-2">Or type your own</p>
+                <div className="p-3 border-b border-slate-700">
+                  <p className="text-xs font-bold text-slate-100 mb-2">Or type your own</p>
                   <form onSubmit={handleDayRerollCustomFeedback}>
                     <input
                       type="text"
@@ -468,16 +464,16 @@ function DayContainer({
                       onChange={(e) => setDayRerollFeedback(e.target.value.slice(0, 200))}
                       placeholder="e.g., all vegetarian, near metro, under $50/day..."
                       maxLength={200}
-                      className="w-full px-3 py-2 text-sm text-ink-900 bg-white border border-ink-200 rounded focus:outline-none focus:ring-2 focus:ring-terracotta-500 focus:border-transparent"
+                      className="w-full px-3 py-2 text-sm text-white bg-slate-900 border border-slate-700 rounded focus:outline-none focus:ring-2 focus:ring-orange-500 focus:border-transparent placeholder:text-slate-500"
                       aria-label="Custom re-roll feedback for day"
                       autoFocus
                     />
                     <div className="flex items-center justify-between mt-2">
-                      <span className="text-xs text-ink-400">{dayRerollFeedback.length}/200</span>
+                      <span className="text-xs text-slate-400">{dayRerollFeedback.length}/200</span>
                       <button
                         type="submit"
                         disabled={!dayRerollFeedback.trim() || isRerollingDay}
-                        className="px-3 py-1.5 text-xs font-semibold text-white bg-terracotta-500 rounded hover:bg-terracotta-600 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                        className="px-3 py-1.5 text-xs font-bold text-white bg-orange-500 rounded hover:bg-orange-600 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
                       >
                         Re-roll now
                       </button>
@@ -488,7 +484,7 @@ function DayContainer({
                   <button
                     type="button"
                     onClick={() => { setShowDayRerollFeedback(false); setDayRerollFeedback(''); }}
-                    className="text-xs text-terracotta-600 hover:underline"
+                    className="text-xs font-semibold text-orange-400 hover:text-orange-300"
                   >
                     Cancel
                   </button>
@@ -502,7 +498,7 @@ function DayContainer({
               target="_blank"
               rel="noopener noreferrer"
               title="Open full day route in Google Maps"
-              className="inline-flex items-center gap-1.5 whitespace-nowrap text-xs font-medium text-ink-600 hover:text-terracotta-600 hover:underline transition-colors"
+              className="inline-flex items-center gap-1.5 whitespace-nowrap px-3 py-1.5 rounded-lg border border-slate-700 bg-slate-800/90 hover:bg-slate-700 hover:border-orange-500/60 text-slate-100 font-semibold text-xs transition-all"
             >
               <Route size={14} className="shrink-0" aria-hidden="true" />
               View Full Day Route
@@ -513,7 +509,7 @@ function DayContainer({
               type="button"
               onClick={() => onOpenFood(day.day_index)}
               title={`Local food near Day ${day.day_index} route`}
-              className="inline-flex items-center gap-1.5 whitespace-nowrap text-xs font-medium text-terracotta-600 hover:text-terracotta-700 hover:underline transition-colors"
+              className="inline-flex items-center gap-1.5 whitespace-nowrap px-3 py-1.5 rounded-lg border border-slate-700 bg-slate-800/90 hover:bg-slate-700 hover:border-orange-500/60 text-slate-100 font-semibold text-xs transition-all"
             >
               <UtensilsCrossed size={14} className="shrink-0" aria-hidden="true" />
               Food Nearby
@@ -524,7 +520,7 @@ function DayContainer({
               type="button"
               onClick={() => onOpenTiming(day.day_index)}
               title={`Best timing for Day ${day.day_index} stops`}
-              className="inline-flex items-center gap-1.5 whitespace-nowrap text-xs font-medium text-amber-600 hover:text-amber-700 hover:underline transition-colors"
+              className="inline-flex items-center gap-1.5 whitespace-nowrap px-3 py-1.5 rounded-lg border border-slate-700 bg-slate-800/90 hover:bg-slate-700 hover:border-orange-500/60 text-slate-100 font-semibold text-xs transition-all"
             >
               <Sun size={14} className="shrink-0" aria-hidden="true" />
               Best Timing
@@ -537,7 +533,7 @@ function DayContainer({
         items={orderedActivities.map(a => a.id)}
         strategy={verticalListSortingStrategy}
       >
-        <ol className="divide-y divide-ink-100 min-h-[100px]">
+        <ol className="divide-y divide-slate-700/70 min-h-[100px]">
           {orderedActivities.map((act, index) => (
             <SortableActivityItem
               key={act.id}
@@ -561,19 +557,19 @@ function DayContainer({
             />
           ))}
           {orderedActivities.length === 0 && (
-            <li className="px-5 py-8 text-center text-ink-400 no-print">
-              <p className="text-sm">No activities yet</p>
+            <li className="px-5 py-8 text-center text-slate-400 no-print">
+              <p className="text-sm font-semibold">No activities yet</p>
               <p className="text-xs mt-1">Drag activities here or click + Add Location</p>
             </li>
           )}
         </ol>
       </SortableContext>
 
-      <div className="px-5 py-3 border-t border-ink-100 bg-canvas">
+      <div className="px-5 py-3 border-t border-slate-700 bg-[#0C1220]">
         <RoleGate role={userRole} required={['owner', 'editor']}>
           <button
             onClick={() => onAddActivity(day.id)}
-            className="inline-flex items-center gap-1.5 text-sm font-medium text-terracotta-600 hover:text-terracotta-700"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-700 bg-slate-800/90 hover:bg-slate-700 hover:border-orange-500/60 text-slate-100 font-semibold text-xs transition-all"
           >
             <Plus size={16} /> + Add Location
           </button>
@@ -687,19 +683,19 @@ function ActivityDragOverlay({ activity }: { activity: Activity | null }) {
   return (
     <DragOverlay>
       <div
-        className="w-80 bg-white border-2 border-terracotta-400 rounded-xl shadow-xl p-3"
+        className="w-80 bg-[#111827] border-2 border-orange-500 rounded-xl shadow-xl shadow-black/50 p-3"
         style={{ pointerEvents: 'none', zIndex: 9999 }}
       >
         <div className="flex items-center gap-2">
-          <span className="text-ink-400">⋮⋮</span>
+          <span className="text-slate-500">⋮⋮</span>
           <div className="flex-1 min-w-0">
-            <h4 className="font-semibold text-ink-900 truncate">{activity.name}</h4>
-            <div className="flex items-center gap-1.5 text-xs text-ink-500 mt-1">
+            <h4 className="font-bold text-white truncate">{activity.name}</h4>
+            <div className="flex items-center gap-1.5 text-xs text-slate-300 mt-1">
               <span className={`inline-flex items-center gap-1 rounded-full px-1.5 py-0.5 border ${cat.badgeClass}`}>
                 <span>{cat.emoji}</span> {cat.label}
               </span>
               <span className="inline-flex items-center gap-1">
-                <MapPin size={10} /> {activity.location_name?.slice(0, 30)}...
+                <MapPin size={10} className="text-orange-400" /> {activity.location_name?.slice(0, 30)}...
               </span>
             </div>
           </div>
@@ -1340,10 +1336,10 @@ export default function TripDetailPage() {
 
   if (loading) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-canvas">
+      <div className="min-h-screen flex items-center justify-center bg-[#090D16]">
         <div className="flex flex-col items-center gap-3">
-          <div className="w-8 h-8 rounded-full border-2 border-terracotta-200 border-t-terracotta-500 animate-spin" />
-          <span className="text-sm text-ink-500">Loading trip…</span>
+          <div className="w-8 h-8 rounded-full border-2 border-slate-700 border-t-orange-500 animate-spin" />
+          <span className="text-sm font-semibold text-slate-300">Loading trip…</span>
         </div>
       </div>
     )
@@ -1351,10 +1347,10 @@ export default function TripDetailPage() {
 
   if (!trip) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-canvas">
+      <div className="min-h-screen flex items-center justify-center bg-[#090D16]">
         <div className="flex flex-col items-center gap-3">
-          <p className="text-sm text-ink-500">{loadError || 'Trip not found'}</p>
-          <Link href="/dashboard" className="text-terracotta-600 text-sm font-medium hover:underline">
+          <p className="text-sm font-semibold text-slate-300">{loadError || 'Trip not found'}</p>
+          <Link href="/dashboard" className="px-3 py-1.5 rounded-lg border border-slate-700 bg-slate-800/90 hover:bg-slate-700 hover:border-orange-500/60 text-slate-100 font-semibold text-xs transition-all">
             Back to Dashboard
           </Link>
         </div>
@@ -1379,8 +1375,8 @@ export default function TripDetailPage() {
   const dayList: Day[] = Array.isArray(days) ? days : []
 
   const paceSelector = (
-    <div className="flex w-full items-center gap-1 rounded-lg border border-ink-200 bg-ink-50 p-1">
-      <span className="pl-1 pr-0.5 text-[10px] font-semibold uppercase tracking-wide text-ink-400">
+    <div className="flex w-full items-center gap-1 rounded-lg border border-slate-700 bg-slate-900 p-1">
+      <span className="pl-1 pr-0.5 text-[10px] font-bold uppercase tracking-wide text-slate-400">
         Places
       </span>
       <div className="flex flex-1 items-center gap-0.5" role="group" aria-label="Max places per day">
@@ -1392,10 +1388,10 @@ export default function TripDetailPage() {
               type="button"
               aria-pressed={active}
               onClick={() => setMaxPlacesPerDay(count)}
-              className={`h-6 flex-1 rounded-md text-xs font-bold transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest-500 ${
+              className={`h-6 flex-1 rounded-md text-xs font-bold transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-500 ${
                 active
-                  ? 'bg-gradient-to-r from-terracotta-500 to-terracotta-400 text-white shadow-card'
-                  : 'text-ink-500 hover:bg-white/70 hover:text-forest-700'
+                  ? 'bg-orange-500 text-white shadow-lg shadow-black/30'
+                  : 'text-slate-300 hover:bg-slate-800 hover:text-orange-300'
               }`}
             >
               {count}
@@ -1410,7 +1406,7 @@ export default function TripDetailPage() {
     <div
       role="radiogroup"
       aria-label="Safety group"
-      className="flex w-full items-center gap-1 rounded-lg border border-ink-200 bg-ink-50 p-1"
+      className="flex w-full items-center gap-1 rounded-lg border border-slate-700 bg-slate-900 p-1"
     >
       {(
         [
@@ -1430,8 +1426,8 @@ export default function TripDetailPage() {
             onClick={() => setGroupPreference(o.v)}
             className={`flex-1 rounded-md px-2 py-1 text-xs font-semibold transition-colors ${
               active
-                ? 'border border-orange-200 bg-white text-orange-600 shadow-card'
-                : 'text-ink-500 hover:bg-white/60 hover:text-ink-800'
+                ? 'border border-orange-500/60 bg-orange-500/15 text-orange-300'
+                : 'text-slate-300 hover:bg-slate-800 hover:text-white'
             } ${postingInvite ? 'cursor-not-allowed opacity-60' : ''}`}
           >
             {o.label}
@@ -1449,7 +1445,7 @@ export default function TripDetailPage() {
   const canEditTrip = ['owner', 'host', 'editor'].includes(memberRole)
 
   return (
-    <div className="min-h-screen bg-canvas">
+    <div className="min-h-screen bg-[#090D16]">
       <DndContext
         sensors={sensors}
         collisionDetection={closestCenter}
@@ -1460,21 +1456,20 @@ export default function TripDetailPage() {
         <div className="w-full px-6 py-6 lg:px-10">
           {/* Mobile: Trip Tools drawer toggle */}
           <div className="mb-4 md:hidden">
-            <Button
-              variant="outline"
-              size="sm"
+            <button
+              type="button"
               onClick={() => setSidebarOpen(true)}
-              className="w-full justify-center"
+              className="w-full justify-center inline-flex items-center px-3 py-2 rounded-lg border border-slate-700 bg-slate-800/90 hover:bg-slate-700 hover:border-orange-500/60 text-slate-100 font-semibold text-sm transition-all"
             >
               Trip Tools
-            </Button>
+            </button>
           </div>
 
-          <div className="md:grid md:grid-cols-[270px_1fr] md:gap-6 md:items-start">
+          <div className="md:grid md:grid-cols-[275px_1fr] md:gap-6 md:items-start">
             {/* Mobile sidebar backdrop */}
             {sidebarOpen && (
               <div
-                className="fixed inset-0 z-40 bg-ink-900/30 backdrop-blur-sm md:hidden"
+                className="fixed inset-0 z-40 bg-black/60 backdrop-blur-sm md:hidden"
                 onClick={() => setSidebarOpen(false)}
                 aria-hidden="true"
               />
@@ -1482,7 +1477,7 @@ export default function TripDetailPage() {
 
             {/* ===== Trip Workspace Sidebar (icon-free 4-class accordion) ===== */}
             <aside
-              className={`z-50 flex-col gap-3 rounded-2xl border border-ink-200 bg-white p-3 shadow-subtle md:sticky md:top-16 md:h-[calc(100vh-4rem)] md:w-[270px] md:overflow-y-auto ${
+              className={`z-50 flex-col gap-3 rounded-2xl border border-slate-800 bg-[#0C1220] p-3 shadow-lg shadow-black/30 md:sticky md:top-16 md:h-[calc(100vh-4rem)] md:w-[275px] md:overflow-y-auto ${
                 sidebarOpen
                   ? 'fixed inset-y-0 left-0 flex w-[285px] overflow-y-auto'
                   : 'hidden md:flex'
@@ -1491,16 +1486,16 @@ export default function TripDetailPage() {
             >
               <Link
                 href="/dashboard"
-                className="flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium text-ink-500 transition-colors hover:bg-orange-50 hover:text-orange-600"
+                className="flex items-center gap-2 rounded-lg border border-slate-700 bg-slate-800/90 px-3 py-2 text-sm font-semibold text-slate-100 transition-colors hover:bg-slate-700 hover:border-orange-500/60"
               >
-                Back to Dashboard
+                ← Back to Dashboard
               </Link>
 
               <div className="flex items-center justify-between px-1 md:hidden">
-                <span className="font-semibold text-ink-900">Trip Tools</span>
+                <span className="font-bold text-white">Trip Tools</span>
                 <button
                   onClick={() => setSidebarOpen(false)}
-                  className="rounded p-1 text-ink-400 hover:text-ink-700"
+                  className="rounded p-1 text-slate-400 hover:text-white"
                   aria-label="Close trip tools"
                 >
                   ✕
@@ -1561,7 +1556,7 @@ export default function TripDetailPage() {
                       label="Trip Applications"
                       onClick={() => { setApplicationsOpen(true); setSidebarOpen(false); }}
                       right={pendingAppCount > 0 ? (
-                        <span className="ml-auto inline-flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-terracotta-500 px-1 text-[10px] font-bold text-white">
+                        <span className="ml-auto inline-flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-orange-500 px-1 text-[10px] font-bold text-white">
                           {pendingAppCount > 99 ? '99+' : pendingAppCount}
                         </span>
                       ) : undefined}
@@ -1662,28 +1657,28 @@ export default function TripDetailPage() {
             {/* ===== Main content: essential info + itinerary only ===== */}
             <main className="mt-6 w-full min-w-0 px-6 py-6 md:mt-0 lg:px-10">
               <header className="mb-6">
-                <div className="glass-card p-5 sm:p-6">
+                <div className="rounded-2xl border border-slate-700/80 bg-[#111827] p-5 sm:p-6 shadow-lg shadow-black/30">
                   <div className="grid grid-cols-1 gap-6 xl:grid-cols-[1.2fr_1fr] xl:items-start">
                     {/* Left: Trip Details (icon-free) */}
                     <div className="min-w-0">
-                      <h1 className="font-serif text-3xl sm:text-4xl font-bold text-ink-900 leading-tight">
+                      <h1 className="text-3xl sm:text-4xl font-bold text-white leading-tight">
                         {trip.title}
                       </h1>
                       <div className="mt-3 flex flex-wrap items-center gap-2 text-sm">
-                        <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-ocean-500/10 border border-ocean-200 text-ocean-700">
+                        <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-orange-500/15 border border-orange-500/40 text-orange-300 font-semibold">
                           {trip.destination}
                         </span>
-                        <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-ocean-500/10 border border-ocean-200 text-ocean-700">
+                        <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-slate-800 border border-slate-700 text-slate-100 font-semibold">
                           {formatDateRange(trip.start_date, trip.end_date)}
                         </span>
-                        <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-ocean-500/10 border border-ocean-200 text-ocean-700">
+                        <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-slate-800 border border-slate-700 text-slate-100 font-semibold">
                           {trip.travelers} traveler{trip.travelers === 1 ? '' : 's'}
                         </span>
-                        <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-500/10 border border-emerald-200 text-emerald-700">
+                        <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-500/15 border border-emerald-500/40 text-emerald-300 font-semibold">
                           {formatCost(trip.budget_minor, trip.currency)}
                         </span>
                         {styleLabel ? (
-                          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-sand-100 border border-sand-300 text-ink-700 text-xs font-semibold">
+                          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-slate-800 border border-slate-700 text-slate-200 text-xs font-semibold">
                             {styleLabel} trip style
                           </span>
                         ) : null}
@@ -1771,103 +1766,103 @@ export default function TripDetailPage() {
 
           {/* Save Status Indicator */}
           {saveStatus !== 'idle' && (
-            <div className="mb-4 flex items-center justify-center gap-2 text-sm">
+            <div className="mb-4 flex items-center justify-center gap-2 text-sm font-semibold">
               {saveStatus === 'saving' && (
                 <>
-                  <Loader2 className="w-4 h-4 animate-spin text-terracotta-500" />
-                  <span className="text-terracotta-600">Saving…</span>
+                  <Loader2 className="w-4 h-4 animate-spin text-orange-400" />
+                  <span className="text-orange-300">Saving…</span>
                 </>
               )}
               {saveStatus === 'saved' && (
                 <>
-                  <CheckCircle className="w-4 h-4 text-forest-500" />
-                  <span className="text-forest-600">Saved</span>
+                  <CheckCircle className="w-4 h-4 text-emerald-400" />
+                  <span className="text-emerald-300">Saved</span>
                 </>
               )}
               {saveStatus === 'error' && (
                 <>
-                  <AlertCircle className="w-4 h-4 text-terracotta-500" />
-                  <span className="text-terracotta-600">Save failed</span>
+                  <AlertCircle className="w-4 h-4 text-orange-400" />
+                  <span className="text-orange-300">Save failed</span>
                 </>
               )}
             </div>
           )}
 
           {exportToast && (
-            <div className="mb-4 flex items-center justify-center gap-2 text-sm">
+            <div className="mb-4 flex items-center justify-center gap-2 text-sm font-semibold">
               {exportToast.type === 'ics' ? (
                 <>
-                  <CalendarPlus className="w-4 h-4 text-forest-500" />
-                  <span className="text-forest-600">{exportToast.message}</span>
+                  <CalendarPlus className="w-4 h-4 text-emerald-400" />
+                  <span className="text-emerald-300">{exportToast.message}</span>
                 </>
               ) : exportToast.type === 'offline' ? (
                 <>
-                  <WifiOff className="w-4 h-4 text-terracotta-500" />
-                  <span className="text-terracotta-600">{exportToast.message}</span>
+                  <WifiOff className="w-4 h-4 text-orange-400" />
+                  <span className="text-orange-300">{exportToast.message}</span>
                 </>
               ) : (
                 <>
-                  <Printer className="w-4 h-4 text-terracotta-500" />
-                  <span className="text-terracotta-600">{exportToast.message}</span>
+                  <Printer className="w-4 h-4 text-orange-400" />
+                  <span className="text-orange-300">{exportToast.message}</span>
                 </>
               )}
             </div>
           )}
 
           {generationWarning ? (
-            <div role="alert" className="mb-6 flex items-start gap-2 rounded-lg border border-terracotta-200 bg-terracotta-50 px-4 py-3 text-sm text-terracotta-800">
+            <div role="alert" className="mb-6 flex items-start gap-2 rounded-lg border border-orange-500/40 bg-orange-500/10 px-4 py-3 text-sm font-semibold text-orange-200">
               <span className="flex-1">{generationWarning}</span>
-              <button type="button" onClick={() => setGenerationWarning(null)} className="text-terracotta-600 hover:text-terracotta-800 font-semibold" aria-label="Dismiss">×</button>
+              <button type="button" onClick={() => setGenerationWarning(null)} className="text-orange-300 hover:text-orange-100 font-bold" aria-label="Dismiss">×</button>
             </div>
           ) : null}
 
           {loadError ? (
-            <div role="alert" className="mb-6 flex items-start gap-2 rounded-lg border border-terracotta-200 bg-terracotta-50 px-4 py-3 text-sm text-terracotta-700">
-              <span className="font-semibold">Could not load itinerary:</span>
+            <div role="alert" className="mb-6 flex items-start gap-2 rounded-lg border border-orange-500/40 bg-orange-500/10 px-4 py-3 text-sm font-semibold text-orange-200">
+              <span className="font-bold">Could not load itinerary:</span>
               <span className="flex-1">{loadError}</span>
             </div>
           ) : null}
 
           {actionError ? (
-            <div role="alert" className="mb-6 flex items-start gap-2 rounded-lg border border-terracotta-200 bg-terracotta-50 px-4 py-3 text-sm text-terracotta-700">
-              <span className="font-semibold">Action failed:</span>
+            <div role="alert" className="mb-6 flex items-start gap-2 rounded-lg border border-orange-500/40 bg-orange-500/10 px-4 py-3 text-sm font-semibold text-orange-200">
+              <span className="font-bold">Action failed:</span>
               <span className="flex-1">{actionError}</span>
             </div>
           ) : null}
 
           {generateError ? (
-            <div role="alert" className="mb-6 flex items-start gap-2 rounded-lg border border-terracotta-200 bg-terracotta-50 px-4 py-3 text-sm text-terracotta-700">
-              <span className="font-semibold">Generation failed:</span>
+            <div role="alert" className="mb-6 flex items-start gap-2 rounded-lg border border-orange-500/40 bg-orange-500/10 px-4 py-3 text-sm font-semibold text-orange-200">
+              <span className="font-bold">Generation failed:</span>
               <span className="flex-1">{generateError}</span>
-              <button type="button" onClick={() => setGenerateError(null)} className="text-terracotta-500 hover:text-terracotta-700 font-semibold" aria-label="Dismiss">×</button>
+              <button type="button" onClick={() => setGenerateError(null)} className="text-orange-300 hover:text-orange-100 font-bold" aria-label="Dismiss">×</button>
             </div>
           ) : null}
 
           {isGenerating && (dayList ?? []).length === 0 ? (
-            <div className="mb-6 flex items-center gap-2 rounded-lg border border-terracotta-100 bg-terracotta-50 px-4 py-3 text-sm text-terracotta-700">
-              <Loader2 className="w-4 h-4 animate-spin" />
+            <div className="mb-6 flex items-center gap-2 rounded-lg border border-slate-700 bg-slate-800/90 px-4 py-3 text-sm font-semibold text-slate-100">
+              <Loader2 className="w-4 h-4 animate-spin text-orange-400" />
               Generating your day-by-day itinerary with AI…
             </div>
           ) : null}
 
           {(dayList ?? []).length === 0 ? (
-            <div className="glass-card p-10 text-center no-print">
-              <div className="mx-auto w-14 h-14 rounded-full bg-terracotta-100 flex items-center justify-center mb-4">
-                <Sparkles size={26} className="text-terracotta-600" />
+            <div className="rounded-2xl border border-slate-700/80 bg-[#111827] p-10 text-center shadow-lg shadow-black/30 no-print">
+              <div className="mx-auto w-14 h-14 rounded-full bg-orange-500/15 border border-orange-500/40 flex items-center justify-center mb-4">
+                <Sparkles size={26} className="text-orange-400" />
               </div>
-              <h2 className="text-xl font-bold text-ink-900 mb-2">No itinerary yet</h2>
-              <p className="text-ink-500 text-sm mb-6 max-w-md mx-auto">
+              <h2 className="text-xl font-bold text-white mb-2">No itinerary yet</h2>
+              <p className="text-slate-300 text-sm mb-6 max-w-md mx-auto">
                 Generate a complete day-by-day plan with AI, tailored to your destination, budget, and travel style.
               </p>
               <div className="flex flex-col sm:flex-row items-center justify-center gap-3">
                 {paceSelector}
-                <Button onClick={handleGenerate} disabled={isGenerating} variant="terracotta" size="lg">
+                <button onClick={handleGenerate} disabled={isGenerating} className="inline-flex items-center gap-2 rounded-lg bg-orange-500 hover:bg-orange-600 disabled:opacity-60 px-4 py-2.5 text-sm font-bold text-white transition-colors">
                   {isGenerating ? (
                     <span className="flex items-center gap-2">Generating… <Sparkles className="w-4 h-4 animate-spin" /></span>
                   ) : (
                     <span className="flex items-center gap-2"><Sparkles className="w-4 h-4" /> Generate AI Itinerary Now</span>
                   )}
-                </Button>
+                </button>
               </div>
             </div>
           ) : (

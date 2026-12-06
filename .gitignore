@@ -41,6 +41,7 @@ build/
 test-results/
 playwright-report/
 blob-report/
+output/
 
 # Editor / OS noise
 .vscode/
