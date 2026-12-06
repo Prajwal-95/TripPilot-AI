@@ -144,6 +144,38 @@ export default function CommunityPage() {
   }, [loadMessages]);
 
   // ------------------------------------------------------------------
+  // Silent background sync — merges messages without a spinner/alert.
+  // Complements Supabase Realtime so two deployed users stay in sync even
+  // when WebSockets are restricted by mobile networks or firewalls.
+  // ------------------------------------------------------------------
+  const syncMessages = useCallback(async () => {
+    try {
+      const loaded = await api.getCommunityMessages(100);
+      if (!Array.isArray(loaded)) return;
+      setMessages((prev) => {
+        const byId = new Map<string, CommunityMessage>();
+        for (const m of prev) byId.set(m.id, m);
+        for (const m of loaded) byId.set(m.id, m);
+        return Array.from(byId.values()).sort((a, b) =>
+          (a.created_at || '').localeCompare(b.created_at || ''),
+        );
+      });
+    } catch {
+      /* silent background sync — never disrupt the UI */
+    }
+  }, []);
+
+  // 5-second polling fallback while the tab is visible (works even if the
+  // Realtime WebSocket is blocked). Realtime still delivers instantly when up.
+  useEffect(() => {
+    if (!user) return;
+    const id = window.setInterval(() => {
+      if (document.visibilityState === 'visible') syncMessages();
+    }, 5000);
+    return () => window.clearInterval(id);
+  }, [user, syncMessages]);
+
+  // ------------------------------------------------------------------
   // Supabase Realtime subscription for new messages
   // ------------------------------------------------------------------
   useEffect(() => {

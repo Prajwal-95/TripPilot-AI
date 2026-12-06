@@ -159,8 +159,17 @@ async def post_community_message(
         except Exception:  # noqa: BLE001 - table may not exist yet
             logger.warning("community_trip_invites upsert skipped", exc_info=True)
 
-    resp = await run_supabase(lambda: supabase.from_("community_messages").insert(payload).select().single().execute())
-    if resp.error or not resp.data:
+    try:
+        resp = await run_supabase(lambda: supabase.from_("community_messages").insert(payload).select().single().execute())
+    except Exception as exc:  # noqa: BLE001 - surface a clean 500, never crash
+        logger.warning("community message insert failed: %s", exc)
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Failed to post message",
+        ) from exc
+    # ``.single()`` returns a SingleAPIResponse (raises on error, no ``.error``
+    # attribute in current supabase-py) — guard defensively for both shapes.
+    if getattr(resp, "error", None) or not resp.data:
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail="Failed to post message",

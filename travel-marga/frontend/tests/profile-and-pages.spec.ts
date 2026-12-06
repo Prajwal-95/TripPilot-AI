@@ -246,3 +246,103 @@ test.describe('Editorial styling, zero console errors, zero horizontal overflow'
     });
   }
 });
+
+// ---------------------------------------------------------------------------
+// My Trips — real destination-specific photography on SaasTripCard
+// ---------------------------------------------------------------------------
+const PNG_DATA_URI = `data:image/png;base64,${PNG_B64}`;
+
+const TRIP_BELAGAVI = {
+  id: 't_bel',
+  owner_id: 'u_test',
+  title: 'Belagavi Heritage Trail',
+  destination: 'Belagavi',
+  start_date: '2026-12-20',
+  end_date: '2026-12-23',
+  travelers: 4,
+  budget_minor: 2_500_000,
+  currency: 'INR',
+  preferences: {},
+  group_preference: 'both',
+  created_at: '2026-12-01T00:00:00Z',
+  updated_at: '2026-12-01T00:00:00Z',
+};
+
+const TRIP_CUSTOM = {
+  ...TRIP_BELAGAVI,
+  id: 't_cus',
+  title: 'Testville Escape',
+  destination: 'Testville',
+};
+
+test.describe('My Trips — real destination photos (Belagavi + custom)', () => {
+  test('each SaasTripCard shows a destination-specific photo with naturalWidth > 0', async ({ page }) => {
+    const errors = collectErrors(page);
+    await signIn(page);
+
+    // Override the Supabase REST mock so My Trips returns two real trips.
+    await page.route('**/rest/v1/**', async (route) => {
+      const url = route.request().url();
+      if (url.includes('trip_members')) {
+        if (url.includes('select=trip_id')) {
+          return route.fulfill({
+            json: [
+              { trip_id: 't_bel', role: 'owner' },
+              { trip_id: 't_cus', role: 'owner' },
+            ],
+          });
+        }
+        return route.fulfill({ status: 200, json: [], headers: { 'content-range': '0-0/2' } });
+      }
+      if (url.includes('trips')) {
+        if (url.includes('select=id')) {
+          return route.fulfill({ json: [{ id: 't_bel' }, { id: 't_cus' }] });
+        }
+        return route.fulfill({ json: [TRIP_BELAGAVI, TRIP_CUSTOM] });
+      }
+      return route.fulfill({ json: [] });
+    });
+
+    // Wikipedia summary + search → a real (data-URI) photo, so the test is
+    // deterministic and offline while still exercising the real lookup path.
+    await page.route('**/en.wikipedia.org/api/rest_v1/page/summary/**', (route) =>
+      route.fulfill({ json: { thumbnail: { source: PNG_DATA_URI } } }),
+    );
+    await page.route('**/en.wikipedia.org/w/api.php**', (route) =>
+      route.fulfill({ json: { query: { pages: { p1: { thumbnail: { source: PNG_DATA_URI } } } } } }),
+    );
+
+    // Reload so the dashboard refetches trips through the new mocks.
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await expect(page.getByRole('heading', { name: /Explore & Upcoming Trips/ })).toBeVisible({
+      timeout: 20_000,
+    });
+
+    // Switch to the My Trips tab.
+    await page.getByRole('button', { name: /^My Trips/ }).click();
+
+    const belImg = page.locator('img[alt="Belagavi"]').first();
+    await expect(belImg).toBeVisible({ timeout: 15_000 });
+    await expect(belImg).toHaveAttribute('src', /^data:image/, { timeout: 15_000 });
+    expect(await belImg.evaluate((el) => (el as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
+
+    const cusImg = page.locator('img[alt="Testville"]').first();
+    await expect(cusImg).toBeVisible({ timeout: 15_000 });
+    expect(await cusImg.evaluate((el) => (el as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
+
+    // No broken images anywhere on the page.
+    const broken = await page.evaluate(() =>
+      Array.from(document.images)
+        .filter((i) => i.complete && i.naturalWidth === 0)
+        .map((i) => i.src),
+    );
+    expect(broken).toEqual([]);
+
+    const overflow = await page.evaluate(() => ({
+      scrollWidth: document.documentElement.scrollWidth,
+      innerWidth: window.innerWidth,
+    }));
+    expect(overflow.scrollWidth).toBeLessThanOrEqual(overflow.innerWidth + 1);
+    expect(realErrors(errors)).toEqual([]);
+  });
+});

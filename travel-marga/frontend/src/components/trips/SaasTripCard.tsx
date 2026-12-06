@@ -1,8 +1,9 @@
 'use client';
 
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { Calendar, Users, ArrowRight, MapPin, ShieldCheck } from 'lucide-react';
 import type { Trip } from '@/types/api';
+import { useDestinationImage } from '@/lib/destination-images';
 
 /**
  * Editorial SaaS travel card (inspired by yourtravelgenie.in).
@@ -94,10 +95,31 @@ export function SaasTripCard({ trip, ctaLabel = 'Open Workspace', onOpen, footer
       ? 'ACTIVE TRIP'
       : status.toUpperCase();
 
+  // Real photograph of this trip's exact destination (cached). Falls back to
+  // the themed gradient when no real place photo exists / while it loads.
+  const destinationPhoto = useDestinationImage(trip.destination);
+  const [photoFailed, setPhotoFailed] = useState(false);
+  useEffect(() => {
+    setPhotoFailed(false);
+  }, [destinationPhoto]);
+  const showPhoto = Boolean(destinationPhoto) && !photoFailed;
+
   return (
     <div className="group relative flex flex-col overflow-hidden rounded-2xl border border-ink-200/70 bg-white shadow-subtle transition-all duration-200 hover:-translate-y-1 hover:shadow-card hover:border-terracotta-500/40">
-      {/* Destination banner */}
-      <div className={`relative h-28 bg-gradient-to-br ${gradientFor(trip.destination)} p-4`}>
+      {/* Destination banner — real destination photograph + dark scrim */}
+      <div className={`relative h-28 bg-gradient-to-br ${gradientFor(trip.destination)}`}>
+        {showPhoto && (
+          <img
+            src={destinationPhoto as string}
+            alt={trip.destination}
+            loading="lazy"
+            onError={() => setPhotoFailed(true)}
+            className="absolute inset-0 h-full w-full object-cover"
+          />
+        )}
+        {/* Dark scrim so white badges + labels stay readable over any photo */}
+        <div className="absolute inset-0 bg-gradient-to-t from-black/65 via-black/15 to-black/35" />
+
         <span className="absolute left-3 top-3 rounded-full bg-white/90 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-ink-800 shadow-sm">
           {datePill(trip.start_date, trip.end_date)}
         </span>
@@ -109,6 +131,16 @@ export function SaasTripCard({ trip, ctaLabel = 'Open Workspace', onOpen, footer
             <MapPin size={12} className="shrink-0" /> <span className="truncate">{trip.destination}</span>
           </p>
         </div>
+
+        {/* Curved white wave divider into the card body */}
+        <svg
+          className="absolute -bottom-px left-0 h-3 w-full text-white"
+          viewBox="0 0 400 16"
+          preserveAspectRatio="none"
+          aria-hidden="true"
+        >
+          <path d="M0 10 C 80 2, 160 2, 240 9 C 300 14, 360 14, 400 8 L400 16 L0 16 Z" fill="currentColor" />
+        </svg>
       </div>
 
       {/* Body */}
