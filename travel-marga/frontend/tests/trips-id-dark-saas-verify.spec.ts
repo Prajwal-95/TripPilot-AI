@@ -116,11 +116,23 @@ async function mockApis(page: Page) {
 async function openTrip(page: Page) {
   await mockApis(page);
   await page.goto(`${BASE}/login`, { waitUntil: 'domcontentloaded' });
+  // The login form is hidden (pointer-events:none) until its intro-video reveal
+  // fires, which only happens after React hydrates. Wait for that before
+  // interacting so the controlled inputs don't get reset mid-fill.
+  await page.waitForFunction(
+    () => {
+      const btn = document.querySelector('button[type="submit"]');
+      if (!btn) return false;
+      const container = btn.closest('div[class*="pointer-events"]') as HTMLElement | null;
+      return container ? getComputedStyle(container).pointerEvents === 'auto' : true;
+    },
+    { timeout: 25_000 },
+  );
   await page.locator('#email').fill('test@example.com');
   await page.locator('#password').fill('secret123');
   await page.locator('input[type="checkbox"]').first().check();
   await page.locator('button[type="submit"]').first().click();
-  await page.waitForURL('**/dashboard', { timeout: 20_000 });
+  await page.waitForURL('**/dashboard', { timeout: 30_000 });
   await page.goto(`${BASE}/trips/${TRIP_ID}`, { waitUntil: 'networkidle' });
   await expect(page.locator('main')).toBeVisible({ timeout: 20_000 });
   await expect(page.getByText('Goa Coastal Escape').first()).toBeVisible({ timeout: 20_000 });
@@ -134,33 +146,33 @@ function rgbOf(hex: string): string {
   return `rgb(${r}, ${g}, ${b})`;
 }
 
-const OBSIDIAN = rgbOf('#090D16');
-const SLATE = rgbOf('#111827');
+const WHITE = rgbOf('#FFFFFF');
+const INK = rgbOf('#0A0A0A');
 
 for (const vp of [
   { name: 'desktop', width: 1440, height: 900 },
   { name: 'mobile', width: 375, height: 812 },
 ]) {
-  test.describe(`/trips/[id] dark SaaS @ ${vp.name} ${vp.width}x${vp.height}`, () => {
+  test.describe(`/trips/[id] light SaaS @ ${vp.name} ${vp.width}x${vp.height}`, () => {
     test.use({ viewport: { width: vp.width, height: vp.height } });
 
-    test('dark-slate surfaces, bold type, MapPin, bordered buttons, no overflow/errors', async ({ page }, testInfo) => {
-      test.setTimeout(60_000);
+    test('crisp white surfaces, bold black type, MapPin, bordered buttons, no overflow/errors', async ({ page }, testInfo) => {
+      test.setTimeout(90_000);
       const errors: string[] = [];
       page.on('console', (msg) => { if (msg.type() === 'error') errors.push(msg.text()); });
       page.on('pageerror', (err) => errors.push(err.message));
 
       await openTrip(page);
 
-      // 1) Canvas is deep obsidian (#090D16).
-      const canvasBg = await page.evaluate((obsidian) => {
+      // 1) Canvas is crisp pure white (#FFFFFF).
+      const canvasBg = await page.evaluate(() => {
         const el = document.querySelector('div.min-h-screen');
         return el ? getComputedStyle(el).backgroundColor : null;
-      }, OBSIDIAN);
-      expect(canvasBg).toBe(OBSIDIAN);
+      });
+      expect(canvasBg).toBe(WHITE);
 
-      // 2) Activity card surfaces are rich dark slate (#111827) and bold white titles.
-      const cardInfo = await page.evaluate((slate) => {
+      // 2) Activity card surfaces are crisp white (#FFFFFF) with bold jet-black titles.
+      const cardInfo = await page.evaluate(() => {
         const cards = Array.from(document.querySelectorAll('[data-activity-id]'));
         const cardBgs = cards.map((c) => {
           const card = c.querySelector(':scope > div:nth-of-type(2)') as HTMLElement | null;
@@ -172,10 +184,10 @@ for (const vp of [
           titleColor: firstTitle ? getComputedStyle(firstTitle).color : null,
           titleWeight: firstTitle ? getComputedStyle(firstTitle).fontWeight : null,
         };
-      }, SLATE);
+      });
       expect(cardInfo.cardBgs.length).toBeGreaterThan(0);
-      for (const bg of cardInfo.cardBgs) expect(bg).toBe(SLATE);
-      expect(cardInfo.titleColor).toBe(rgbOf('#FFFFFF'));
+      for (const bg of cardInfo.cardBgs) expect(bg).toBe(WHITE);
+      expect(cardInfo.titleColor).toBe(INK);
       expect(Number(cardInfo.titleWeight)).toBeGreaterThanOrEqual(700);
 
       // 3) Zero solid green square buttons on activity cards; MapPin present per stop.
@@ -231,7 +243,7 @@ for (const vp of [
       );
       expect(realErrors).toEqual([]);
 
-      await page.screenshot({ path: `output/playwright/trips-id-dark-${vp.name}.png`, fullPage: true });
+      await page.screenshot({ path: `output/playwright/trips-id-light-${vp.name}.png`, fullPage: true });
       void testInfo;
     });
   });

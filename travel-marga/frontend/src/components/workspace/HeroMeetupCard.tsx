@@ -189,8 +189,8 @@ export function HeroMeetupCard({ tripId, destination, canEdit = false, day1Start
 
   if (loading) {
     return (
-      <div className="rounded-2xl border border-slate-700/80 bg-[#111827] p-5 shadow-lg shadow-black/30">
-        <p className="text-sm font-semibold text-slate-300">Loading meetup point…</p>
+      <div className="rounded-2xl border border-neutral-300 bg-white p-5 shadow-sm">
+        <p className="text-sm font-semibold text-neutral-700">Loading meetup point…</p>
       </div>
     );
   }
@@ -198,9 +198,9 @@ export function HeroMeetupCard({ tripId, destination, canEdit = false, day1Start
   // Editing / inline quick-set form.
   if (editing && canEdit) {
     return (
-      <div className="rounded-2xl border border-orange-500/40 bg-[#111827] p-5 shadow-lg shadow-black/30">
+      <div className="rounded-2xl border border-orange-500/40 bg-white p-5 shadow-sm">
         <div className="flex items-center justify-between gap-2">
-          <h3 className="text-sm font-bold text-white">{meetup ? 'Edit Meetup Point' : 'Set Meetup Point & Time'}</h3>
+          <h3 className="text-sm font-bold text-neutral-950">{meetup ? 'Edit Meetup Point' : 'Set Meetup Point & Time'}</h3>
           {meetup && (
             <button
               type="button"
@@ -208,17 +208,17 @@ export function HeroMeetupCard({ tripId, destination, canEdit = false, day1Start
                 setEditing(false);
                 resetForm();
               }}
-              className="px-3 py-1.5 text-xs font-semibold text-slate-100 rounded-lg border border-slate-700 bg-slate-800/90 hover:bg-slate-700 hover:border-orange-500/60 transition-all"
+              className="px-3 py-1.5 text-xs font-semibold text-neutral-950 rounded-lg border border-neutral-300 bg-white hover:border-orange-500 hover:bg-orange-50 transition-all"
             >
               Cancel
             </button>
           )}
         </div>
-        <p className="mt-1 text-xs font-semibold text-slate-300">
+        <p className="mt-1 text-xs font-medium text-neutral-800">
           Coordinate where and when everyone gathers before Day 1 begins.
         </p>
 
-        <label className="mt-3 block text-[11px] font-bold uppercase tracking-wide text-slate-300" htmlFor="meetup-name">
+        <label className="mt-3 block text-[11px] font-bold uppercase tracking-wide text-neutral-500" htmlFor="meetup-name">
           Location Name
         </label>
         <input
@@ -228,10 +228,10 @@ export function HeroMeetupCard({ tripId, destination, canEdit = false, day1Start
           onChange={(e) => setName(e.target.value.slice(0, 300))}
           placeholder="e.g., Belagavi Railway Station Main Gate"
           maxLength={300}
-          className="mt-1 w-full rounded-xl border border-slate-700 bg-slate-900 px-3 py-2 text-sm font-semibold text-white placeholder:text-slate-500 focus:border-orange-500 focus:outline-none focus:ring-2 focus:ring-orange-500/30"
+          className="mt-1 w-full rounded-xl border border-neutral-300 bg-white px-3 py-2 text-sm font-medium text-neutral-950 placeholder:text-neutral-400 focus:border-orange-500 focus:outline-none focus:ring-2 focus:ring-orange-500/30"
         />
 
-        <label className="mt-3 block text-[11px] font-bold uppercase tracking-wide text-slate-300">
+        <label className="mt-3 block text-[11px] font-bold uppercase tracking-wide text-neutral-500">
           Meeting Time / Countdown
         </label>
         <div className="mt-1 flex flex-wrap gap-1.5">
@@ -247,8 +247,8 @@ export function HeroMeetupCard({ tripId, destination, canEdit = false, day1Start
                 }}
                 className={`px-3 py-1.5 text-xs font-bold rounded-lg border transition-all ${
                   active
-                    ? 'border-orange-500 bg-orange-500/15 text-orange-300'
-                    : 'border-slate-700 bg-slate-800/90 text-slate-100 hover:border-orange-500/60'
+                    ? 'border-orange-500 bg-orange-50 text-orange-700'
+                    : 'border-neutral-300 bg-white text-neutral-950 hover:border-orange-500 hover:bg-orange-50'
                 }`}
               >
                 In {m >= 60 ? `${m / 60}h` : `${m}m`}
@@ -264,10 +264,10 @@ export function HeroMeetupCard({ tripId, destination, canEdit = false, day1Start
             if (e.target.value) setPreset(null);
           }}
           aria-label="Custom meetup date and time"
-          className="mt-2 w-full rounded-xl border border-slate-700 bg-slate-900 px-3 py-2 text-sm font-semibold text-white focus:border-orange-500 focus:outline-none focus:ring-2 focus:ring-orange-500/30"
+          className="mt-2 w-full rounded-xl border border-neutral-300 bg-white px-3 py-2 text-sm font-medium text-neutral-950 focus:border-orange-500 focus:outline-none focus:ring-2 focus:ring-orange-500/30"
         />
 
-        <label className="mt-3 block text-[11px] font-bold uppercase tracking-wide text-slate-300" htmlFor="meetup-note">
+        <label className="mt-3 block text-[11px] font-bold uppercase tracking-wide text-neutral-500" htmlFor="meetup-note">
           Landmark Note
         </label>
         <input
@@ -277,16 +277,16 @@ export function HeroMeetupCard({ tripId, destination, canEdit = false, day1Start
           onChange={(e) => setNote(e.target.value.slice(0, 500))}
           placeholder="e.g., Meet near Platform 1 clock tower"
           maxLength={500}
-          className="mt-1 w-full rounded-xl border border-slate-700 bg-slate-900 px-3 py-2 text-sm font-semibold text-white placeholder:text-slate-500 focus:border-orange-500 focus:outline-none focus:ring-2 focus:ring-orange-500/30"
+          className="mt-1 w-full rounded-xl border border-neutral-300 bg-white px-3 py-2 text-sm font-medium text-neutral-950 placeholder:text-neutral-400 focus:border-orange-500 focus:outline-none focus:ring-2 focus:ring-orange-500/30"
         />
 
-        {error && <p className="mt-2 text-xs font-semibold text-rose-400 break-words">{error}</p>}
+        {error && <p className="mt-2 text-xs font-semibold text-rose-600 break-words">{error}</p>}
 
         <button
           type="button"
           onClick={save}
           disabled={saving || !name.trim()}
-          className="mt-3 w-full rounded-xl bg-orange-500 px-3 py-2.5 text-sm font-bold text-white transition-colors hover:bg-orange-600 disabled:opacity-60"
+          className="mt-3 w-full rounded-xl bg-[#FF8832] px-3 py-2.5 text-sm font-bold text-white transition-colors hover:bg-[#E8741F] disabled:opacity-60"
         >
           {saving ? 'Saving…' : 'Save Meetup Point'}
         </button>
@@ -299,21 +299,21 @@ export function HeroMeetupCard({ tripId, destination, canEdit = false, day1Start
     const countdown = countdownLabel(meetup.meet_at, now);
     const relative = relativeToDay1(meetup.meet_at, day1StartISO);
     return (
-      <div className="rounded-2xl border border-emerald-500/40 bg-[#111827] p-5 shadow-lg shadow-black/30">
+      <div className="rounded-2xl border border-emerald-500/40 bg-white p-5 shadow-sm">
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
-            <p className="text-[10px] font-bold uppercase tracking-wider text-emerald-400">Pre-Trip Meetup Point</p>
-            <p className="mt-1 text-base font-bold leading-snug text-white break-words">{meetup.place_name}</p>
+            <p className="text-[10px] font-bold uppercase tracking-wider text-emerald-700">Pre-Trip Meetup Point</p>
+            <p className="mt-1 text-base font-bold leading-snug text-neutral-950 break-words">{meetup.place_name}</p>
           </div>
           <span className={`shrink-0 rounded-full px-2.5 py-1 text-[11px] font-bold tabular-nums ${TONE_PILL[countdown.tone]}`}>
             {countdown.label}
           </span>
         </div>
 
-        <p className="mt-2 text-sm font-bold text-slate-100 break-words">{formatMeetDate(meetup.meet_at)}</p>
-        {relative && <p className="text-xs font-semibold text-slate-300">{relative}</p>}
+        <p className="mt-2 text-sm font-bold text-neutral-950 break-words">{formatMeetDate(meetup.meet_at)}</p>
+        {relative && <p className="text-xs font-medium text-neutral-700">{relative}</p>}
         {meetup.landmark_note && (
-          <p className="mt-1.5 text-sm font-semibold text-slate-200 leading-snug break-words">{meetup.landmark_note}</p>
+          <p className="mt-1.5 text-sm font-medium text-neutral-800 leading-snug break-words">{meetup.landmark_note}</p>
         )}
 
         <div className="mt-3 flex flex-wrap items-center gap-2">
@@ -321,7 +321,7 @@ export function HeroMeetupCard({ tripId, destination, canEdit = false, day1Start
             href={mapsUrl(meetup, destination)}
             target="_blank"
             rel="noopener noreferrer"
-            className="px-3 py-1.5 rounded-lg border border-slate-700 bg-slate-800/90 hover:bg-slate-700 hover:border-orange-500/60 text-slate-100 font-semibold text-xs transition-all inline-flex items-center gap-1"
+            className="px-3 py-1.5 rounded-lg border border-neutral-300 bg-white hover:border-orange-500 hover:bg-orange-50 text-neutral-950 font-semibold text-xs transition-all inline-flex items-center gap-1"
           >
             Open in Google Maps <span aria-hidden="true">↗</span>
           </a>
@@ -329,7 +329,7 @@ export function HeroMeetupCard({ tripId, destination, canEdit = false, day1Start
             <button
               type="button"
               onClick={startEdit}
-              className="px-3 py-1.5 rounded-lg border border-slate-700 bg-slate-800/90 hover:bg-slate-700 hover:border-orange-500/60 text-slate-100 font-semibold text-xs transition-all inline-flex items-center"
+              className="px-3 py-1.5 rounded-lg border border-neutral-300 bg-white hover:border-orange-500 hover:bg-orange-50 text-neutral-950 font-semibold text-xs transition-all inline-flex items-center"
             >
               Edit Meetup Point
             </button>
@@ -341,16 +341,16 @@ export function HeroMeetupCard({ tripId, destination, canEdit = false, day1Start
 
   // No meetup yet.
   return (
-    <div className="rounded-2xl border border-dashed border-orange-500/50 bg-[#111827] p-5 shadow-lg shadow-black/30">
-      <p className="text-[10px] font-bold uppercase tracking-wider text-orange-400">Pre-Trip Meetup Point</p>
-      <p className="mt-1.5 text-sm font-semibold text-slate-200 leading-snug">
+    <div className="rounded-2xl border border-dashed border-orange-500/50 bg-orange-50/50 p-5 shadow-sm">
+      <p className="text-[10px] font-bold uppercase tracking-wider text-orange-700">Pre-Trip Meetup Point</p>
+      <p className="mt-1.5 text-sm font-medium text-neutral-800 leading-snug">
         No pre-trip meetup spot set yet — coordinate where and when everyone gathers before Day 1 begins.
       </p>
       {canEdit ? (
         <button
           type="button"
           onClick={startEdit}
-          className="mt-3 inline-flex items-center rounded-lg bg-orange-500 px-4 py-2.5 text-sm font-bold text-white hover:bg-orange-600 transition-colors"
+          className="mt-3 inline-flex items-center rounded-lg bg-[#FF8832] px-4 py-2.5 text-sm font-bold text-white hover:bg-[#E8741F]"
         >
           Set Meetup Point &amp; Time
         </button>
