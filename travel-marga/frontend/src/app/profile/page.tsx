@@ -66,7 +66,7 @@ function initials(name: string): string {
  * survives navigation (unlike an ephemeral ``blob:`` object URL), so the avatar
  * is still there when the user leaves /profile and comes back.
  */
-async function compressImage(file: File, max = 256, quality = 0.82): Promise<string> {
+async function compressImage(file: File, max = 192, quality = 0.8): Promise<string> {
   const dataUrl = await new Promise<string>((resolve, reject) => {
     const reader = new FileReader();
     reader.onload = () => resolve(reader.result as string);
@@ -93,6 +93,28 @@ async function compressImage(file: File, max = 256, quality = 0.82): Promise<str
   ctx.fillRect(0, 0, w, h);
   ctx.drawImage(img, 0, 0, w, h);
   return canvas.toDataURL('image/jpeg', quality);
+}
+
+// Dual-layer persistence: a per-user localStorage cache is an instant fallback
+// so the avatar never flashes "PB" or disappears while the server responds (or
+// if a GET is slow / fails). The server profile is always the source of truth.
+const AVATAR_CACHE_PREFIX = 'travel-marga_avatar_';
+function readCachedAvatar(userId?: string | null): string | null {
+  if (!userId || typeof window === 'undefined') return null;
+  try {
+    return localStorage.getItem(AVATAR_CACHE_PREFIX + userId);
+  } catch {
+    return null;
+  }
+}
+function writeCachedAvatar(userId: string | null | undefined, dataUrl: string | null): void {
+  if (!userId || typeof window === 'undefined') return;
+  try {
+    if (dataUrl) localStorage.setItem(AVATAR_CACHE_PREFIX + userId, dataUrl);
+    else localStorage.removeItem(AVATAR_CACHE_PREFIX + userId);
+  } catch {
+    /* storage unavailable — non-fatal */
+  }
 }
 
 export default function ProfilePage() {
@@ -138,7 +160,11 @@ export default function ProfilePage() {
     setLanguages(p.languages ?? []);
     setEmergencyName(p.emergency_contact_name ?? '');
     setEmergencyPhone(p.emergency_contact_phone ?? '');
-    setAvatarPreview(p.avatar_url ?? authUser?.avatar_url ?? null);
+    // Server value wins; fall back to the per-user cache, then the auth avatar.
+    const resolved = p.avatar_url || readCachedAvatar(authUser?.id) || authUser?.avatar_url || null;
+    setAvatarPreview(resolved);
+    // Keep the cache warm so a reload/navigation shows it instantly.
+    if (p.avatar_url) writeCachedAvatar(authUser?.id, p.avatar_url);
   }, [authUser]);
 
   useEffect(() => {
@@ -166,6 +192,14 @@ export default function ProfilePage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [authUser?.id]);
 
+  // Instant cache hydration — paint the cached avatar immediately on mount/reload
+  // so the initials ("PB") never flash while the server profile is still loading.
+  useEffect(() => {
+    if (!authUser?.id) return;
+    const cached = readCachedAvatar(authUser.id);
+    if (cached) setAvatarPreview((prev) => prev ?? cached);
+  }, [authUser?.id]);
+
   const toggle = (list: string[], setList: (v: string[]) => void, value: string) => {
     setList(list.includes(value) ? list.filter((v) => v !== value) : [...list, value]);
   };
@@ -180,20 +214,27 @@ export default function ProfilePage() {
       setUploading(true);
       setBanner(null);
       try {
-        // Compress on a canvas → persistent data-URI (survives navigation).
+        // Compress on a canvas → persistent 192x192 JPEG data-URI (~15-25 KB).
         const dataUrl = await compressImage(file);
         setAvatarPreview(dataUrl); // instant preview
         // Persist via PUT /api/v1/profiles/me and stay on /profile.
         const updated = await api.updateMyTravelerProfile({ avatar_url: dataUrl });
+        // Verify the server actually stored + echoed the avatar back.
+        if (!updated || updated.avatar_url !== dataUrl) {
+          throw new Error(
+            'Server did not confirm the new photo (avatar_url missing in response).',
+          );
+        }
         setProfile(updated);
-        setAvatarPreview(updated.avatar_url ?? dataUrl);
-        // Keep cached auth/profile state in sync so other surfaces see it too.
+        setAvatarPreview(updated.avatar_url);
+        // Dual-layer cache: per-user localStorage (instant fallback) + auth state.
+        writeCachedAvatar(authUser?.id, updated.avatar_url);
         if (typeof window !== 'undefined') {
           try {
             const current = JSON.parse(localStorage.getItem('travel-marga_user') || '{}');
             localStorage.setItem(
               'travel-marga_user',
-              JSON.stringify({ ...current, avatar_url: updated.avatar_url ?? dataUrl }),
+              JSON.stringify({ ...current, avatar_url: updated.avatar_url }),
             );
           } catch {
             /* storage unavailable — non-fatal */
@@ -202,12 +243,17 @@ export default function ProfilePage() {
         showBanner('success', 'Profile photo updated!');
       } catch (err) {
         console.error('Avatar upload failed:', err);
-        showBanner('error', 'Could not upload your photo. Please try again.');
+        // Surface the exact failure instead of swallowing it silently.
+        const msg = err instanceof Error ? err.message : String(err);
+        const detail = /avatar|profile|relation|column|uuid|value too long|invalid/i.test(msg)
+          ? msg
+          : `Could not upload your photo. ${msg}`.trim();
+        showBanner('error', detail || 'Could not upload your photo. Please try again.');
       } finally {
         setUploading(false);
       }
     },
-    [showBanner],
+    [authUser?.id, showBanner],
   );
 
   const removeAvatar = useCallback(async () => {
@@ -217,6 +263,7 @@ export default function ProfilePage() {
       const updated = await api.updateMyTravelerProfile({ avatar_url: null });
       setProfile(updated);
       setAvatarPreview(null);
+      writeCachedAvatar(authUser?.id, null);
       showBanner('success', 'Profile photo removed.');
     } catch (err) {
       console.error('Avatar removal failed:', err);
@@ -224,7 +271,7 @@ export default function ProfilePage() {
     } finally {
       setUploading(false);
     }
-  }, [showBanner]);
+  }, [authUser?.id, showBanner]);
 
   const handleSave = useCallback(async () => {
     setSaving(true);

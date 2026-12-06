@@ -47,6 +47,28 @@ ALTER TABLE public.traveler_profiles
     ADD COLUMN IF NOT EXISTS is_id_verified          boolean     DEFAULT false,
     ADD COLUMN IF NOT EXISTS updated_at              timestamptz DEFAULT now();
 
+-- avatar_url must hold compressed data:image/... base64 avatars (~15-45 KB), so
+-- it must be TEXT — never VARCHAR(n) (which fails with "value too long").
+ALTER TABLE public.traveler_profiles ALTER COLUMN avatar_url TYPE TEXT;
+
+-- The SQLAlchemy model maps travel_styles / languages as JSON. Some early
+-- deployments created them as text[] (ARRAY); that mismatch makes every INSERT
+-- fail with ProgrammingError ("column is of type text[] but expression is of
+-- type json") and the avatar is silently dropped. Force jsonb to match the
+-- model. to_jsonb() is a no-op when the column is already jsonb, so this is
+-- idempotent and safe to re-run.
+ALTER TABLE public.traveler_profiles ALTER COLUMN travel_styles DROP DEFAULT;
+ALTER TABLE public.traveler_profiles ALTER COLUMN travel_styles TYPE jsonb USING to_jsonb(travel_styles);
+UPDATE public.traveler_profiles SET travel_styles = '{}'::jsonb WHERE travel_styles IS NULL;
+ALTER TABLE public.traveler_profiles ALTER COLUMN travel_styles SET DEFAULT '[]'::jsonb;
+ALTER TABLE public.traveler_profiles ALTER COLUMN travel_styles SET NOT NULL;
+
+ALTER TABLE public.traveler_profiles ALTER COLUMN languages DROP DEFAULT;
+ALTER TABLE public.traveler_profiles ALTER COLUMN languages TYPE jsonb USING to_jsonb(languages);
+UPDATE public.traveler_profiles SET languages = '{}'::jsonb WHERE languages IS NULL;
+ALTER TABLE public.traveler_profiles ALTER COLUMN languages SET DEFAULT '[]'::jsonb;
+ALTER TABLE public.traveler_profiles ALTER COLUMN languages SET NOT NULL;
+
 -- ---------------------------------------------------------------------------
 -- 2. trips — shared Google Drive album columns
 -- ---------------------------------------------------------------------------

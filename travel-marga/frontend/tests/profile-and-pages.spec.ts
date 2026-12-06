@@ -90,21 +90,29 @@ async function signIn(page: Page) {
   // `?from=logout` skips the login video reveal so the form is immediately usable.
   await page.goto('/login?from=logout', { waitUntil: 'domcontentloaded' });
   await page.locator('#email').waitFor({ state: 'visible', timeout: 20_000 });
-  await page.locator('#email').fill('test@example.com');
-  await page.locator('#password').fill('secret123');
-  const remember = page.locator('input[type="checkbox"]').first();
-  if (await remember.isVisible().catch(() => false)) await remember.check().catch(() => {});
-  await page.locator('button[type="submit"]').first().click();
 
-  // The form may client-navigate to /dashboard, but the server middleware can
-  // bounce back to /login?redirect=/dashboard if the auth cookie races. Let the
-  // cookie settle, then land on /dashboard deterministically (retry a few times).
-  await page.waitForTimeout(1500);
-  for (let i = 0; i < 3 && /\/login/.test(page.url()); i++) {
-    await page.goto('/dashboard', { waitUntil: 'domcontentloaded' });
-    await page.waitForTimeout(800);
+  const hasAuthCookie = async () =>
+    (await page.context().cookies()).some(
+      (c) => c.name.startsWith('sb-') && c.name.endsWith('-auth-token'),
+    );
+
+  // The submit click can land before React hydrates (mobile), and @supabase/ssr
+  // writes the ``sb-<ref>-auth-token`` cookie asynchronously. Retry the submit
+  // until that cookie exists, then navigate deterministically (the middleware
+  // only allows protected routes once the cookie is present).
+  for (let attempt = 0; attempt < 4 && !(await hasAuthCookie()); attempt++) {
+    await page.locator('#email').fill('test@example.com');
+    await page.locator('#password').fill('secret123');
+    const remember = page.locator('input[type="checkbox"]').first();
+    if (await remember.isVisible().catch(() => false)) await remember.check().catch(() => {});
+    await page.locator('button[type="submit"]').first().click();
+    for (let i = 0; i < 40 && !(await hasAuthCookie()); i++) {
+      await page.waitForTimeout(250);
+    }
   }
-  await expect(page.locator('h1').first()).toContainText('Explore & Upcoming Trips', { timeout: 25_000 });
+
+  await page.goto('/dashboard', { waitUntil: 'domcontentloaded' });
+  await expect(page.locator('h1').first()).toContainText('Explore & Upcoming Trips', { timeout: 30_000 });
 }
 
 function collectErrors(page: Page): string[] {
@@ -174,6 +182,13 @@ test.describe('/profile — photo upload persists across navigation', () => {
     // Navigate away and come back — the photo must still be displayed.
     await page.goto('/dashboard', { waitUntil: 'domcontentloaded' });
     await page.goto('/profile', { waitUntil: 'domcontentloaded' });
+    await expect(page.getByRole('heading', { name: 'My Profile' })).toBeVisible();
+    await expect(page.locator('img[alt="Avatar"]').first()).toHaveAttribute('src', /^data:image/, {
+      timeout: 10_000,
+    });
+
+    // Survive a full page reload too (cache + server both hold the avatar).
+    await page.reload({ waitUntil: 'domcontentloaded' });
     await expect(page.getByRole('heading', { name: 'My Profile' })).toBeVisible();
     await expect(page.locator('img[alt="Avatar"]').first()).toHaveAttribute('src', /^data:image/, {
       timeout: 10_000,

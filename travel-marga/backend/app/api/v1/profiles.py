@@ -172,10 +172,11 @@ async def _respond(db: AsyncSession, user: CurrentUser) -> dict[str, Any]:
     try:
         profile = await _ensure_profile(db, user)
         await db.commit()
-    except ProgrammingError:
-        # ``traveler_profiles`` not present in the live DB yet — never 500.
+    except ProgrammingError as exc:
+        # ``traveler_profiles`` missing OR schema drift (e.g. a column type
+        # mismatch) — log the real cause and degrade gracefully, never 500.
         await db.rollback()
-        logger.warning("traveler_profiles table unavailable; returning default profile")
+        logger.warning("traveler_profiles read failed (%s); returning default profile", exc)
         completed, hosted = await _safe_counts(db, user["id"])
         return _default_profile(user, completed, hosted)
     completed, hosted = await _safe_counts(db, profile.user_id)
@@ -198,9 +199,9 @@ async def update_me(
 ) -> Any:
     try:
         profile = await _ensure_profile(db, user)
-    except ProgrammingError:
+    except ProgrammingError as exc:
         await db.rollback()
-        logger.warning("traveler_profiles table unavailable; ignoring profile update")
+        logger.warning("traveler_profiles update skipped (%s); returning default profile", exc)
         completed, hosted = await _safe_counts(db, user["id"])
         return _default_profile(user, completed, hosted)
 
@@ -233,9 +234,9 @@ async def update_me(
         )
     try:
         await db.commit()
-    except ProgrammingError:
+    except ProgrammingError as exc:
         await db.rollback()
-        logger.warning("traveler_profiles table unavailable; update not persisted")
+        logger.warning("traveler_profiles update not persisted (%s)", exc)
         completed, hosted = await _safe_counts(db, user["id"])
         return _default_profile(user, completed, hosted)
     completed, hosted = await _safe_counts(db, profile.user_id)
