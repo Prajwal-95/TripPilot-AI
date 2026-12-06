@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useMemo } from 'react'
 import { useRouter } from 'next/navigation'
-import { Plus, Search, Compass, Calendar, MapPin } from 'lucide-react'
+import { Plus, Search, Compass, Calendar, MapPin, MessageCircle } from 'lucide-react'
 import { useAuth } from '@/context/auth-context'
 import { supabaseApi } from '@/lib/supabase-api'
 import { api } from '@/lib/api-client'
@@ -134,6 +134,23 @@ export default function DashboardPage() {
     <div className="min-h-screen bg-white flex flex-col">
       <Navbar />
 
+      {/* Floating World Chat quick-access dock (xl+ only, never overlaps cards) */}
+      <button
+        type="button"
+        onClick={() => router.push('/community')}
+        aria-label="Open World Chat — Live Traveler Lounge"
+        className="fixed right-5 top-1/2 -translate-y-1/2 z-30 hidden xl:flex flex-col items-center gap-1.5 rounded-2xl border border-emerald-200 bg-white/90 px-3.5 py-3 text-emerald-700 shadow-card backdrop-blur-md transition-colors hover:bg-emerald-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 focus-visible:ring-offset-2"
+      >
+        <span className="relative flex h-2.5 w-2.5">
+          <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75" />
+          <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-emerald-500" />
+        </span>
+        <MessageCircle size={20} />
+        <span className="text-[10px] font-semibold uppercase tracking-wider [writing-mode:vertical-rl] rotate-180">
+          World Chat
+        </span>
+      </button>
+
       {/* Full-bleed editorial hero banner */}
       <section
         className="relative w-full overflow-hidden"
@@ -241,6 +258,22 @@ export default function DashboardPage() {
               </button>
             )}
           </div>
+
+          {/* World Chat quick-access — fills the previously empty right half */}
+          <button
+            type="button"
+            onClick={() => router.push('/community')}
+            aria-label="World Chat — Live Traveler Lounge"
+            className="group inline-flex items-center gap-2.5 rounded-full border border-emerald-200 bg-emerald-50 px-4 py-2 text-sm font-semibold text-emerald-800 shadow-subtle transition-colors hover:bg-emerald-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 focus-visible:ring-offset-2"
+          >
+            <span className="relative flex h-2.5 w-2.5">
+              <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75" />
+              <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-emerald-500" />
+            </span>
+            <MessageCircle size={16} />
+            <span>World Chat</span>
+            <span className="hidden md:inline text-emerald-600 font-normal">· Live Traveler Lounge</span>
+          </button>
         </div>
 
         {activeTab === 'explore' ? (

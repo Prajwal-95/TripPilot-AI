@@ -3,6 +3,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '@/context/auth-context';
+import { useTheme } from '@/context/theme-context';
 import { api } from '@/lib/api-client';
 import { Navbar } from '@/components/layout/navbar';
 import type { TravelerProfile } from '@/types/api';
@@ -22,6 +23,8 @@ import {
   AlertCircle,
   X,
   BadgeCheck,
+  Moon,
+  Sun,
 } from 'lucide-react';
 
 const GENDERS = ['female', 'male', 'non_binary', 'prefer_not_to_say'] as const;
@@ -120,6 +123,7 @@ function writeCachedAvatar(userId: string | null | undefined, dataUrl: string | 
 export default function ProfilePage() {
   const router = useRouter();
   const { user: authUser, isReady, isAuthenticated, isLoading, logout } = useAuth();
+  const { theme, toggleTheme } = useTheme();
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const [profile, setProfile] = useState<TravelerProfile | null>(null);
@@ -485,6 +489,16 @@ export default function ProfilePage() {
               </div>
 
               <div className="flex flex-col gap-2">
+                <button
+                  type="button"
+                  onClick={toggleTheme}
+                  aria-label={`Switch to ${theme === 'dark' ? 'light' : 'dark'} mode`}
+                  aria-pressed={theme === 'dark'}
+                  className="inline-flex items-center justify-center gap-2 rounded-xl border border-ink-200 bg-white px-4 py-2.5 text-sm font-medium text-ink-700 hover:bg-sand-50 transition-colors"
+                >
+                  {theme === 'dark' ? <Sun size={16} className="text-terracotta-500" /> : <Moon size={16} className="text-forest-600" />}
+                  {theme === 'dark' ? 'Light Mode' : 'Dark Mode'}
+                </button>
                 <button
                   type="button"
                   onClick={() => router.push('/settings')}

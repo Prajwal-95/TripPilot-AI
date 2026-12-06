@@ -82,7 +82,7 @@ test.describe('Post-login landing experience', () => {
     expect(page.url()).not.toContain('/trips/new');
   });
 
-  test('green + Create Trip button is visible and navigates to /trips/new', async ({ page }, testInfo) => {
+  test('green + Create Trip button is visible and navigates to /trips/new', async ({ page }) => {
     await signIn(page);
 
     // Hero action-bar Create Trip button is visible on both desktop and mobile.
@@ -90,12 +90,9 @@ test.describe('Post-login landing experience', () => {
     await expect(heroCreate).toBeVisible();
     await expect(heroCreate).toHaveClass(/bg-emerald-600/);
 
-    // On desktop the navbar also exposes a top-right green Create Trip link.
-    if (testInfo.project.name === 'desktop') {
-      const navCreate = page.getByRole('link', { name: 'Create Trip' }).first();
-      await expect(navCreate).toBeVisible();
-      await expect(navCreate).toHaveClass(/bg-emerald-600/);
-    }
+    // "+ Create Trip" now lives only in the Home hero — the navbar no longer
+    // exposes a duplicate Create Trip link.
+    await expect(page.locator('nav').getByRole('link', { name: 'Create Trip' })).toHaveCount(0);
 
     await heroCreate.click();
     await page.waitForURL('**/trips/new', { timeout: 20_000 });

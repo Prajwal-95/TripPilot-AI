@@ -130,8 +130,8 @@ function realErrors(errors: string[]): string[] {
   );
 }
 
-test.describe('Navbar — single Profile link + single green Create Trip', () => {
-  test('desktop & mobile show exactly one Profile link and one green Create Trip', async ({ page }, testInfo) => {
+test.describe('Navbar — single Profile link, no Create Trip in navbar', () => {
+  test('desktop & mobile show exactly one Profile link and no Create Trip in the navbar', async ({ page }, testInfo) => {
     await signIn(page);
     await page.goto('/profile', { waitUntil: 'domcontentloaded' });
     await expect(page.getByRole('heading', { name: 'My Profile' })).toBeVisible();
@@ -144,9 +144,12 @@ test.describe('Navbar — single Profile link + single green Create Trip', () =>
     const profileLinks = page.getByRole('link', { name: 'Profile', exact: true }).filter({ visible: true });
     await expect(profileLinks).toHaveCount(1);
 
-    const createLinks = page.getByRole('link', { name: 'Create Trip', exact: true }).filter({ visible: true });
-    await expect(createLinks).toHaveCount(1);
-    await expect(createLinks.first()).toHaveClass(/bg-emerald-600/);
+    // "+ Create Trip" now lives only in the Home hero — never in the navbar.
+    const navCreateLinks = page
+      .locator('nav, aside[aria-label="Navigation menu"]')
+      .getByRole('link', { name: 'Create Trip', exact: true })
+      .filter({ visible: true });
+    await expect(navCreateLinks).toHaveCount(0);
 
     // No leftover duplicate "Traveler Profile" modal trigger in the navbar.
     await expect(page.getByRole('button', { name: 'Traveler Profile' })).toHaveCount(0);

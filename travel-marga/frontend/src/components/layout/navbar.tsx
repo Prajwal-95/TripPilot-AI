@@ -1,35 +1,33 @@
 ﻿'use client';
 
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
 import { useState } from 'react';
-import { Compass, Plus, LayoutDashboard, User, Settings, LogOut, Menu, X, Sun, Moon, MessageCircle } from 'lucide-react';
+import { Compass, LayoutDashboard, User, Settings, Menu, X, MessageCircle } from 'lucide-react';
 import { useAuth } from '@/context/auth-context';
-import { useTheme } from '@/context/theme-context';
 import { BrandWordmark } from '@/components/travel-marga/brand-wordmark';
 
+type NavLink = { href: string; label: string; icon: React.ReactNode };
+
 export function Navbar({ className = '' }: { className?: string }) {
-  const { isAuthenticated, logout } = useAuth();
-  const { theme, toggleTheme } = useTheme();
-  const router = useRouter();
+  const { isAuthenticated } = useAuth();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
-  const handleLogout = () => {
-    logout();
-    router.replace('/login?from=logout');
-  };
-
-  // Single, clean authenticated navigation. No duplicate "Traveler Profile"
-  // modal button and no redundant "Plan New Trip" link — the solid green
-  // "+ Create Trip" CTA is the one and only trip-creation entry point.
-  const navLinks = isAuthenticated
+  // Single, ordered navigation. `Home` is always first and `Contact` last.
+  // The redundant Sign Out, Dark Mode toggle, and "+ Create Trip" controls now
+  // live on /profile and in the Home hero respectively — not in the navbar.
+  const navLinks: NavLink[] = isAuthenticated
     ? [
-        { href: '/dashboard', label: 'Dashboard', icon: <LayoutDashboard size={16} /> },
+        { href: '/dashboard', label: 'Home', icon: <LayoutDashboard size={16} /> },
+        { href: '/about', label: 'About Us', icon: null },
         { href: '/community', label: 'World Chat', icon: <MessageCircle size={16} /> },
         { href: '/profile', label: 'Profile', icon: <User size={16} /> },
         { href: '/settings', label: 'Settings', icon: <Settings size={16} /> },
+        { href: '/contact', label: 'Contact', icon: null },
       ]
-    : [];
+    : [
+        { href: '/about', label: 'About Us', icon: null },
+        { href: '/contact', label: 'Contact', icon: null },
+      ];
 
   return (
     <>
@@ -48,53 +46,17 @@ export function Navbar({ className = '' }: { className?: string }) {
 
             {/* Desktop nav */}
             <div className="hidden lg:flex items-center gap-2">
-              <Link
-                href="/about"
-                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-sm font-medium text-ink-700 dark:text-ink-200 hover:bg-ocean-500/10 hover:text-ocean-700 transition-colors"
-              >
-                About Us
-              </Link>
-              <Link
-                href="/contact"
-                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-sm font-medium text-ink-700 dark:text-ink-200 hover:bg-ocean-500/10 hover:text-ocean-700 transition-colors"
-              >
-                Contact
-              </Link>
-              {isAuthenticated ? (
-                <>
-                  {navLinks.map((link) => (
-                    <Link
-                      key={link.href}
-                      href={link.href}
-                      className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-sm font-medium text-ink-700 dark:text-ink-200 hover:bg-ocean-500/10 hover:text-ocean-700 transition-colors"
-                    >
-                      {link.icon}
-                      {link.label}
-                    </Link>
-                  ))}
-                  <Link
-                    href="/trips/new"
-                    className="ml-1 inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 px-4 py-2 text-sm font-semibold text-white shadow-card transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 focus-visible:ring-offset-2"
-                  >
-                    <Plus size={16} /> Create Trip
-                  </Link>
-                  <button
-                    type="button"
-                    onClick={toggleTheme}
-                    aria-label={`Switch to ${theme === 'dark' ? 'light' : 'dark'} mode`}
-                    title={`Switch to ${theme === 'dark' ? 'light' : 'dark'} mode`}
-                    className="inline-flex items-center justify-center p-2 rounded-xl text-forest-600 bg-forest-50 hover:bg-forest-100 transition-colors"
-                  >
-                    {theme === 'dark' ? <Sun size={16} /> : <Moon size={16} />}
-                  </button>
-                  <button
-                    onClick={handleLogout}
-                    className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-sm font-medium text-terracotta-600 hover:bg-terracotta-50 transition-colors"
-                  >
-                    <LogOut size={16} /> Sign Out
-                  </button>
-                </>
-              ) : (
+              {navLinks.map((link) => (
+                <Link
+                  key={link.href}
+                  href={link.href}
+                  className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-sm font-medium text-ink-700 dark:text-ink-200 hover:bg-ocean-500/10 hover:text-ocean-700 transition-colors"
+                >
+                  {link.icon}
+                  {link.label}
+                </Link>
+              ))}
+              {!isAuthenticated && (
                 <>
                   <Link
                     href="/login"
@@ -156,59 +118,18 @@ export function Navbar({ className = '' }: { className?: string }) {
             </button>
           </div>
           <nav className="space-y-1">
-            <Link
-              href="/about"
-              onClick={() => setMobileMenuOpen(false)}
-              className="flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-medium text-ink-700 hover:bg-terracotta-50 hover:text-terracotta-600 transition-colors"
-            >
-              About Us
-            </Link>
-            <Link
-              href="/contact"
-              onClick={() => setMobileMenuOpen(false)}
-              className="flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-medium text-ink-700 hover:bg-terracotta-50 hover:text-terracotta-600 transition-colors"
-            >
-              Contact
-            </Link>
-            {isAuthenticated ? (
-              <>
-                <Link
-                  href="/trips/new"
-                  onClick={() => setMobileMenuOpen(false)}
-                  className="mb-1 flex items-center justify-center gap-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 px-4 py-3 text-sm font-semibold text-white shadow-card transition-colors"
-                >
-                  <Plus size={16} /> Create Trip
-                </Link>
-                {navLinks.map((link) => (
-                  <Link
-                    key={link.href}
-                    href={link.href}
-                    onClick={() => setMobileMenuOpen(false)}
-                    className="flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-medium text-ink-700 hover:bg-terracotta-50 hover:text-terracotta-600 transition-colors"
-                  >
-                    {link.icon}
-                    {link.label}
-                  </Link>
-                ))}
-                <button
-                  type="button"
-                  onClick={toggleTheme}
-                  className="flex w-full items-center gap-3 px-4 py-3 rounded-xl text-sm font-medium text-forest-600 bg-forest-50 hover:bg-forest-100 transition-colors"
-                >
-                  {theme === 'dark' ? <Sun size={16} /> : <Moon size={16} />}
-                  {theme === 'dark' ? 'Light mode' : 'Dark mode'}
-                </button>
-                <button
-                  onClick={() => {
-                    setMobileMenuOpen(false);
-                    handleLogout();
-                  }}
-                  className="flex w-full items-center gap-3 px-4 py-3 rounded-xl text-sm font-medium text-terracotta-600 hover:bg-terracotta-50 transition-colors"
-                >
-                  <LogOut size={16} /> Sign Out
-                </button>
-              </>
-            ) : (
+            {navLinks.map((link) => (
+              <Link
+                key={link.href}
+                href={link.href}
+                onClick={() => setMobileMenuOpen(false)}
+                className="flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-medium text-ink-700 hover:bg-terracotta-50 hover:text-terracotta-600 transition-colors"
+              >
+                {link.icon}
+                {link.label}
+              </Link>
+            ))}
+            {!isAuthenticated && (
               <>
                 <Link
                   href="/login"
