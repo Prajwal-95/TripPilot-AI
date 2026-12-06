@@ -48,6 +48,18 @@ export function Navbar({ className = '' }: { className?: string }) {
 
             {/* Desktop nav */}
             <div className="hidden lg:flex items-center gap-2">
+              <Link
+                href="/about"
+                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-sm font-medium text-ink-700 dark:text-ink-200 hover:bg-ocean-500/10 hover:text-ocean-700 transition-colors"
+              >
+                About Us
+              </Link>
+              <Link
+                href="/contact"
+                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-sm font-medium text-ink-700 dark:text-ink-200 hover:bg-ocean-500/10 hover:text-ocean-700 transition-colors"
+              >
+                Contact
+              </Link>
               {isAuthenticated ? (
                 <>
                   {navLinks.map((link) => (
@@ -144,6 +156,20 @@ export function Navbar({ className = '' }: { className?: string }) {
             </button>
           </div>
           <nav className="space-y-1">
+            <Link
+              href="/about"
+              onClick={() => setMobileMenuOpen(false)}
+              className="flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-medium text-ink-700 hover:bg-terracotta-50 hover:text-terracotta-600 transition-colors"
+            >
+              About Us
+            </Link>
+            <Link
+              href="/contact"
+              onClick={() => setMobileMenuOpen(false)}
+              className="flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-medium text-ink-700 hover:bg-terracotta-50 hover:text-terracotta-600 transition-colors"
+            >
+              Contact
+            </Link>
             {isAuthenticated ? (
               <>
                 <Link

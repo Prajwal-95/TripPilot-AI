@@ -1,8 +1,8 @@
 'use client';
 
 import React, { useState } from 'react';
-import Link from 'next/link';
 import { ChevronDown, ShieldCheck, WifiOff, SplitSquareHorizontal, RefreshCw } from 'lucide-react';
+import { SaasFooter } from '@/components/layout/saas-footer';
 
 /**
  * Editorial SaaS trust sections rendered below "Your Trips" on the dashboard:
@@ -64,27 +64,15 @@ function FaqAccordion() {
   );
 }
 
-function SaasFooter() {
-  return (
-    <footer className="mt-4 border-t border-ink-200/70 pt-8">
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-sm">
-          <Link href="/dashboard" className="text-ink-600 hover:text-terracotta-600 transition-colors">Dashboard</Link>
-          <Link href="/community" className="text-ink-600 hover:text-terracotta-600 transition-colors">Community Hub</Link>
-          <Link href="/trips/new" className="text-ink-600 hover:text-terracotta-600 transition-colors">Create Trip</Link>
-          <Link href="/offline" className="text-ink-600 hover:text-terracotta-600 transition-colors">Offline Survival Guide</Link>
-        </div>
-        <p className="text-xs text-ink-400">© {new Date().getFullYear()} TripPilot AI. All rights reserved.</p>
-      </div>
-    </footer>
-  );
+function SaasFooterWrapper() {
+  return <SaasFooter />;
 }
 
 export function DashboardTrustSections() {
   return (
     <>
       <FaqAccordion />
-      <SaasFooter />
+      <SaasFooterWrapper />
     </>
   );
 }

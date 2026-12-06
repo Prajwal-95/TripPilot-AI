@@ -4,7 +4,7 @@ import type { NextRequest } from 'next/server';
 const PROTECTED_PREFIXES = ['/dashboard', '/trips', '/community', '/settings', '/profile'];
 
 // Public routes that are always accessible without a session.
-const PUBLIC_PREFIXES = ['/login', '/register', '/auth/callback', '/videos'];
+const PUBLIC_PREFIXES = ['/login', '/register', '/auth/callback', '/videos', '/about', '/contact'];
 
 // Public config / dotenv / git files must never be served.
 const BLOCKED_PATTERNS = ['/.env', '/.git', '/.config'];
