@@ -19,6 +19,8 @@ class TravelerProfile(Base):
     gender: Mapped[str | None] = mapped_column(String(32), nullable=True)
     travel_styles: Mapped[list] = mapped_column(JSON, nullable=False, default=list)
     languages: Mapped[list] = mapped_column(JSON, nullable=False, default=list)
+    emergency_contact_name: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    emergency_contact_phone: Mapped[str | None] = mapped_column(String(64), nullable=True)
     is_email_verified: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
     is_phone_verified: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     is_id_verified: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)

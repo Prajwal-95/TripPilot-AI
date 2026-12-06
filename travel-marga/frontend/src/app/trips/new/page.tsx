@@ -6,6 +6,8 @@ import Link from 'next/link'
 import { api, ApiError } from '@/lib/api-client'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
+import { Navbar } from '@/components/layout/navbar'
+import { HERO_IMAGE } from '@/lib/explore-data'
 import {
   Calendar,
   CalendarDays,
@@ -384,12 +386,35 @@ export default function NewTripPage() {
   }
 
   return (
-    <div className="min-h-screen bg-canvas">
-      <div className="max-w-2xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-        <div className="flex items-center justify-between mb-8">
-          <Link href="/" className="flex items-center gap-2 text-ink-500 hover:text-terracotta-600">
+    <div className="min-h-screen bg-white text-ink-900 flex flex-col">
+      <Navbar />
+
+      {/* Compact editorial top banner */}
+      <section
+        className="relative w-full overflow-hidden"
+        style={{
+          backgroundImage: `linear-gradient(180deg, rgba(12,20,28,0.55) 0%, rgba(12,20,28,0.45) 55%, rgba(12,20,28,0.65) 100%), url("${HERO_IMAGE}")`,
+          backgroundSize: 'cover',
+          backgroundPosition: 'center',
+        }}
+      >
+        <div className="mx-auto w-full max-w-2xl px-4 sm:px-6 lg:px-8 py-10 sm:py-12">
+          <h1 className="font-serif text-3xl sm:text-4xl font-bold tracking-tight text-white drop-shadow-sm">
+            {editId ? 'Edit Your Journey' : 'Plan Your Next Journey'}
+          </h1>
+          <p className="mt-2 max-w-xl text-sm sm:text-base text-white/90">
+            {editId
+              ? 'Update your trip details and save to keep your changes.'
+              : 'Tell us where you want to go — AI crafts a day-by-day itinerary within your budget.'}
+          </p>
+        </div>
+      </section>
+
+      <div className="max-w-2xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8 flex-1">
+        <div className="flex items-center justify-between mb-6">
+          <Link href="/dashboard" className="flex items-center gap-2 text-ink-500 hover:text-terracotta-600 transition-colors">
             <ArrowLeft size={18} />
-            <span className="text-sm font-medium">Back to trips</span>
+            <span className="text-sm font-medium">Back to dashboard</span>
           </Link>
         </div>
 
@@ -699,7 +724,7 @@ export default function NewTripPage() {
                 type="submit"
                 form="trip-form"
                 disabled={isCreating || isGenerating || !form.title || !form.destination}
-                variant="terracotta"
+                variant="secondary"
                 className="w-auto px-8"
               >
                 {isCreating ? (

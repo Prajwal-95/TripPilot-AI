@@ -84,6 +84,17 @@ async def _verify_local_jwt(token: str) -> dict[str, Any] | None:
         email = payload.get("email")
         if email:
             user["email"] = email
+        # Carry optional profile claims so ``/profiles/me`` can derive a display
+        # name / avatar straight from the token (no ``users`` table lookup).
+        display_name = payload.get("display_name")
+        if display_name:
+            user["display_name"] = display_name
+        avatar_url = payload.get("avatar_url")
+        if avatar_url:
+            user["avatar_url"] = avatar_url
+        user_metadata = payload.get("user_metadata")
+        if user_metadata:
+            user["user_metadata"] = user_metadata
         return user
     except jwt.PyJWTError:
         return None

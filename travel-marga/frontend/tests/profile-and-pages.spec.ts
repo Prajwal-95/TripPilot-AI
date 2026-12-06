@@ -1,0 +1,178 @@
+import { test, expect, type Page } from '@playwright/test';
+
+// ---------------------------------------------------------------------------
+// Offline mocks: Supabase auth + REST and the backend profile/community APIs so
+// the profile & editorial pages are testable without a live network.
+// ---------------------------------------------------------------------------
+const b64url = (obj: unknown) =>
+  Buffer.from(JSON.stringify(obj)).toString('base64').replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/g, '');
+
+const nowSec = Math.floor(Date.now() / 1000);
+const ACCESS_TOKEN = `${b64url({ alg: 'HS256', typ: 'JWT' })}.${b64url({
+  sub: 'u_test',
+  email: 'test@example.com',
+  exp: nowSec + 3600,
+  iat: nowSec,
+})}.signature`;
+
+const USER = {
+  id: 'u_test',
+  email: 'test@example.com',
+  aud: 'authenticated',
+  role: 'authenticated',
+  app_metadata: { provider: 'email', providers: ['email'] },
+  user_metadata: { display_name: 'Test Traveler' },
+  created_at: new Date(nowSec * 1000).toISOString(),
+};
+
+const SESSION = {
+  access_token: ACCESS_TOKEN,
+  refresh_token: 'fake-refresh-token',
+  expires_in: 3600,
+  expires_at: nowSec + 3600,
+  token_type: 'bearer',
+  user: USER,
+};
+
+const PROFILE = {
+  user_id: 'u_test',
+  display_name: 'Test Traveler',
+  avatar_url: null,
+  bio: 'Hello world',
+  home_city: 'Bengaluru, India',
+  gender: 'prefer_not_to_say',
+  travel_styles: ['Foodie'],
+  languages: ['English'],
+  emergency_contact_name: null,
+  emergency_contact_phone: null,
+  trust_badges: { email_verified: true, phone_verified: false, id_verified: false },
+  completed_trips_count: 0,
+  hosted_trips_count: 0,
+};
+
+// 1x1 transparent PNG.
+const PNG_B64 =
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+M8AAAMBAQDJ/pLvAAAAAElFTkSuQmCC';
+
+async function mockApis(page: Page) {
+  await page.route('**/auth/v1/token**', (route) => route.fulfill({ status: 200, json: SESSION }));
+  await page.route('**/auth/v1/user**', (route) => route.fulfill({ status: 200, json: USER }));
+  // Generic Supabase REST → empty lists (profiles/trips/trip_members/etc.).
+  await page.route('**/rest/v1/**', (route) => route.fulfill({ status: 200, json: [] }));
+
+  // Backend: GET /profiles/me returns the profile; PUT echoes back with the
+  // avatar_url (or other fields) merged so the page can confirm the update.
+  await page.route('**/api/v1/profiles/me**', async (route) => {
+    if (route.request().method() === 'PUT') {
+      const body = route.request().postDataJSON() as Record<string, unknown>;
+      return route.fulfill({ status: 200, json: { ...PROFILE, ...body } });
+    }
+    return route.fulfill({ status: 200, json: PROFILE });
+  });
+
+  // Community + trips list endpoints used by /community.
+  await page.route('**/api/v1/community/messages**', (route) => route.fulfill({ status: 200, json: [] }));
+  await page.route('**/api/v1/community/invites**', (route) => route.fulfill({ status: 200, json: [] }));
+  await page.route('**/api/v1/trips?**', (route) =>
+    route.fulfill({ status: 200, json: { items: [], total: 0, page: 1, per_page: 50 } })
+  );
+  await page.route('**/api/v1/trips', (route) =>
+    route.fulfill({ status: 200, json: { items: [], total: 0, page: 1, per_page: 50 } })
+  );
+}
+
+async function signIn(page: Page) {
+  await mockApis(page);
+  // `?from=logout` skips the login video reveal so the form is immediately usable.
+  await page.goto('/login?from=logout', { waitUntil: 'domcontentloaded' });
+  await page.locator('#email').fill('test@example.com');
+  await page.locator('#password').fill('secret123');
+  const remember = page.locator('input[type="checkbox"]').first();
+  if (await remember.isVisible().catch(() => false)) await remember.check().catch(() => {});
+  await page.locator('button[type="submit"]').first().click();
+  await page.waitForURL('**/dashboard', { timeout: 45_000 });
+}
+
+function collectErrors(page: Page): string[] {
+  const errors: string[] = [];
+  page.on('console', (msg) => {
+    if (msg.type() === 'error') errors.push(msg.text());
+  });
+  page.on('pageerror', (err) => errors.push(err.message));
+  return errors;
+}
+
+function realErrors(errors: string[]): string[] {
+  return errors.filter(
+    (e) => !/Failed to load resource|net::ERR|images\.unsplash\.com|localhost:8000|favicon/i.test(e)
+  );
+}
+
+test.describe('Navbar — single Profile link + single green Create Trip', () => {
+  test('desktop & mobile show exactly one Profile link and one green Create Trip', async ({ page }, testInfo) => {
+    await signIn(page);
+    await page.goto('/profile', { waitUntil: 'domcontentloaded' });
+    await expect(page.getByRole('heading', { name: 'My Profile' })).toBeVisible();
+
+    if (testInfo.project.name === 'mobile') {
+      // Open the drawer so the responsive nav links are visible.
+      await page.getByRole('button', { name: 'Toggle navigation menu' }).click();
+    }
+
+    const profileLinks = page.getByRole('link', { name: 'Profile', exact: true }).filter({ visible: true });
+    await expect(profileLinks).toHaveCount(1);
+
+    const createLinks = page.getByRole('link', { name: 'Create Trip', exact: true }).filter({ visible: true });
+    await expect(createLinks).toHaveCount(1);
+    await expect(createLinks.first()).toHaveClass(/bg-emerald-600/);
+
+    // No leftover duplicate "Traveler Profile" modal trigger in the navbar.
+    await expect(page.getByRole('button', { name: 'Traveler Profile' })).toHaveCount(0);
+    // No redundant "Plan New Trip" link.
+    await expect(page.getByRole('link', { name: 'Plan New Trip' })).toHaveCount(0);
+  });
+});
+
+test.describe('/profile — loads cleanly + photo upload stays on page', () => {
+  test('renders profile and keeps the user on /profile after a photo upload', async ({ page }) => {
+    const errors = collectErrors(page);
+    await signIn(page);
+    await page.goto('/profile', { waitUntil: 'domcontentloaded' });
+
+    await expect(page.getByRole('heading', { name: 'My Profile' })).toBeVisible();
+    await expect(page.getByText('Test Traveler').first()).toBeVisible();
+
+    // Upload a photo via the hidden file input.
+    await page.locator('#profile-photo-input').setInputFiles({
+      name: 'me.png',
+      mimeType: 'image/png',
+      buffer: Buffer.from(PNG_B64, 'base64'),
+    });
+
+    // Crisp green confirmation banner, and the URL never leaves /profile.
+    await expect(page.getByText('Profile photo updated!')).toBeVisible({ timeout: 10_000 });
+    expect(page.url()).toMatch(/\/profile$/);
+
+    expect(realErrors(errors)).toEqual([]);
+  });
+});
+
+test.describe('Editorial styling, zero console errors, zero horizontal overflow', () => {
+  for (const path of ['/trips/new', '/community', '/profile', '/settings']) {
+    test(`${path} renders with no overflow and no console errors`, async ({ page }) => {
+      const errors = collectErrors(page);
+      await signIn(page);
+      await page.goto(path, { waitUntil: 'domcontentloaded' });
+      // Give fonts/images a moment to settle.
+      await page.waitForTimeout(1200);
+
+      const overflow = await page.evaluate(() => ({
+        scrollWidth: document.documentElement.scrollWidth,
+        innerWidth: window.innerWidth,
+      }));
+      expect(overflow.scrollWidth).toBeLessThanOrEqual(overflow.innerWidth + 1);
+
+      expect(realErrors(errors)).toEqual([]);
+    });
+  }
+});

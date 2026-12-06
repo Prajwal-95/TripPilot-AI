@@ -1010,11 +1010,14 @@ class ApiClient {
 
   async updateMyTravelerProfile(data: {
     display_name?: string;
+    avatar_url?: string | null;
     bio?: string | null;
     home_city?: string | null;
     gender?: string | null;
     travel_styles?: string[];
     languages?: string[];
+    emergency_contact_name?: string | null;
+    emergency_contact_phone?: string | null;
   }): Promise<TravelerProfile> {
     return this.request<TravelerProfile>(`/profiles/me`, {
       method: 'PUT',

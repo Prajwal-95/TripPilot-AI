@@ -116,7 +116,9 @@ async def _setup(session: AsyncSession):
         session.add(u)
         await session.flush()
         users[key] = u
-        tokens[key] = create_access_token(u.id, u.email)
+        tokens[key] = create_access_token(
+            u.id, u.email, extra_claims={"display_name": f"User{key}"}
+        )
 
     trip = Trip(
         owner_id=users["A"].id,

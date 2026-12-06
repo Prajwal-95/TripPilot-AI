@@ -866,6 +866,8 @@ export interface TravelerProfile {
   gender?: string | null;
   travel_styles: string[];
   languages: string[];
+  emergency_contact_name?: string | null;
+  emergency_contact_phone?: string | null;
   trust_badges: TrustBadges;
   completed_trips_count: number;
   hosted_trips_count: number;

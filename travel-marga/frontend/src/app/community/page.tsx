@@ -16,6 +16,8 @@ import { TravelerProfileModal } from '@/components/profile/TravelerProfileModal'
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Avatar } from '@/components/ui/avatar';
+import { Navbar } from '@/components/layout/navbar';
+import { HERO_IMAGE } from '@/lib/explore-data';
 import {
   Send,
   Plus,
@@ -50,9 +52,9 @@ function getMessageGroupPreference(message: CommunityMessage): GroupPreference {
 
 const FILTER_OPTIONS: { value: 'all' | GroupPreference; label: string; Icon: typeof Users }[] = [
   { value: 'all', label: 'All', Icon: Users },
-  { value: 'ladies_only', label: 'Ladies', Icon: ShieldCheck },
-  { value: 'gents_only', label: 'Gents', Icon: UserCheck },
-  { value: 'both', label: 'Both', Icon: UsersRound },
+  { value: 'ladies_only', label: 'Ladies Only', Icon: ShieldCheck },
+  { value: 'gents_only', label: 'Gents Only', Icon: UserCheck },
+  { value: 'both', label: 'General', Icon: UsersRound },
 ];
 
 export default function CommunityPage() {
@@ -310,25 +312,41 @@ export default function CommunityPage() {
       : messages.filter((m) => getMessageGroupPreference(m) === filter);
 
   return (
-    <div className="min-h-screen bg-canvas">
-      <header className="sticky top-0 z-20 bg-canvas/90 backdrop-blur border-b border-ink-100 px-6 py-4">
-        <div className="max-w-3xl mx-auto">
+    <div className="min-h-screen bg-white text-ink-900 flex flex-col">
+      <Navbar />
+
+      {/* Editorial header banner (matches /dashboard) */}
+      <section
+        className="relative w-full overflow-hidden"
+        style={{
+          backgroundImage: `linear-gradient(180deg, rgba(12,20,28,0.55) 0%, rgba(12,20,28,0.45) 55%, rgba(12,20,28,0.65) 100%), url("${HERO_IMAGE}")`,
+          backgroundSize: 'cover',
+          backgroundPosition: 'center',
+        }}
+      >
+        <div className="mx-auto w-full max-w-3xl px-4 sm:px-6 lg:px-8 py-10 sm:py-12">
           <div className="flex items-center justify-between gap-3">
-            <div className="flex items-center gap-3 min-w-0">
-              <Users size={20} className="text-terracotta-600 shrink-0" />
-              <h1 className="font-serif text-2xl font-bold text-ink-900 truncate">Community Chat</h1>
+            <div className="min-w-0">
+              <h1 className="font-serif text-3xl sm:text-4xl font-bold tracking-tight text-white drop-shadow-sm inline-flex items-center gap-2">
+                <Users size={26} className="shrink-0" /> Community Hub
+              </h1>
+              <p className="mt-2 text-sm sm:text-base text-white/90">
+                Public travel lobby. Share trip invites, find co-travelers, and join trips.
+              </p>
             </div>
             {user && (
-              <Button variant="secondary" size="sm" onClick={() => setEditProfileOpen(true)} className="shrink-0">
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => setEditProfileOpen(true)}
+                className="shrink-0 bg-white/95 border-white/60 text-ink-800 hover:bg-white"
+              >
                 <ShieldCheck size={14} /> <span className="hidden sm:inline">Edit Traveler Profile</span><span className="sm:hidden">Profile</span>
               </Button>
             )}
           </div>
-          <p className="text-sm text-ink-500 mt-1">
-            Public travel lobby. Share trip invites, find co-travelers, and join trips.
-          </p>
         </div>
-      </header>
+      </section>
 
       {user && (
         <TravelerProfileModal
@@ -339,7 +357,7 @@ export default function CommunityPage() {
         />
       )}
 
-      <div className="max-w-3xl mx-auto px-6 py-8">
+      <div className="max-w-3xl w-full mx-auto px-6 py-8 flex-1">
         {/* My Trip Groups quick-switcher */}
         {userTrips.length > 0 && (
           <div className="mb-4">

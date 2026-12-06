@@ -11,11 +11,14 @@ class ProfileUpdateRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     display_name: str | None = Field(default=None, max_length=255)
+    avatar_url: str | None = Field(default=None, max_length=1000)
     bio: str | None = Field(default=None, max_length=300)
     home_city: str | None = Field(default=None, max_length=255)
     gender: str | None = None
     travel_styles: list[str] | None = None
     languages: list[str] | None = None
+    emergency_contact_name: str | None = Field(default=None, max_length=255)
+    emergency_contact_phone: str | None = Field(default=None, max_length=64)
 
     @field_validator("gender")
     @classmethod
@@ -40,6 +43,8 @@ class TravelerProfileOut(BaseModel):
     gender: str | None = None
     travel_styles: list[str] = Field(default_factory=list)
     languages: list[str] = Field(default_factory=list)
+    emergency_contact_name: str | None = None
+    emergency_contact_phone: str | None = None
     trust_badges: TrustBadges
     completed_trips_count: int = 0
     hosted_trips_count: int = 0

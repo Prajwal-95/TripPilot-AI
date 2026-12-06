@@ -5,8 +5,9 @@ import Link from 'next/link';
 import { getBrowserClient } from '@/lib/supabase';
 import { supabaseApi } from '@/lib/supabase-api';
 import { Button } from '@/components/ui/button';
+import { Navbar } from '@/components/layout/navbar';
 import { useTheme } from '@/context/theme-context';
-import { ArrowLeft, Loader2, CheckCircle, AlertCircle, User, Globe, Clock, Palette, Sun, Moon } from 'lucide-react';
+import { Loader2, CheckCircle, AlertCircle, User, Globe, Clock, Palette, Sun, Moon, Settings as SettingsIcon } from 'lucide-react';
 
 const CURRENCIES = [
   { code: 'USD', label: 'US Dollar (USD)' },
@@ -105,20 +106,25 @@ export default function SettingsPage() {
   }, [displayName, preferredCurrency, timezone]);
 
   return (
-    <div className="min-h-screen bg-canvas">
-      <div className="max-w-2xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-        <Link
-          href="/dashboard"
-          className="inline-flex items-center gap-1.5 text-sm text-ink-500 hover:text-terracotta-600 transition-colors mb-6"
-        >
-          <ArrowLeft size={16} /> Back to Dashboard
-        </Link>
+    <div className="min-h-screen bg-white text-ink-900 flex flex-col">
+      <Navbar />
 
-        <header className="mb-8">
-          <h1 className="font-serif text-3xl font-bold text-ink-900">Settings</h1>
-          <p className="text-ink-500 mt-1">Manage your profile and account preferences.</p>
-        </header>
+      {/* Compact editorial page header */}
+      <section className="w-full border-b border-ink-100 bg-gradient-to-r from-sand-50 via-white to-terracotta-50/40">
+        <div className="mx-auto w-full max-w-2xl px-4 sm:px-6 lg:px-8 py-8 sm:py-10">
+          <div className="flex items-center gap-3">
+            <div className="w-11 h-11 rounded-xl bg-terracotta-50 border border-terracotta-100 flex items-center justify-center">
+              <SettingsIcon size={20} className="text-terracotta-500" />
+            </div>
+            <div>
+              <h1 className="font-serif text-3xl sm:text-4xl font-bold tracking-tight text-ink-900">Settings</h1>
+              <p className="mt-1 text-sm sm:text-base text-ink-500">Manage your profile and account preferences.</p>
+            </div>
+          </div>
+        </div>
+      </section>
 
+      <div className="max-w-2xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8 flex-1">
         {message ? (
           <div
             className={`mb-6 flex items-center gap-2 rounded-xl border px-4 py-3 text-sm ${

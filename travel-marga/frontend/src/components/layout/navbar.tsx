@@ -7,24 +7,24 @@ import { Compass, Plus, LayoutDashboard, User, Settings, LogOut, Menu, X, Sun, M
 import { useAuth } from '@/context/auth-context';
 import { useTheme } from '@/context/theme-context';
 import { BrandWordmark } from '@/components/travel-marga/brand-wordmark';
-import { TravelerProfileModal } from '@/components/profile/TravelerProfileModal';
 
 export function Navbar({ className = '' }: { className?: string }) {
-  const { isAuthenticated, user, logout } = useAuth();
+  const { isAuthenticated, logout } = useAuth();
   const { theme, toggleTheme } = useTheme();
   const router = useRouter();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-  const [editProfileOpen, setEditProfileOpen] = useState(false);
 
   const handleLogout = () => {
     logout();
     router.replace('/login?from=logout');
   };
 
+  // Single, clean authenticated navigation. No duplicate "Traveler Profile"
+  // modal button and no redundant "Plan New Trip" link — the solid green
+  // "+ Create Trip" CTA is the one and only trip-creation entry point.
   const navLinks = isAuthenticated
     ? [
         { href: '/dashboard', label: 'Dashboard', icon: <LayoutDashboard size={16} /> },
-        { href: '/trips/new', label: 'Plan New Trip', icon: <Plus size={16} /> },
         { href: '/community', label: 'Community', icon: <MessageCircle size={16} /> },
         { href: '/profile', label: 'Profile', icon: <User size={16} /> },
         { href: '/settings', label: 'Settings', icon: <Settings size={16} /> },
@@ -66,15 +66,6 @@ export function Navbar({ className = '' }: { className?: string }) {
                   >
                     <Plus size={16} /> Create Trip
                   </Link>
-                  {user && (
-                    <button
-                      type="button"
-                      onClick={() => setEditProfileOpen(true)}
-                      className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-sm font-medium text-ink-700 dark:text-ink-200 hover:bg-ocean-500/10 hover:text-ocean-700 transition-colors"
-                    >
-                      <User size={16} /> Traveler Profile
-                    </button>
-                  )}
                   <button
                     type="button"
                     onClick={toggleTheme}
@@ -173,18 +164,6 @@ export function Navbar({ className = '' }: { className?: string }) {
                     {link.label}
                   </Link>
                 ))}
-                {user && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setMobileMenuOpen(false);
-                      setEditProfileOpen(true);
-                    }}
-                    className="flex w-full items-center gap-3 px-4 py-3 rounded-xl text-sm font-medium text-ink-700 hover:bg-terracotta-50 hover:text-terracotta-600 transition-colors"
-                  >
-                    <User size={16} /> Traveler Profile
-                  </button>
-                )}
                 <button
                   type="button"
                   onClick={toggleTheme}
@@ -224,15 +203,6 @@ export function Navbar({ className = '' }: { className?: string }) {
           </nav>
         </aside>
       </div>
-
-      {user && (
-        <TravelerProfileModal
-          userId={user.id}
-          open={editProfileOpen}
-          editable
-          onClose={() => setEditProfileOpen(false)}
-        />
-      )}
     </>
   );
 }
