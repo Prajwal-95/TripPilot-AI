@@ -3,6 +3,13 @@ const { PHASE_DEVELOPMENT_SERVER } = require('next/constants');
 /** @type {import('next').NextConfig} */
 const baseConfig = {
   reactStrictMode: true,
+  // Keep production build output in a SEPARATE directory from the live
+  // `next dev` cache. `next dev` always uses `.next`; `npm run build` /
+  // `next start` use `.next-build` (via NEXT_BUILD_DIR). This guarantees a
+  // production build or Playwright run can never overwrite the `.next`
+  // directory a running dev server depends on (which previously caused
+  // "Runtime TypeError: __webpack_modules__[moduleId] is not a function").
+  distDir: process.env.NEXT_BUILD_DIR || '.next',
   eslint: {
     ignoreDuringBuilds: true,
   },

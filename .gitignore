@@ -30,6 +30,7 @@ htmlcov/
 # Node / Next.js build artifacts
 node_modules/
 .next/
+.next-build/
 out/
 dist/
 build/
