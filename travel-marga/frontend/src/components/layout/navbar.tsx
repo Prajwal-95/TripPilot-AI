@@ -60,6 +60,12 @@ export function Navbar({ className = '' }: { className?: string }) {
                       {link.label}
                     </Link>
                   ))}
+                  <Link
+                    href="/trips/new"
+                    className="ml-1 inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 px-4 py-2 text-sm font-semibold text-white shadow-card transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 focus-visible:ring-offset-2"
+                  >
+                    <Plus size={16} /> Create Trip
+                  </Link>
                   {user && (
                     <button
                       type="button"
@@ -149,6 +155,13 @@ export function Navbar({ className = '' }: { className?: string }) {
           <nav className="space-y-1">
             {isAuthenticated ? (
               <>
+                <Link
+                  href="/trips/new"
+                  onClick={() => setMobileMenuOpen(false)}
+                  className="mb-1 flex items-center justify-center gap-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 px-4 py-3 text-sm font-semibold text-white shadow-card transition-colors"
+                >
+                  <Plus size={16} /> Create Trip
+                </Link>
                 {navLinks.map((link) => (
                   <Link
                     key={link.href}

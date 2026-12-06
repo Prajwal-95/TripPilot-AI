@@ -1,30 +1,39 @@
 ﻿'use client'
 
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useMemo } from 'react'
 import { useRouter } from 'next/navigation'
+import { Plus, Search, Compass, Calendar, MapPin } from 'lucide-react'
 import { useAuth } from '@/context/auth-context'
 import { supabaseApi } from '@/lib/supabase-api'
 import type { Trip } from '@/types/api'
-import { TripFormModal } from './components/TripFormModal'
-import { DashboardLayout } from './components/DashboardLayout'
-import { TripsTab } from './components/tabs/TripsTab'
+import { Navbar } from '@/components/layout/navbar'
+import { Toast } from './components/Toast'
+import { ExploreTripCard } from './components/ExploreTripCard'
+import { SaasTripCard } from '@/components/trips/SaasTripCard'
 import { DashboardTrustSections } from '@/components/dashboard/DashboardTrustSections'
+import {
+  EXPLORE_CARDS,
+  CATEGORY_PILLS,
+  HERO_IMAGE,
+  cloneTripHref,
+  type ExploreTripCardData,
+} from '@/lib/explore-data'
 
 export default function DashboardPage() {
   const router = useRouter()
-  const { isAuthenticated, isReady, isLoading } = useAuth()
+  const { isAuthenticated, isReady, isLoading, user } = useAuth()
 
-  const [activeTripId, setActiveTripId] = useState<string>('')
-  const [isCreateModalOpen, setIsCreateModalOpen] = useState(false)
-  const [isEditModalOpen, setIsEditModalOpen] = useState(false)
-  const [editTrip, setEditTrip] = useState<Trip | null>(null)
-  const [isDeleteConfirmOpen, setIsDeleteConfirmOpen] = useState(false)
-  const [deleteTarget, setDeleteTarget] = useState<Trip | null>(null)
   const [trips, setTrips] = useState<Trip[]>([])
   const [tripsLoading, setTripsLoading] = useState(true)
   const [tripsError, setTripsError] = useState<string | null>(null)
-  const [settingsOpen, setSettingsOpen] = useState(false)
   const [toast, setToast] = useState('')
+
+  const [activeTab, setActiveTab] = useState<'explore' | 'mine'>('explore')
+  const [search, setSearch] = useState('')
+  const [category, setCategory] = useState<string>('All Trips')
+
+  const [isDeleteConfirmOpen, setIsDeleteConfirmOpen] = useState(false)
+  const [deleteTarget, setDeleteTarget] = useState<Trip | null>(null)
 
   useEffect(() => {
     if (isReady && !isAuthenticated && !isLoading) {
@@ -37,9 +46,7 @@ export default function DashboardPage() {
     setTripsError(null)
     try {
       const result = await supabaseApi.supabaseListTrips()
-      const items = result.items || []
-      setTrips(items)
-      setActiveTripId((prev) => prev || items[0]?.id || '')
+      setTrips(result.items || [])
     } catch (err) {
       setTripsError(err instanceof Error ? err.message : 'Failed to load trips')
     } finally {
@@ -48,8 +55,51 @@ export default function DashboardPage() {
   }
 
   useEffect(() => {
-    loadUserTrips()
-  }, [])
+    if (isAuthenticated) loadUserTrips()
+  }, [isAuthenticated])
+
+  const showToast = (msg: string) => {
+    setToast(msg)
+    setTimeout(() => setToast(''), 4000)
+  }
+
+  const handleDelete = async (tripId: string) => {
+    const target = trips.find((t) => t.id === tripId)
+    if (!target) return
+    const remaining = trips.filter((t) => t.id !== tripId)
+    setTrips(remaining)
+    try {
+      await supabaseApi.supabaseDeleteTrip(tripId)
+      showToast('Trip deleted successfully.')
+    } catch (err: unknown) {
+      setTrips((t) => [target, ...t])
+      const e = err as { status?: number; message?: string }
+      const status = e?.status ? ` (HTTP ${e.status})` : ''
+      showToast(`Failed to delete trip${status}: ${e?.message || 'Request failed'}`)
+    }
+  }
+
+  const handleCardAction = (card: ExploreTripCardData) => {
+    if (card.kind === 'curated') {
+      router.push(cloneTripHref(card))
+    } else {
+      router.push('/community')
+    }
+  }
+
+  const filteredCards = useMemo(() => {
+    const q = search.trim().toLowerCase()
+    return EXPLORE_CARDS.filter((card) => {
+      const matchesCategory =
+        category === 'All Trips' || card.categories.includes(category)
+      if (!matchesCategory) return false
+      if (!q) return true
+      const haystack = [card.title, card.destination, ...card.styles]
+        .join(' ')
+        .toLowerCase()
+      return haystack.includes(q)
+    })
+  }, [search, category])
 
   if (!isReady || isLoading || !isAuthenticated) {
     return (
@@ -59,81 +109,267 @@ export default function DashboardPage() {
     )
   }
 
-  const showToast = (msg: string) => {
-    setToast(msg)
-    setTimeout(() => setToast(''), 4000)
-  }
-
-  const handleCreate = (created: Trip) => {
-    setTrips((t) => [created, ...t])
-    setActiveTripId(created.id || '')
-  }
-
-  const handleUpdate = (updated: Trip) => {
-    setTrips((t) => t.map((t) => (t.id === updated.id ? updated : t)))
-    if (activeTripId === updated.id) setActiveTripId(updated.id)
-  }
-
-  const handleDelete = async (tripId: string) => {
-    const target = trips.find((t) => t.id === tripId)
-    if (!target) return
-    const remaining = trips.filter((t) => t.id !== tripId)
-    setTrips(remaining)
-    if (activeTripId === tripId) setActiveTripId(remaining[0]?.id || '')
-    try {
-      await supabaseApi.supabaseDeleteTrip(tripId)
-      showToast('Trip deleted successfully.')
-    } catch (err: any) {
-      setTrips((t) => [target, ...remaining])
-      const status = err?.status ? ` (HTTP ${err.status})` : ''
-      showToast(`Failed to delete trip${status}: ${err?.message || 'Request failed'}`)
-    }
-  }
+  const displayName = user?.display_name?.trim() || 'Explorer'
 
   return (
-    <>
-      <DashboardLayout
-        activeTab="trips"
-        setActiveTab={() => {}}
-        name=""
-        settingsOpen={settingsOpen}
-        setSettingsOpen={setSettingsOpen}
-        toast={toast}
-      >
-        <TripsTab
-          name=""
-          trips={trips}
-          loading={tripsLoading}
-          error={tripsError}
-          retry={loadUserTrips}
-          isCreateModalOpen={isCreateModalOpen}
-          setIsCreateModalOpen={setIsCreateModalOpen}
-          isEditModalOpen={isEditModalOpen}
-          setIsEditModalOpen={setIsEditModalOpen}
-          editTrip={editTrip}
-          onEditTrip={(t) => {
-            setEditTrip(t)
-            router.push(`/trips/new?edit=${t.id}`)
-          }}
-          onCreate={handleCreate}
-          onUpdate={handleUpdate}
-          onDelete={handleDelete}
-          isDeleteConfirmOpen={isDeleteConfirmOpen}
-          setIsDeleteConfirmOpen={setIsDeleteConfirmOpen}
-          deleteTarget={deleteTarget}
-          setDeleteTarget={setDeleteTarget}
-          onToast={showToast}
-        />
-        <DashboardTrustSections />
-      </DashboardLayout>
+    <div className="min-h-screen bg-white flex flex-col">
+      <Navbar />
 
-      <TripFormModal
-        open={isCreateModalOpen}
-        onClose={() => setIsCreateModalOpen(false)}
-        mode="create"
-        onSave={handleCreate}
-        onToast={showToast}
-      />
-    </>
+      {/* Full-bleed editorial hero banner */}
+      <section
+        className="relative w-full overflow-hidden"
+        style={{
+          backgroundImage: `linear-gradient(180deg, rgba(12,20,28,0.55) 0%, rgba(12,20,28,0.45) 55%, rgba(12,20,28,0.65) 100%), url("${HERO_IMAGE}")`,
+          backgroundSize: 'cover',
+          backgroundPosition: 'center',
+        }}
+      >
+        <div className="mx-auto w-full max-w-4xl px-4 sm:px-6 lg:px-8 py-16 sm:py-20 text-center">
+          <h1 className="font-serif text-4xl sm:text-5xl lg:text-6xl font-bold tracking-tight text-white drop-shadow-sm">
+            Explore &amp; Upcoming Trips
+          </h1>
+          <p className="mx-auto mt-4 max-w-2xl text-sm sm:text-base text-white/90">
+            Discover curated group journeys &amp; AI-crafted itineraries, or build your own
+          </p>
+
+          {/* Centered white search bar with orange Search button */}
+          <form
+            className="mx-auto mt-8 flex w-full max-w-2xl items-center gap-2 rounded-full bg-white p-1.5 shadow-card"
+            onSubmit={(e) => e.preventDefault()}
+            role="search"
+          >
+            <Search size={18} className="ml-3 shrink-0 text-ink-400" />
+            <input
+              type="search"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Search trips, destinations, or travel styles..."
+              aria-label="Search trips, destinations, or travel styles"
+              className="min-w-0 flex-1 bg-transparent px-1 py-2 text-sm text-ink-900 placeholder-ink-500 focus:outline-none"
+            />
+            <button
+              type="submit"
+              className="shrink-0 rounded-full bg-[#FF8832] px-5 py-2 text-sm font-semibold text-white transition-colors hover:bg-[#f57a20] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF8832] focus-visible:ring-offset-2"
+            >
+              Search
+            </button>
+          </form>
+
+          {/* Quick category filter pills */}
+          <div className="mt-6 flex flex-wrap items-center justify-center gap-2">
+            {CATEGORY_PILLS.map((pill) => {
+              const active = category === pill
+              return (
+                <button
+                  key={pill}
+                  type="button"
+                  onClick={() => setCategory(pill)}
+                  aria-pressed={active}
+                  className={
+                    active
+                      ? 'rounded-full bg-white px-4 py-1.5 text-xs font-semibold text-ink-900 shadow-sm'
+                      : 'rounded-full border border-white/50 bg-white/10 px-4 py-1.5 text-xs font-medium text-white backdrop-blur-sm transition-colors hover:bg-white/20'
+                  }
+                >
+                  {pill}
+                </button>
+              )
+            })}
+          </div>
+
+          {/* Hero action bar: prominent forest-green Create Trip */}
+          <div className="mt-8">
+            <button
+              type="button"
+              onClick={() => router.push('/trips/new')}
+              className="inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-6 py-3 text-sm font-semibold text-white shadow-card transition-colors hover:bg-emerald-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 focus-visible:ring-offset-2"
+            >
+              <Plus size={18} /> Create Trip
+            </button>
+          </div>
+        </div>
+      </section>
+
+      {/* Main content */}
+      <main className="mx-auto w-full max-w-7xl flex-1 px-4 sm:px-6 lg:px-8 py-10">
+        {/* Tab switcher */}
+        <div className="mb-6 flex items-center justify-between gap-4">
+          <div className="inline-flex rounded-xl bg-sand-100 p-1">
+            <button
+              type="button"
+              onClick={() => setActiveTab('explore')}
+              aria-pressed={activeTab === 'explore'}
+              className={
+                activeTab === 'explore'
+                  ? 'inline-flex items-center gap-1.5 rounded-lg bg-white px-4 py-2 text-sm font-semibold text-ink-900 shadow-subtle'
+                  : 'inline-flex items-center gap-1.5 rounded-lg px-4 py-2 text-sm font-medium text-ink-500 hover:text-ink-700'
+              }
+            >
+              <Compass size={16} /> Explore Trips
+            </button>
+            {trips.length > 0 && (
+              <button
+                type="button"
+                onClick={() => setActiveTab('mine')}
+                aria-pressed={activeTab === 'mine'}
+                className={
+                  activeTab === 'mine'
+                    ? 'inline-flex items-center gap-1.5 rounded-lg bg-white px-4 py-2 text-sm font-semibold text-ink-900 shadow-subtle'
+                    : 'inline-flex items-center gap-1.5 rounded-lg px-4 py-2 text-sm font-medium text-ink-500 hover:text-ink-700'
+                }
+              >
+                <Calendar size={16} /> My Trips ({trips.length})
+              </button>
+            )}
+          </div>
+          <button
+            type="button"
+            onClick={() => router.push('/trips/new')}
+            className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-4 py-2 text-sm font-semibold text-white shadow-card transition-colors hover:bg-emerald-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 focus-visible:ring-offset-2"
+          >
+            <Plus size={16} /> Create Trip
+          </button>
+        </div>
+
+        {activeTab === 'explore' ? (
+          <section>
+            <div className="mb-4 flex items-center gap-2">
+              <h2 className="font-serif text-xl font-bold text-ink-900">
+                {search.trim()
+                  ? `Results for “${search.trim()}”`
+                  : category === 'All Trips'
+                    ? 'Curated & Community Trips'
+                    : category}
+              </h2>
+              <span className="text-sm text-ink-400">({filteredCards.length})</span>
+            </div>
+
+            {filteredCards.length === 0 ? (
+              <div className="glass-card p-12 text-center shadow-subtle">
+                <p className="text-sm text-ink-500">
+                  No trips match your search. Try another destination or category.
+                </p>
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                {filteredCards.map((card) => (
+                  <ExploreTripCard key={card.id} card={card} onAction={handleCardAction} />
+                ))}
+              </div>
+            )}
+          </section>
+        ) : (
+          <section>
+            <div className="mb-4 flex items-center gap-2">
+              <h2 className="font-serif text-xl font-bold text-ink-900">Your Trips</h2>
+              <span className="text-sm text-ink-400">({trips.length})</span>
+            </div>
+
+            {tripsLoading ? (
+              <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5">
+                {[1, 2].map((i) => (
+                  <div key={i} className="glass-card p-6 shadow-subtle animate-pulse">
+                    <div className="h-4 bg-ink-200 rounded-xl w-3/4 mb-2" />
+                    <div className="h-3 bg-ink-200 rounded-xl w-1/2 mb-4" />
+                  </div>
+                ))}
+              </div>
+            ) : tripsError ? (
+              <div className="glass-card p-6 text-center shadow-subtle">
+                <p className="text-sm text-ink-500">Failed to load trips: {tripsError}</p>
+                <button
+                  type="button"
+                  onClick={loadUserTrips}
+                  className="mt-3 inline-flex items-center gap-1 text-sm font-medium text-terracotta-500 hover:text-terracotta-600"
+                >
+                  Retry
+                </button>
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5">
+                {trips.map((trip) => (
+                  <SaasTripCard
+                    key={trip.id}
+                    trip={trip}
+                    ctaLabel="Open Workspace"
+                    onOpen={() => router.push(`/trips/${trip.id}`)}
+                    footer={
+                      <div className="flex items-center justify-between gap-2 border-t border-ink-200/50 pt-2.5">
+                        <button
+                          type="button"
+                          onClick={() => router.push(`/trips/new?edit=${trip.id}`)}
+                          className="inline-flex items-center gap-1 rounded px-2 py-1 text-xs font-medium text-forest-600 transition-colors hover:bg-forest-50 hover:text-forest-700"
+                        >
+                          <MapPin size={14} /> Edit
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setDeleteTarget(trip)
+                            setIsDeleteConfirmOpen(true)
+                          }}
+                          className="inline-flex items-center gap-1 rounded px-2 py-1 text-xs font-medium text-terracotta-600 transition-colors hover:bg-terracotta-50 hover:text-terracotta-700"
+                        >
+                          Delete
+                        </button>
+                      </div>
+                    }
+                  />
+                ))}
+              </div>
+            )}
+          </section>
+        )}
+
+        {/* Traveler FAQ accordion + SaaS footer */}
+        <div className="mt-12">
+          <DashboardTrustSections />
+        </div>
+
+        <p className="mt-8 text-center text-sm text-ink-400">
+          Welcome back, {displayName}. Where to next?
+        </p>
+      </main>
+
+      {isDeleteConfirmOpen && deleteTarget && (
+        <div
+          className="fixed inset-0 z-[100] flex items-center justify-center bg-ink-900/30 backdrop-blur-sm"
+          onClick={() => setIsDeleteConfirmOpen(false)}
+          role="dialog"
+          aria-modal="true"
+          aria-label="Confirm Delete"
+        >
+          <div className="glass-card w-full max-w-md p-6" onClick={(e) => e.stopPropagation()}>
+            <h3 className="mb-2 font-serif text-lg font-bold text-ink-900">Delete Trip?</h3>
+            <p className="mb-6 text-ink-500">
+              Are you sure you want to delete{' '}
+              <strong className="text-ink-900">&quot;{deleteTarget.title}&quot;</strong>? This
+              action cannot be undone.
+            </p>
+            <div className="flex justify-end gap-3">
+              <button
+                type="button"
+                onClick={() => setIsDeleteConfirmOpen(false)}
+                className="rounded-xl border border-ink-200 px-4 py-2 font-medium text-ink-700 transition-colors hover:bg-terracotta-50 hover:text-terracotta-600"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setIsDeleteConfirmOpen(false)
+                  handleDelete(deleteTarget.id)
+                }}
+                className="rounded-xl bg-terracotta-500 px-4 py-2 font-bold text-white transition-colors hover:bg-terracotta-600"
+              >
+                Delete
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      <Toast toast={toast} />
+    </div>
   )
 }

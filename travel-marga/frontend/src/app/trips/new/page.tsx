@@ -179,6 +179,38 @@ export default function NewTripPage() {
     setSelectedStyles(tpl.trip_style)
   }, [])
 
+  // Clone mode: `/trips/new?destination=...&days=...&budget=...&title=...`
+  // pre-fills the form from an Explore card so a traveler can clone a curated
+  // package (destination / days / budget) in one click.
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search)
+    const destination = params.get('destination')
+    if (!destination) return
+    const days = Math.max(1, parseInt(params.get('days') || '1', 10) || 1)
+    const budget = params.get('budget')
+    const currency = params.get('currency') || 'INR'
+    const title = params.get('title') || ''
+    const style = (params.get('style') || '')
+      .split(',')
+      .map((s) => s.trim())
+      .filter(Boolean)
+    const iso = (d: Date) => d.toISOString().split('T')[0]
+    const start = new Date()
+    const end = new Date()
+    end.setDate(start.getDate() + days - 1)
+    setForm((f) => ({
+      ...f,
+      title,
+      destination,
+      currency,
+      budget_minor: budget ? Number(budget) : f.budget_minor,
+      start_date: iso(start),
+      end_date: iso(end),
+      trip_style: style,
+    }))
+    if (style.length > 0) setSelectedStyles(style)
+  }, [])
+
   const today = new Date().toISOString().split('T')[0]
 
   const numDays = useMemo(() => {

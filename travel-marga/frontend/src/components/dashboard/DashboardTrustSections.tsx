@@ -1,22 +1,14 @@
 'use client';
 
 import React, { useState } from 'react';
-import { useRouter } from 'next/navigation';
 import Link from 'next/link';
-import { ArrowRight, ChevronDown, Sparkles, ShieldCheck, WifiOff, SplitSquareHorizontal, RefreshCw } from 'lucide-react';
+import { ChevronDown, ShieldCheck, WifiOff, SplitSquareHorizontal, RefreshCw } from 'lucide-react';
 
 /**
  * Editorial SaaS trust sections rendered below "Your Trips" on the dashboard:
- *   1. Quick-Start Templates strip (clone a ready-made getaway in one click).
- *   2. Collapsible Traveler FAQ accordion.
- *   3. Clean SaaS footer with quick links + copyright bar.
+ *   1. Collapsible Traveler FAQ accordion.
+ *   2. Clean SaaS footer with quick links + copyright bar.
  */
-
-const TEMPLATES = [
-  { id: 'goa', name: 'Goa Coastal Escape', meta: '3 days · Beach · Comfortable', grad: 'from-sky-400 via-cyan-500 to-teal-500' },
-  { id: 'gokarna', name: 'Gokarna Beach & Temple Trail', meta: '3 days · Spiritual · Budget', grad: 'from-amber-400 via-orange-500 to-rose-500' },
-  { id: 'coorg', name: 'Coorg Coffee & Mist Retreat', meta: '3 days · Nature · Comfortable', grad: 'from-emerald-400 via-green-500 to-teal-600' },
-];
 
 const FAQS = [
   {
@@ -40,37 +32,6 @@ const FAQS = [
     icon: <SplitSquareHorizontal size={16} className="text-violet-500" />,
   },
 ];
-
-function TemplateStrip() {
-  const router = useRouter();
-  return (
-    <section className="mb-10">
-      <div className="mb-4 flex items-center gap-2">
-        <Sparkles size={18} className="text-terracotta-500" />
-        <h2 className="font-serif text-xl font-bold text-ink-900">Clone a Ready-Made Getaway</h2>
-      </div>
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-        {TEMPLATES.map((t) => (
-          <button
-            key={t.id}
-            type="button"
-            onClick={() => router.push(`/trips/new?template=${t.id}`)}
-            className="group relative overflow-hidden rounded-2xl border border-ink-200/70 bg-white text-left shadow-subtle transition-all duration-200 hover:-translate-y-1 hover:shadow-card hover:border-terracotta-500/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest-500"
-          >
-            <div className={`h-16 bg-gradient-to-br ${t.grad}`} />
-            <div className="p-4">
-              <p className="text-sm font-bold text-ink-900 group-hover:text-terracotta-600 transition-colors">{t.name}</p>
-              <p className="mt-0.5 text-xs text-ink-500">{t.meta}</p>
-              <span className="mt-3 inline-flex items-center gap-1 text-xs font-bold text-terracotta-600">
-                Use Template <ArrowRight size={13} />
-              </span>
-            </div>
-          </button>
-        ))}
-      </div>
-    </section>
-  );
-}
 
 function FaqAccordion() {
   const [open, setOpen] = useState<number | null>(0);
@@ -122,7 +83,6 @@ function SaasFooter() {
 export function DashboardTrustSections() {
   return (
     <>
-      <TemplateStrip />
       <FaqAccordion />
       <SaasFooter />
     </>
