@@ -8,6 +8,7 @@ import type { Trip } from '@/types/api'
 import { TripFormModal } from './components/TripFormModal'
 import { DashboardLayout } from './components/DashboardLayout'
 import { TripsTab } from './components/tabs/TripsTab'
+import { DashboardTrustSections } from '@/components/dashboard/DashboardTrustSections'
 
 export default function DashboardPage() {
   const router = useRouter()
@@ -123,6 +124,7 @@ export default function DashboardPage() {
           setDeleteTarget={setDeleteTarget}
           onToast={showToast}
         />
+        <DashboardTrustSections />
       </DashboardLayout>
 
       <TripFormModal

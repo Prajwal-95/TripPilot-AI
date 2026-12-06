@@ -1,8 +1,9 @@
 ﻿'use client';
 
 import { useRouter } from 'next/navigation';
-import { Plus, Users, Calendar, Sparkles, DollarSign, RefreshCw, Trash2, Pencil, AlertCircle } from 'lucide-react';
+import { Plus, Calendar, Sparkles, DollarSign, RefreshCw, Trash2, Pencil, AlertCircle } from 'lucide-react';
 import type { Trip } from '@/types/api';
+import { SaasTripCard } from '@/components/trips/SaasTripCard';
 
 interface StatCard {
   label: string;
@@ -32,33 +33,6 @@ interface TripsTabProps {
   setDeleteTarget: (trip: Trip) => void;
   onToast: (msg: string) => void;
 }
-
-const getTripStatus = (startDate: string, endDate: string): string => {
-  const today = new Date();
-  today.setHours(0, 0, 0, 0);
-  const start = new Date(startDate);
-  start.setHours(0, 0, 0, 0);
-  const end = new Date(endDate);
-  end.setHours(0, 0, 0, 0);
-  if (end < today) return 'Past';
-  if (start <= today && today <= end) return 'Ongoing';
-  return 'Upcoming';
-};
-
-const formatBudget = (budgetMinor: number, currency: string): string => {
-  const major = budgetMinor / 100;
-  return new Intl.NumberFormat('en-US', {
-    style: 'currency',
-    currency,
-    minimumFractionDigits: 0,
-    maximumFractionDigits: 2,
-  }).format(major);
-};
-
-const formatDateRange = (startDate: string, endDate: string): string => {
-  const fmt = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric' });
-  return `${fmt.format(new Date(startDate))} – ${fmt.format(new Date(endDate))}`;
-};
 
 export function TripsTab({
   name,
@@ -141,77 +115,36 @@ export function TripsTab({
       {renderHeader()}
       <section className="mb-8">
         <h2 className="font-serif text-xl font-bold text-ink-900 mb-4">Your Upcoming Itineraries</h2>
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5">
           {trips.map((trip) => {
-            const status = getTripStatus(trip.start_date, trip.end_date);
             return (
-              <div
+              <SaasTripCard
                 key={trip.id}
-                role="button"
-                tabIndex={0}
-                aria-label={`Open ${trip.title}`}
-                onClick={() => router.push(`/trips/${trip.id}`)}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter' || e.key === ' ') {
-                    e.preventDefault();
-                    router.push(`/trips/${trip.id}`);
-                  }
-                }}
-                className="glass-card p-6 shadow-subtle cursor-pointer transition-all duration-200 hover:-translate-y-1 hover:shadow-card hover:border-terracotta-500/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest-500"
-              >
-                <div className="flex items-center justify-between mb-2">
-                  <h3 className="font-semibold text-ink-900 hover:text-terracotta-600 transition-colors">
-                    {trip.title}
-                  </h3>
-                  <span className={`text-xs border px-2 py-1 rounded-full ${
-                    status === 'Past'
-                      ? 'bg-terracotta-50 text-terracotta-700 border-terracotta-100'
-                      : 'bg-forest-50 text-forest-700 border-forest-100'
-                  }`}>
-                    {status}
-                  </span>
-                </div>
-                <div className="flex items-center gap-4 text-sm text-ink-500 mb-3">
-                  <span className="flex items-center gap-1">
-                    <Calendar size={14} /> {formatDateRange(trip.start_date, trip.end_date)}
-                  </span>
-                  <span className="flex items-center gap-1">
-                    <Users size={14} /> {trip.member_count ?? 1} member{trip.member_count ?? 1 === 1 ? '' : 's'}
-                  </span>
-                </div>
-                <div className="flex items-center gap-2 text-sm text-ink-500 mb-4">
-                  <span className="flex items-center gap-1">
-                    <span className="text-ink-600">{trip.currency === 'INR' ? '₹' : '$'}</span>
-                    {formatBudget(trip.budget_minor, trip.currency)}
-                  </span>
-                  <span className="flex items-center gap-1">
-                    <Calendar size={14} /> {trip.travelers} traveler{trip.travelers === 1 ? '' : 's'}
-                  </span>
-                </div>
-                <div className="flex items-center justify-between gap-2 pt-3 border-t border-ink-200/50">
-                  <button
-                    type="button"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      onEditTrip(trip);
-                    }}
-                    className="flex items-center gap-1 text-xs font-medium text-forest-600 hover:text-forest-700 transition-colors px-2 py-1 rounded hover:bg-forest-50"
-                  >
-                    <Pencil size={14} /> Edit
-                  </button>
-                  <button
-                    type="button"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      setDeleteTarget(trip);
-                      setIsDeleteConfirmOpen(true);
-                    }}
-                    className="flex items-center gap-1 text-xs font-medium text-terracotta-600 hover:text-terracotta-700 hover:bg-terracotta-50 px-2 py-1 rounded transition-colors"
-                  >
-                    <Trash2 size={14} /> Delete
-                  </button>
-                </div>
-              </div>
+                trip={trip}
+                ctaLabel="Open Workspace"
+                onOpen={() => router.push(`/trips/${trip.id}`)}
+                footer={
+                  <div className="flex items-center justify-between gap-2 border-t border-ink-200/50 pt-2.5">
+                    <button
+                      type="button"
+                      onClick={() => onEditTrip(trip)}
+                      className="flex items-center gap-1 text-xs font-medium text-forest-600 hover:text-forest-700 transition-colors px-2 py-1 rounded hover:bg-forest-50"
+                    >
+                      <Pencil size={14} /> Edit
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setDeleteTarget(trip);
+                        setIsDeleteConfirmOpen(true);
+                      }}
+                      className="flex items-center gap-1 text-xs font-medium text-terracotta-600 hover:text-terracotta-700 hover:bg-terracotta-50 px-2 py-1 rounded transition-colors"
+                    >
+                      <Trash2 size={14} /> Delete
+                    </button>
+                  </div>
+                }
+              />
             );
           })}
         </div>

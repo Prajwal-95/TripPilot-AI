@@ -709,6 +709,9 @@ export default function TripDetailPage() {
   const [driveOpen, setDriveOpen] = useState(false)
   const [packingOpen, setPackingOpen] = useState(false)
   const [meetupOpen, setMeetupOpen] = useState(false)
+  // Trip Applications slide-over + live pending count (sidebar badge).
+  const [applicationsOpen, setApplicationsOpen] = useState(false)
+  const [pendingAppCount, setPendingAppCount] = useState(0)
   // Mobile sidebar drawer.
   const [sidebarOpen, setSidebarOpen] = useState(false)
 
@@ -783,6 +786,30 @@ export default function TripDetailPage() {
       supabase.removeChannel(channel)
     }
   }, [tripId, supabase, loadVotes])
+
+  // Live pending trip-application count for the sidebar badge (owner only).
+  const ownerId = trip?.owner_id
+  useEffect(() => {
+    if (!isUuidLike(tripId)) return
+    if (!ownerId || !user || ownerId !== user.id) {
+      setPendingAppCount(0)
+      return
+    }
+    let active = true
+    api
+      .getTripApplications(tripId)
+      .then((apps) => {
+        if (!active) return
+        const list = Array.isArray(apps) ? apps : []
+        setPendingAppCount(list.filter((a) => a.status === 'pending').length)
+      })
+      .catch(() => {
+        if (active) setPendingAppCount(0)
+      })
+    return () => {
+      active = false
+    }
+  }, [tripId, ownerId, user])
 
   const loadAll = useCallback(async () => {
     setLoading(true)
@@ -860,7 +887,9 @@ export default function TripDetailPage() {
     try {
       // Persist day activity order for each day (intra-day reordering from drag-drop)
       for (const day of days) {
-        const orderedActivities = day.activities.slice().sort((a, b) => a.position - b.position)
+        const orderedActivities = (Array.isArray(day.activities) ? day.activities : [])
+          .slice()
+          .sort((a, b) => a.position - b.position)
         const activityIds = orderedActivities.map(a => a.id)
         
         if (activityIds.length > 1) {
@@ -1337,7 +1366,7 @@ export default function TripDetailPage() {
           </Link>
 
           {/* Mobile: Trip Tools drawer toggle */}
-          <div className="lg:hidden mb-4">
+          <div className="md:hidden mb-4">
             <Button
               variant="outline"
               size="sm"
@@ -1348,11 +1377,11 @@ export default function TripDetailPage() {
             </Button>
           </div>
 
-          <div className="lg:grid lg:grid-cols-[270px_1fr] lg:gap-6 lg:items-start">
+          <div className="md:grid md:grid-cols-[250px_1fr] md:gap-6 md:items-start">
             {/* Mobile sidebar backdrop */}
             {sidebarOpen && (
               <div
-                className="fixed inset-0 z-40 bg-ink-900/30 backdrop-blur-sm lg:hidden"
+                className="fixed inset-0 z-40 bg-ink-900/30 backdrop-blur-sm md:hidden"
                 onClick={() => setSidebarOpen(false)}
                 aria-hidden="true"
               />
@@ -1364,10 +1393,10 @@ export default function TripDetailPage() {
                 sidebarOpen
                   ? 'fixed inset-y-0 left-0 flex w-[285px] overflow-y-auto'
                   : 'hidden'
-              } lg:static lg:flex lg:w-auto lg:overflow-visible`}
+              } md:static md:flex md:w-auto md:overflow-visible`}
               aria-label="Trip workspace tools"
             >
-              <div className="flex items-center justify-between lg:hidden">
+              <div className="flex items-center justify-between md:hidden">
                 <span className="font-semibold text-ink-900">Trip Tools</span>
                 <button
                   onClick={() => setSidebarOpen(false)}
@@ -1435,6 +1464,21 @@ export default function TripDetailPage() {
                   <p className="px-1 text-[11px] font-bold uppercase tracking-wider text-ink-400">
                     Group &amp; Logistics
                   </p>
+                  {isOwner && (
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      className="w-full justify-start"
+                      onClick={() => { setApplicationsOpen(true); setSidebarOpen(false); }}
+                    >
+                      <Mail size={16} className="text-ocean-500" /> Trip Applications
+                      {pendingAppCount > 0 && (
+                        <span className="ml-auto inline-flex items-center justify-center min-w-[18px] h-[18px] px-1 rounded-full bg-terracotta-500 text-white text-[10px] font-bold">
+                          {pendingAppCount > 99 ? '99+' : pendingAppCount}
+                        </span>
+                      )}
+                    </Button>
+                  )}
                   <Button
                     variant="outline"
                     size="sm"
@@ -1593,7 +1637,7 @@ export default function TripDetailPage() {
             </aside>
 
             {/* ===== Main content: essential info + itinerary only ===== */}
-            <main className="min-w-0 mt-6 lg:mt-0">
+            <main className="min-w-0 mt-6 md:mt-0">
               <header className="mb-6">
                 <div className="glass-card p-5 sm:p-6">
                   <h1 className="font-serif text-3xl sm:text-4xl font-bold text-ink-900 leading-tight">
@@ -1627,12 +1671,6 @@ export default function TripDetailPage() {
                   )}
                 </div>
               </header>
-
-          {trip && user && trip.owner_id === user.id && (
-            <div className="mb-6">
-              <HostReviewPanel tripId={trip.id} />
-            </div>
-          )}
 
           {/* Live Trip Mode — one-tap safety check-ins & cab card (members only) */}
           {trip && user && ['owner', 'host', 'editor', 'member'].includes(trip.caller_role ?? '') && (
@@ -1878,6 +1916,11 @@ export default function TripDetailPage() {
               <ToolPanel open={packingOpen} onClose={() => setPackingOpen(false)} title="Packing &amp; Group Checklist">
                 <TripPackingList tripId={trip.id} currentUserId={user.id} />
               </ToolPanel>
+              {trip.owner_id === user.id && (
+                <ToolPanel open={applicationsOpen} onClose={() => setApplicationsOpen(false)} title="Trip Applications">
+                  <HostReviewPanel tripId={trip.id} />
+                </ToolPanel>
+              )}
               <ToolPanel open={meetupOpen} onClose={() => setMeetupOpen(false)} title="Meetup Point">
                 <MeetupPinBanner
                   tripId={trip.id}

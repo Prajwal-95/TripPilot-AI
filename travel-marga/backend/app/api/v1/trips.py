@@ -1961,51 +1961,58 @@ async def list_trip_applications_route(
     if trip["owner_id"] != user["id"]:
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Only the trip host can view applications")
 
-    resp = await run_supabase(
-        lambda: supabase.from_("trip_applications").select("*").eq("trip_id", trip_id).order("created_at", desc=True).execute()
-    )
-    rows = resp.data or []
+    try:
+        resp = await run_supabase(
+            lambda: supabase.from_("trip_applications").select("*").eq("trip_id", trip_id).order("created_at", desc=True).execute()
+        )
+        rows = resp.data or []
+    except Exception as exc:  # noqa: BLE001 - patch table absent / PostgREST error
+        logger.warning("trip_applications lookup skipped trip_id=%s error=%s", trip_id, exc)
+        return []
 
     # Enrich each application with a summary traveler profile card.
     applicant_ids = list({r.get("applicant_id") for r in rows if r.get("applicant_id")})
     profile_map: dict[str, dict[str, Any]] = {}
     if applicant_ids:
-        from app.models.traveler_profiles import TravelerProfile
-        from app.models.members import TripMember
-        from sqlalchemy import func, select
+        try:
+            from app.models.traveler_profiles import TravelerProfile
+            from app.models.members import TripMember
+            from sqlalchemy import func, select
 
-        prof_rows = (
-            await db.execute(
-                select(TravelerProfile).where(TravelerProfile.user_id.in_(applicant_ids))
-            )
-        ).scalars().all()
-        for p in prof_rows:
-            hosted = (
+            prof_rows = (
                 await db.execute(
-                    select(func.count(Trip.id)).where(
-                        Trip.owner_id == p.user_id, Trip.deleted_at.is_(None)
-                    )
+                    select(TravelerProfile).where(TravelerProfile.user_id.in_(applicant_ids))
                 )
-            ).scalar() or 0
-            joined = (
-                await db.execute(
-                    select(func.count(func.distinct(TripMember.trip_id))).where(
-                        TripMember.user_id == p.user_id
+            ).scalars().all()
+            for p in prof_rows:
+                hosted = (
+                    await db.execute(
+                        select(func.count(Trip.id)).where(
+                            Trip.owner_id == p.user_id, Trip.deleted_at.is_(None)
+                        )
                     )
-                )
-            ).scalar() or 0
-            profile_map[p.user_id] = {
-                "home_city": p.home_city,
-                "bio": p.bio,
-                "travel_styles": list(p.travel_styles or []),
-                "languages": list(p.languages or []),
-                "trust_badges": {
-                    "email_verified": bool(p.is_email_verified),
-                    "phone_verified": bool(p.is_phone_verified),
-                    "id_verified": bool(p.is_id_verified),
-                },
-                "completed_trips_count": int(hosted) + int(joined),
-            }
+                ).scalar() or 0
+                joined = (
+                    await db.execute(
+                        select(func.count(func.distinct(TripMember.trip_id))).where(
+                            TripMember.user_id == p.user_id
+                        )
+                    )
+                ).scalar() or 0
+                profile_map[p.user_id] = {
+                    "home_city": p.home_city,
+                    "bio": p.bio,
+                    "travel_styles": list(p.travel_styles or []),
+                    "languages": list(p.languages or []),
+                    "trust_badges": {
+                        "email_verified": bool(p.is_email_verified),
+                        "phone_verified": bool(p.is_phone_verified),
+                        "id_verified": bool(p.is_id_verified),
+                    },
+                    "completed_trips_count": int(hosted) + int(joined),
+                }
+        except Exception as exc:  # noqa: BLE001 - enrichment is best-effort
+            logger.warning("application profile enrichment skipped trip_id=%s error=%s", trip_id, exc)
 
     out: list[TripApplicationResponse] = []
     for r in rows:

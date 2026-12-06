@@ -42,6 +42,39 @@ const CURRENCIES = [
   { code: 'THB', symbol: '฿', label: 'Thai Baht' },
 ] as const
 
+interface TripTemplate {
+  title: string
+  destination: string
+  trip_style: string[]
+  must_include_locations: string[]
+  max_places_per_day?: number
+}
+
+// Curated ready-made getaways cloned in one click from the dashboard.
+const TRIP_TEMPLATES: Record<string, TripTemplate> = {
+  goa: {
+    title: 'Goa Coastal Escape',
+    destination: 'Goa, India',
+    trip_style: ['comfortable', 'beach'],
+    must_include_locations: ['Baga Beach', 'Fort Aguada', 'Anjuna Flea Market'],
+    max_places_per_day: 4,
+  },
+  gokarna: {
+    title: 'Gokarna Beach & Temple Trail',
+    destination: 'Gokarna, India',
+    trip_style: ['budget', 'spiritual'],
+    must_include_locations: ['Om Beach', 'Mahabaleshwar Temple', 'Paradise Beach'],
+    max_places_per_day: 3,
+  },
+  coorg: {
+    title: 'Coorg Coffee & Mist Retreat',
+    destination: 'Coorg, India',
+    trip_style: ['nature', 'comfortable'],
+    must_include_locations: ['Abbey Falls', 'Dubare Elephant Camp', 'Mandalpatti'],
+    max_places_per_day: 3,
+  },
+}
+
 interface TripFormData {
   title: string
   destination: string
@@ -126,6 +159,24 @@ export default function NewTripPage() {
         setError(err instanceof Error ? err.message : 'Failed to load trip for editing')
       )
       .finally(() => setLoadingEdit(false))
+  }, [])
+
+  // Template mode: `/trips/new?template={id}` pre-fills the form from a curated
+  // ready-made getaway so a traveler can clone it in one click.
+  useEffect(() => {
+    const id = new URLSearchParams(window.location.search).get('template')
+    if (!id) return
+    const tpl = TRIP_TEMPLATES[id]
+    if (!tpl) return
+    setForm((f) => ({
+      ...f,
+      title: tpl.title,
+      destination: tpl.destination,
+      trip_style: tpl.trip_style,
+      must_include_locations: tpl.must_include_locations,
+      max_places_per_day: tpl.max_places_per_day ?? f.max_places_per_day,
+    }))
+    setSelectedStyles(tpl.trip_style)
   }, [])
 
   const today = new Date().toISOString().split('T')[0]

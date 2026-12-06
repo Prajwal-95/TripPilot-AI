@@ -2,13 +2,11 @@
 
 import React, { useCallback, useState } from 'react';
 import Link from 'next/link';
-import { MapPin, Calendar, Users, Wallet, Sparkles, ExternalLink, CheckCircle2, Clock, ShieldCheck, UserCheck, UsersRound } from 'lucide-react';
+import { MapPin, Users, Sparkles, ExternalLink, CheckCircle2, Clock, ShieldCheck, UserCheck, UsersRound } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Avatar } from '@/components/ui/avatar';
 import type { CommunityMessage, CommunityTripInvite, GroupPreference } from '@/types/api';
-import { useAuth } from '@/context/auth-context';
-import { api } from '@/lib/api-client';
 import { TravelerProfileModal } from '@/components/profile/TravelerProfileModal';
 
 function parseInviteSnapshot(message: CommunityMessage): CommunityTripInvite | null {
@@ -49,6 +47,21 @@ function formatCost(minor: number, currency: string): string {
   }).format((minor || 0) / 100);
 }
 
+const DEST_GRADIENTS = [
+  'from-sky-400 via-cyan-500 to-teal-500',
+  'from-amber-400 via-orange-500 to-rose-500',
+  'from-violet-500 via-purple-500 to-fuchsia-500',
+  'from-emerald-400 via-green-500 to-teal-600',
+  'from-rose-400 via-pink-500 to-purple-500',
+  'from-indigo-500 via-blue-500 to-sky-500',
+];
+
+function gradientFor(seed: string): string {
+  let h = 0;
+  for (let i = 0; i < (seed || '').length; i++) h = (h * 31 + seed.charCodeAt(i)) >>> 0;
+  return DEST_GRADIENTS[h % DEST_GRADIENTS.length];
+}
+
 interface TripInviteCardProps {
   message: CommunityMessage;
   userRole: 'host' | 'member' | 'visitor' | 'applicant' | 'accepted';
@@ -76,7 +89,6 @@ export function GroupPreferenceBadge({ preference }: { preference?: string }) {
 
 export function TripInviteCard({ message, userRole, onApply }: TripInviteCardProps) {
   const snapshot = parseInviteSnapshot(message);
-  const { user } = useAuth();
   const [profileUserId, setProfileUserId] = useState<string | null>(null);
 
   const isHost = userRole === 'host';
@@ -101,105 +113,92 @@ export function TripInviteCard({ message, userRole, onApply }: TripInviteCardPro
     );
   }
 
+  const groupMeta = GROUP_PREFERENCE_META[snapshot.group_preference ?? 'both'] ?? GROUP_PREFERENCE_META.both;
+  const GroupIcon = groupMeta.Icon;
+
   return (
-    <div className="glass-card border border-terracotta-200 rounded-xl p-4 relative overflow-hidden">
-      {/* Host indicator ribbon */}
-      {isHost && (
-        <span className="absolute top-3 left-3 px-2 py-0.5 rounded text-[10px] font-semibold bg-terracotta-100 text-terracotta-700 border border-terracotta-200">
-          Your trip
+    <div className="group relative overflow-hidden rounded-2xl border border-ink-200/70 bg-white shadow-subtle transition-all duration-200 hover:-translate-y-1 hover:shadow-card hover:border-terracotta-500/40">
+      {/* Destination banner */}
+      <div className={`relative h-24 bg-gradient-to-br ${gradientFor(snapshot.destination)} p-4`}>
+        <span className="absolute left-3 top-3 rounded-full bg-white/90 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-ink-800 shadow-sm">
+          {snapshot.start_date && snapshot.end_date ? formatDateRange(snapshot.start_date, snapshot.end_date).toUpperCase() : 'DATES TBA'}
         </span>
-      )}
-
-      <div className="flex items-start gap-3">
-        <button
-          type="button"
-          onClick={() => snapshot.owner_id && setProfileUserId(snapshot.owner_id)}
-          className="shrink-0 rounded-full focus:outline-none focus:ring-2 focus:ring-terracotta-400"
-          aria-label="View host traveler profile"
-        >
-          <Avatar name={snapshot.owner_name ?? message.sender_name} size="sm" />
-        </button>
-        <div className="flex-1 min-w-0">
-          <div className="flex items-center gap-2 mb-1 flex-wrap">
-            <h3 className="font-semibold text-ink-900 text-sm">{snapshot.title}</h3>
-            {snapshot.owner_id && snapshot.owner_id !== user?.id && (
-              <button
-                type="button"
-                onClick={() => setProfileUserId(snapshot.owner_id)}
-                className="inline-flex items-center gap-0.5 text-[11px] font-medium text-terracotta-600 hover:underline"
-              >
-                <ShieldCheck size={11} /> {snapshot.owner_name ?? 'Host'}
-              </button>
-            )}
-            {isHost ? (
-              <Badge variant="terracotta" size="sm">Hosted by you</Badge>
-            ) : (
-              <Badge variant="default" size="sm">Community invite</Badge>
-            )}
-            <GroupPreferenceBadge preference={snapshot.group_preference} />
-          </div>
-          <p className="text-sm text-ink-600 mb-2">
-            <MapPin size={14} className="text-terracotta-500 shrink-0" /> {snapshot.destination}
-          </p>
-
-          <div className="grid grid-cols-2 gap-2 mb-3">
-            <div className="flex items-center gap-1.5 px-2.5 py-2 rounded-lg border border-ink-100 bg-ink-50">
-              <Calendar size={14} className="text-terracotta-500 shrink-0" />
-              <span className="text-xs text-ink-700 leading-tight">{formatDateRange(snapshot.start_date, snapshot.end_date)}</span>
-            </div>
-            <div className="flex items-center gap-1.5 px-2.5 py-2 rounded-lg border border-ink-100 bg-ink-50">
-              <Users size={14} className="text-forest-500 shrink-0" />
-              <span className="text-xs text-ink-700 leading-tight">{snapshot.travelers} traveler{snapshot.travelers === 1 ? '' : 's'}</span>
-            </div>
-            {durationDays && (
-              <div className="flex items-center gap-1.5 px-2.5 py-2 rounded-lg border border-ink-100 bg-ink-50">
-                <Clock size={14} className="text-amber-500 shrink-0" />
-                <span className="text-xs text-ink-700 leading-tight">{durationDays} day{durationDays === 1 ? '' : 's'}</span>
-              </div>
-            )}
-            <div className="flex items-center gap-1.5 px-2.5 py-2 rounded-lg border border-ink-100 bg-ink-50">
-              <Wallet size={14} className="text-ink-500 shrink-0" />
-              <span className="text-xs text-ink-700 leading-tight">{formatCost(snapshot.budget_minor, snapshot.currency)}</span>
-            </div>
-          </div>
-
-          {snapshot.custom_message && (
-            <p className="text-sm text-ink-500 italic mb-3">{snapshot.custom_message}</p>
-          )}
-
-          <div className="flex items-center justify-between gap-2">
-            <Link
-              href={`/trips/${snapshot.trip_id}`}
-              className="inline-flex items-center gap-1 text-xs font-medium text-terracotta-600 hover:text-terracotta-700 hover:underline transition-colors"
-            >
-              <ExternalLink size={12} /> Preview trip
-            </Link>
-            {!isMember && !isApplicant && onApply ? (
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => onApply(snapshot.trip_id, snapshot.group_preference)}
-                className="flex-shrink-0"
-              >
-                <Sparkles size={14} className="shrink-0" /> Apply to Join
-              </Button>
-            ) : isApplicant ? (
-              <Badge variant="amber" size="sm">
-                <Clock size={12} className="shrink-0" /> Application pending
-              </Badge>
-            ) : isMember ? (
-              <Badge variant="forest" size="sm">
-                <CheckCircle2 size={12} className="shrink-0" /> Accepted
-              </Badge>
-            ) : (
-              <Badge variant="neutral" size="sm">Host trip</Badge>
-            )}
-          </div>
-        </div>
+        <span className="absolute right-3 top-3 inline-flex items-center gap-1 rounded-full bg-ink-900/70 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-white backdrop-blur-sm">
+          <GroupIcon size={11} /> {groupMeta.label}
+        </span>
+        {isHost && (
+          <span className="absolute bottom-3 left-4 rounded-full bg-white/90 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-terracotta-700 shadow-sm">
+            Your trip
+          </span>
+        )}
+        {!isHost && (
+          <span className="absolute bottom-3 left-4 rounded-full bg-white/90 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-ink-700 shadow-sm">
+            Community invite
+          </span>
+        )}
       </div>
 
-      {/* Subtle accent border accent */}
-      <div className="absolute inset-0 bg-gradient-to-r from-terracotta-50/40 to-transparent pointer-events-none" />
+      {/* Body */}
+      <div className="p-4">
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => snapshot.owner_id && setProfileUserId(snapshot.owner_id)}
+            className="shrink-0 rounded-full focus:outline-none focus:ring-2 focus:ring-terracotta-400"
+            aria-label="View host traveler profile"
+          >
+            <Avatar name={snapshot.owner_name ?? message.sender_name} size="sm" />
+          </button>
+          <h3 className="min-w-0 flex-1 truncate text-base font-bold text-ink-900">{snapshot.title}</h3>
+        </div>
+        <p className="mt-1 flex items-center gap-1 text-xs text-ink-500">
+          <MapPin size={12} className="shrink-0 text-terracotta-500" /> <span className="truncate">{snapshot.destination}</span>
+        </p>
+
+        <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-ink-500">
+          <span className="inline-flex items-center gap-1">
+            <Users size={13} className="text-forest-500" /> {snapshot.travelers} traveler{snapshot.travelers === 1 ? '' : 's'}
+          </span>
+          {durationDays && (
+            <span className="inline-flex items-center gap-1">
+              <Clock size={13} className="text-amber-500" /> {durationDays} day{durationDays === 1 ? '' : 's'}
+            </span>
+          )}
+          <span className="inline-flex items-center rounded-full bg-terracotta-50 px-2.5 py-1 text-xs font-bold text-terracotta-700">
+            {formatCost(snapshot.budget_minor, snapshot.currency)}
+          </span>
+        </div>
+
+        {snapshot.custom_message && (
+          <p className="mt-3 text-sm italic text-ink-500">{snapshot.custom_message}</p>
+        )}
+
+        <div className="mt-4 flex-1" />
+
+        {!isMember && !isApplicant && onApply ? (
+          <Button
+            onClick={() => onApply(snapshot.trip_id, snapshot.group_preference)}
+            className="w-full justify-center gap-1.5 bg-gradient-to-r from-terracotta-500 to-terracotta-400 text-white hover:from-terracotta-600 hover:to-terracotta-500"
+          >
+            <Sparkles size={15} className="shrink-0" /> Request to Join
+          </Button>
+        ) : isApplicant ? (
+          <Badge variant="amber" size="sm" className="w-full justify-center py-1.5">
+            <Clock size={12} className="shrink-0" /> Application pending
+          </Badge>
+        ) : isMember ? (
+          <Badge variant="forest" size="sm" className="w-full justify-center py-1.5">
+            <CheckCircle2 size={12} className="shrink-0" /> Accepted — Open Workspace
+          </Badge>
+        ) : (
+          <Link
+            href={`/trips/${snapshot.trip_id}`}
+            className="inline-flex w-full items-center justify-center gap-1.5 rounded-xl bg-gradient-to-r from-terracotta-500 to-terracotta-400 px-4 py-2.5 text-sm font-bold text-white shadow-card transition-all hover:from-terracotta-600 hover:to-terracotta-500"
+          >
+            <ExternalLink size={14} /> Open Workspace
+          </Link>
+        )}
+      </div>
 
       {profileUserId && (
         <TravelerProfileModal

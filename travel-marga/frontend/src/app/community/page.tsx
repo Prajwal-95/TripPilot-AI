@@ -87,7 +87,7 @@ export default function CommunityPage() {
   const loadUserTrips = useCallback(async () => {
     try {
       const trips = await api.listTrips();
-      setUserTrips(trips.items);
+      setUserTrips(Array.isArray(trips?.items) ? trips.items : []);
     } catch {
       // Ignore: share picker is optional
     }

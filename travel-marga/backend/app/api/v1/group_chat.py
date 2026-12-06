@@ -95,16 +95,24 @@ async def get_group_chat(
     supabase=Depends(get_supabase_service_client_dep),
 ) -> Any:
     """Return the group members and the chronological message history."""
-    msg_resp = await run_supabase(
-        lambda: supabase.from_("trip_group_messages")
-        .select("id, trip_id, sender_id, sender_name, sender_avatar, content, created_at")
-        .eq("trip_id", trip_id)
-        .order("created_at", desc=False)
-        .limit(500)
-        .execute()
-    )
-    messages = msg_resp.data or []
-    members = await _load_members(supabase, trip_id)
+    try:
+        msg_resp = await run_supabase(
+            lambda: supabase.from_("trip_group_messages")
+            .select("id, trip_id, sender_id, sender_name, sender_avatar, content, created_at")
+            .eq("trip_id", trip_id)
+            .order("created_at", desc=False)
+            .limit(500)
+            .execute()
+        )
+        messages = msg_resp.data or []
+    except Exception as exc:  # noqa: BLE001 - patch table absent / PostgREST error
+        logger.warning("trip_group_messages lookup skipped trip_id=%s error=%s", trip_id, exc)
+        messages = []
+    try:
+        members = await _load_members(supabase, trip_id)
+    except Exception as exc:  # noqa: BLE001
+        logger.warning("group chat member load skipped trip_id=%s error=%s", trip_id, exc)
+        members = []
     return {
         "trip_id": trip_id,
         "member_count": len(members),

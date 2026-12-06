@@ -27,10 +27,11 @@ export function HostReviewPanel({ tripId, onApplicationChange }: HostReviewPanel
     setLoading(true);
     try {
       const apps = await api.getTripApplications(tripId);
-      setApplications(apps);
+      setApplications(Array.isArray(apps) ? apps : []);
     } catch (err) {
       console.error('Failed to load applications', err);
-      alert('Failed to load applications.');
+      // A failed load must never crash the panel — fall back to an empty list.
+      setApplications([]);
     } finally {
       setLoading(false);
     }
