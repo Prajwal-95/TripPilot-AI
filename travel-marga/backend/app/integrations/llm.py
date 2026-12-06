@@ -461,13 +461,22 @@ class MockLLMProvider(BaseLLMProvider):
             destination = m_dest.group(1).strip().rstrip(".")
         days_count = max(days_count, 1)
 
-        pool = [
+        # Food stops are only allowed when the trip opted into 'food'/'culinary'.
+        # The generation prompts state this explicitly via the FOOD POLICY rule;
+        # default to sightseeing-only when the rule is absent (other flows).
+        food_ok = "not selected" not in system_prompt.lower()
+        sightseeing_pool = [
             {"name": "Visit landmark", "category": "sightseeing", "duration_min": 90, "cost": 5000},
-            {"name": "Lunch at local spot", "category": "food", "duration_min": 60, "cost": 3000},
             {"name": "Museum visit", "category": "culture", "duration_min": 90, "cost": 2000},
             {"name": "Scenic walk", "category": "nature", "duration_min": 120, "cost": 0},
+            {"name": "Heritage fort tour", "category": "sightseeing", "duration_min": 120, "cost": 4000},
+            {"name": "Botanical garden", "category": "nature", "duration_min": 90, "cost": 1500},
+        ]
+        food_pool = [
+            {"name": "Lunch at local spot", "category": "food", "duration_min": 60, "cost": 3000},
             {"name": "Dinner experience", "category": "food", "duration_min": 90, "cost": 8000},
         ]
+        pool = sightseeing_pool + food_pool if food_ok else sightseeing_pool
 
         days: list[dict[str, Any]] = []
         idx = 0

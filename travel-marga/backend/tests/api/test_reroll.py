@@ -27,9 +27,9 @@ from app.models.activities import Activity
 # Test constants
 # ---------------------------------------------------------------------------
 
-USER = {"id": "user-1", "email": "alice@example.com"}
-OTHER_USER = {"id": "user-2", "email": "eve@example.com"}
-TRIP_ID = "trip-1"
+USER = {"id": "11111111-1111-1111-1111-111111111111", "email": "alice@example.com"}
+OTHER_USER = {"id": "22222222-2222-2222-2222-222222222222", "email": "eve@example.com"}
+TRIP_ID = "33333333-3333-3333-3333-333333333333"
 
 
 # ---------------------------------------------------------------------------

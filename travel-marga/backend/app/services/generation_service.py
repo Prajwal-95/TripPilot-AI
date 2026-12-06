@@ -22,6 +22,7 @@ from app.core.logging import get_logger
 from app.integrations.llm import LLMResponseError, get_llm_provider
 from app.models.generation_jobs import GenerationJob, GenerationJobStatus
 from app.models.trips import Trip
+from app.services.food_filter import apply_food_policy, food_prompt_rule
 
 logger = get_logger(__name__)
 
@@ -105,6 +106,8 @@ def _build_replacement_prompt(
 
     feedback_clean = _sanitize_feedback(user_feedback)
     feedback_ctx = f"\nUser feedback: {feedback_clean}" if feedback_clean else ""
+    styles = trip_preferences.get("trip_style", trip_preferences.get("style"))
+    food_rule = food_prompt_rule(styles)
 
     return f"""You are an expert travel planner. Replace ONE activity or a FULL day with fresh suggestions.
 
@@ -113,6 +116,7 @@ Trip style: {trip_preferences.get("trip_style", "comfortable")}
 Budget level: {trip_preferences.get("budget_level", "moderate")}
 Pace: {trip_preferences.get("pace", "moderate")}
 Max places per day: {max_places_per_day}
+{food_rule}
 
 Already scheduled places (DO NOT REPEAT): {existing_str}
 {current_ctx}{feedback_ctx}
@@ -278,9 +282,11 @@ class GenerationService:
                 else DEFAULT_MAX_PLACES_PER_DAY
             )
             max_places = _clamp_max_places(requested_max)
+            styles = prefs.get("trip_style", prefs.get("style")) if isinstance(prefs, dict) else None
             system_prompt = (
                 SYSTEM_PROMPT
                 + f"\n- At most {max_places} activities per day (never more)."
+                + f"\n{food_prompt_rule(styles)}"
             )
             result = await provider.generate(system_prompt, user_payload)
 
@@ -291,6 +297,10 @@ class GenerationService:
                 raise ValueError("LLM response missing 'days' field")
 
             days = result.get("days") or []
+            # Sightseeing-only enforcement: replace food stops with real
+            # sightseeing attractions when 'food'/'culinary' is not selected.
+            if isinstance(days, list) and days:
+                apply_food_policy(days, styles)
             if any(isinstance(d, dict) and d.get("activities") for d in days):
                 from app.services.geo_enrichment import enrich_activity_locations
 

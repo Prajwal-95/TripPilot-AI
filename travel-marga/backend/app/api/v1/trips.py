@@ -32,6 +32,13 @@ from app.schemas.community import (
     TripApplicationResponse,
 )
 from app.schemas.trip import CreateTripRequest
+from app.services.food_filter import (
+    apply_food_policy,
+    food_prompt_rule,
+    food_requested,
+    is_food_stop,
+    sightseeing_filler,
+)
 from app.services.geo_enrichment import enrich_activity_locations
 from app.services.member_service import MemberService
 from app.services.trip_service import TripService
@@ -748,6 +755,7 @@ def _build_generation_prompt(
         + (" (ONLY these days; never output another day)" if partial else ""),
         f"- Travelers: {travelers}; total budget: {budget_minor} {currency} (~{per_day_budget} {currency}/day)",
         f"- Style: {', '.join(styles)}. {style_guidance}",
+        f"- {food_prompt_rule(styles)}",
         f"- Must include: {must_include_str}",
         f"- Dates (day=date): {dates}",
         f"- Max places per day: {limit}",
@@ -870,7 +878,10 @@ async def _generate_days_with_continuation(
 
         raw_days = _as_list(result.get("days")) if isinstance(result, dict) else []
         normalized = _normalize_days(
-            raw_days, t.get("destination", "") or "", max_places_per_day=pace_limit
+            raw_days,
+            t.get("destination", "") or "",
+            max_places_per_day=pace_limit,
+            travel_styles=_trip_styles(t.get("preferences")),
         )
         added = 0
         for day in normalized:
@@ -962,7 +973,10 @@ def _enforce_budget(days_data: list, budget_minor: int) -> None:
 
 
 def _normalize_days(
-    days_data: list, destination: str, max_places_per_day: int | None = None
+    days_data: list,
+    destination: str,
+    max_places_per_day: int | None = None,
+    travel_styles: list[str] | None = None,
 ) -> list:
     """Coerce minor LLM output variations so validation never fails on quirks.
 
@@ -972,18 +986,24 @@ def _normalize_days(
     - start_time -> strict HH:MM
     - missing name/category/location_name/notes -> safe defaults
     - more than ``max_places_per_day`` activities are trimmed (legacy cap 6)
+    - when ``travel_styles`` is supplied and does NOT include 'food'/'culinary',
+      any food / tea / coffee / breakfast / lunch / dinner / restaurant / cafe
+      stop is replaced with a real sightseeing attraction (never dropped, so the
+      per-day activity count is preserved).
     """
     limit = (
         LEGACY_MAX_ACTIVITIES_PER_DAY
         if max_places_per_day is None
         else _clamp_max_places(max_places_per_day)
     )
+    food_ok = True if travel_styles is None else food_requested(travel_styles)
     normalized: list[dict[str, Any]] = []
     for day in days_data:
         if not isinstance(day, dict):
             continue
         acts_in = day.get("activities") or []
         acts_out: list[dict[str, Any]] = []
+        used_names: list[str] = []
         if isinstance(acts_in, list):
             for act in acts_in:
                 if not isinstance(act, dict):
@@ -996,20 +1016,30 @@ def _normalize_days(
                 if priority not in ("must_see", "flexible", "optional"):
                     priority = "flexible"
                 location_name = str(act.get("location_name") or destination or "").strip()
-                acts_out.append(
-                    {
-                        "name": name,
-                        "category": category,
-                        "priority": priority,
-                        "start_time": _clamp_start_time(act.get("start_time")),
-                        "duration_min": max(15, min(480, _to_int(act.get("duration_min"), 60))),
-                        "estimated_cost_minor": max(0, _to_int(act.get("estimated_cost_minor"), 0)),
-                        "location_name": location_name,
-                        "notes": str(act.get("notes") or ""),
-                        "lat": lat,
-                        "lng": lng,
-                    }
-                )
+                entry = {
+                    "name": name,
+                    "category": category,
+                    "priority": priority,
+                    "start_time": _clamp_start_time(act.get("start_time")),
+                    "duration_min": max(15, min(480, _to_int(act.get("duration_min"), 60))),
+                    "estimated_cost_minor": max(0, _to_int(act.get("estimated_cost_minor"), 0)),
+                    "location_name": location_name,
+                    "notes": str(act.get("notes") or ""),
+                    "lat": lat,
+                    "lng": lng,
+                }
+                # Sightseeing-only enforcement: swap any food stop for a real
+                # sightseeing attraction while keeping its time slot / duration.
+                if not food_ok and is_food_stop(entry):
+                    entry = sightseeing_filler(
+                        used_names,
+                        destination or location_name,
+                        start_time=entry["start_time"],
+                        duration_min=entry["duration_min"],
+                        priority=priority,
+                    )
+                used_names.append(entry["name"])
+                acts_out.append(entry)
         raw_index = _to_int(day.get("day_index"), 1)
         if len(acts_out) > limit:
             logger.warning(
@@ -1632,6 +1662,7 @@ async def optimize_day(
         f"You are an expert travel planner optimizing a single day's schedule for a trip to {t.get('destination', '')}.\n\n"
         f"Current day: {day_resp.data.get('date', '')} - Theme: {day_resp.data.get('theme', '')}\n"
         f"Trip style: {trip_style_str}\n"
+        f"{food_prompt_rule(styles)}\n"
         f"Total trip budget: {t.get('budget_minor', 0)} {t.get('currency', 'USD')}\n\n"
         "Existing activities (in order):\n"
         f"{json.dumps(activities, indent=2)}\n\n"
@@ -1677,6 +1708,10 @@ async def optimize_day(
         raise HTTPException(status_code=502, detail=f"AI optimization failed: {exc}")
 
     days_data = result.get("days", []) if isinstance(result, dict) else []
+    # Sightseeing-only enforcement: replace any food stop when 'food'/'culinary'
+    # is not among the trip's travel styles.
+    if isinstance(days_data, list) and days_data:
+        apply_food_policy(days_data, styles)
     optimized_activities = days_data[0].get("activities", []) if days_data else []
 
     await run_supabase(lambda: supabase.from_("activities").delete().eq("day_id", day_id).execute())
@@ -1829,6 +1864,7 @@ async def reroll_item(
                 [{"day_index": body.day_number, "activities": [result]}],
                 body.destination,
                 max_places_per_day=max_places,
+                travel_styles=_trip_styles(preferences),
             )
             if not normalized or not normalized[0].get("activities"):
                 raise HTTPException(
@@ -1842,6 +1878,7 @@ async def reroll_item(
                 [{"day_index": body.day_number, "activities": result}],
                 body.destination,
                 max_places_per_day=max_places,
+                travel_styles=_trip_styles(preferences),
             )
             if not normalized or not normalized[0].get("activities"):
                 raise HTTPException(
