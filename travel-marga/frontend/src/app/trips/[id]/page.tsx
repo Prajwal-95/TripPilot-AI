@@ -16,6 +16,7 @@ import { TripExpenseSplitter } from '@/components/workspace/TripExpenseSplitter'
 import { TripPackingList } from '@/components/workspace/TripPackingList'
 import { LiveTripMode } from '@/components/workspace/LiveTripMode'
 import { TripWeatherCard } from '@/components/workspace/TripWeatherCard'
+import { HeroMeetupCard } from '@/components/workspace/HeroMeetupCard'
 import { TripStoryGenerator } from '@/components/workspace/TripStoryGenerator'
 import { TripSafetyBriefing } from '@/components/workspace/TripSafetyBriefing'
 import { TripLocalFoodDrawer } from '@/components/workspace/TripLocalFoodDrawer'
@@ -153,6 +154,20 @@ function maxPlacesFromPreferences(raw: unknown): number {
   const prefs = preferencesRecord(raw)
   const saved = Number(prefs.max_places_per_day ?? prefs.places_per_day)
   return MAX_PLACES_OPTIONS.includes(saved) ? saved : 4
+}
+
+/** ISO datetime of Day 1's first activity (date + start_time), for the meetup "before Day 1" note. */
+function firstActivityStartISO(days: Day[]): string | null {
+  if (!Array.isArray(days) || days.length === 0) return null
+  const first = days.slice().sort((a, b) => a.day_index - b.day_index)[0]
+  const acts = (Array.isArray(first?.activities) ? first.activities : [])
+    .slice()
+    .sort((a, b) => a.position - b.position)
+  const a = acts[0]
+  if (!a || !first?.date) return null
+  const t = (a.start_time || '00:00').slice(0, 5)
+  const dt = new Date(`${first.date}T${t}:00`)
+  return Number.isNaN(dt.getTime()) ? null : dt.toISOString()
 }
 
 // --- Slide-over panel for self-contained workspace tools ---
@@ -754,6 +769,8 @@ export default function TripDetailPage() {
   const [driveOpen, setDriveOpen] = useState(false)
   const [packingOpen, setPackingOpen] = useState(false)
   const [meetupOpen, setMeetupOpen] = useState(false)
+  // Live Weather Forecast slide-over (moved out of the hero into the sidebar).
+  const [weatherOpen, setWeatherOpen] = useState(false)
   // Trip Applications slide-over + live pending count (sidebar badge).
   const [applicationsOpen, setApplicationsOpen] = useState(false)
   const [pendingAppCount, setPendingAppCount] = useState(0)
@@ -1520,6 +1537,10 @@ export default function TripDetailPage() {
                     label="Trip Story & Captions"
                     onClick={() => { setStoryOpen(true); setSidebarOpen(false); }}
                   />
+                  <SidebarNavRow
+                    label="Live Weather Forecast"
+                    onClick={() => { setWeatherOpen(true); setSidebarOpen(false); }}
+                  />
                 </AccordionSection>
               )}
 
@@ -1669,10 +1690,15 @@ export default function TripDetailPage() {
                       </div>
                     </div>
 
-                    {/* Right: Live Destination Weather */}
-                    {trip && user && isMember && (liveWeather || weatherLoading) && (
+                    {/* Right: Pre-Trip Meetup Point & Time (icon-free) */}
+                    {trip && user && isMember && (
                       <div className="min-w-0">
-                        <TripWeatherCard weather={liveWeather} loading={weatherLoading} />
+                        <HeroMeetupCard
+                          tripId={trip.id}
+                          destination={trip.destination}
+                          canEdit={canEditTrip}
+                          day1StartISO={firstActivityStartISO(dayList)}
+                        />
                       </div>
                     )}
                   </div>
@@ -1939,6 +1965,9 @@ export default function TripDetailPage() {
                     .sort((a, b) => a.position - b.position)
                     .map((a) => ({ name: a.name, lat: a.lat, lng: a.lng }))}
                 />
+              </ToolPanel>
+              <ToolPanel open={weatherOpen} onClose={() => setWeatherOpen(false)} title="Live Weather Forecast">
+                <TripWeatherCard weather={liveWeather} loading={weatherLoading} />
               </ToolPanel>
             </>
           )}
