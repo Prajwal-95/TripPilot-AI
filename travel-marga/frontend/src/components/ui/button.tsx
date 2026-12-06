@@ -9,15 +9,15 @@ export interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElemen
 export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
   ({ className = '', variant = 'primary', size = 'md', isLoading = false, children, disabled, ...props }, ref) => {
     const baseStyles =
-      'inline-flex items-center justify-center font-medium transition-all duration-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-forest-500 focus-visible:ring-offset-2 disabled:opacity-50 disabled:pointer-events-none select-none rounded-xl';
+      'inline-flex items-center justify-center font-medium border transition-all duration-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#FF8832] focus-visible:ring-offset-2 disabled:opacity-50 disabled:pointer-events-none select-none rounded-xl';
 
     const variants = {
-      primary: 'bg-gradient-to-r from-terracotta-500 to-terracotta-400 text-white hover:from-terracotta-600 hover:to-terracotta-500 active:from-terracotta-700 active:to-terracotta-600 shadow-card',
-      secondary: 'bg-gradient-to-r from-forest-500 to-forest-400 text-white hover:from-forest-600 hover:to-forest-500 active:from-forest-700 active:to-forest-600 shadow-card',
-      outline: 'bg-[var(--surface-solid)] border border-[var(--border-soft)] text-ink-900 hover:border-forest-500 hover:text-forest-600 hover:bg-[var(--surface-soft)]',
-      ghost: 'text-ink-500 hover:bg-[var(--surface-soft)] hover:text-ink-900 active:bg-[var(--surface-soft)]',
-      terracotta: 'bg-gradient-to-r from-terracotta-500 to-terracotta-400 text-white hover:from-terracotta-600 hover:to-terracotta-500 active:from-terracotta-700 active:to-terracotta-600 shadow-card',
-      amber: 'bg-gradient-to-r from-terracotta-500 to-terracotta-400 text-white hover:from-terracotta-600 hover:to-terracotta-500 shadow-card',
+      primary: 'bg-[#FF8832] text-white border-[#E8741F] hover:bg-[#E8741F] active:bg-[#C25E12] shadow-subtle',
+      secondary: 'bg-[#15803D] text-white border-[#116B33] hover:bg-[#116B33] active:bg-[#0E5529] shadow-subtle',
+      outline: 'bg-white border-[#D8D8DE] text-ink-900 hover:border-[#FF8832] hover:text-[#E8741F] hover:bg-[#FFF4EA]',
+      ghost: 'bg-transparent border-transparent text-ink-600 hover:bg-[#F6F7F9] hover:text-ink-900 hover:border-[#E8E8EC]',
+      terracotta: 'bg-[#FF8832] text-white border-[#E8741F] hover:bg-[#E8741F] active:bg-[#C25E12] shadow-subtle',
+      amber: 'bg-[#FF8832] text-white border-[#E8741F] hover:bg-[#E8741F] active:bg-[#C25E12] shadow-subtle',
     };
 
     const sizes = {

@@ -3,29 +3,32 @@
 @tailwind utilities;
 
 :root {
-  /* Three-colour system: terracotta, deep teal, and warm neutral ink/canvas. */
-  --canvas-bg: #FAF7F2;
-  --canvas-solid: #FAF7F2;
+  /* Production light system: white canvas, black ink, Orange (#FF8832)
+     primary accent, Forest Green secondary. */
+  --canvas-bg: #FFFFFF;
+  --canvas-solid: #FFFFFF;
   --surface-solid: #FFFFFF;
-  --surface-raised: rgba(255, 255, 255, 0.75);
-  --surface-soft: #F4EFE7;
-  --glass-border: rgba(255, 255, 255, 0.8);
-  --glass-glow: rgba(200, 90, 50, 0.09);
+  --surface-raised: rgba(255, 255, 255, 0.92);
+  --surface-soft: #F6F7F9;
+  --glass-border: rgba(0, 0, 0, 0.08);
+  --glass-glow: rgba(255, 136, 50, 0.08);
 
-  --border-subtle: #EDE5D9;
-  --border-soft: #DFD8CD;
-  --border-accent: #F4EFE7;
+  --border-subtle: #E8E8EC;
+  --border-soft: #D8D8DE;
+  --border-accent: #EDE7DD;
 
-  --text-main: #1E1B18;
-  --text-muted: #6B6258;
+  --text-main: #0A0A0A;
+  --text-heading: #000000;
+  --text-muted: #6B7280;
 
-  --brand-primary: #C85A32;
-  --brand-primary-bright: #E06D44;
-  --brand-primary-deep: #A94825;
-  --brand-secondary: #0F766E;
-  --brand-secondary-bright: #14B8A6;
-  --brand-primary-tint: rgba(200, 90, 50, 0.1);
-  --brand-secondary-tint: rgba(15, 118, 110, 0.1);
+  --brand-primary: #FF8832;
+  --brand-primary-bright: #FFA15C;
+  --brand-primary-deep: #E8741F;
+  --brand-secondary: #15803D;
+  --brand-secondary-bright: #3E9E63;
+  --brand-ocean: #FF8832;
+  --brand-primary-tint: rgba(255, 136, 50, 0.1);
+  --brand-secondary-tint: rgba(21, 128, 61, 0.1);
 
   --radius-sm: 4px;
   --radius-md: 8px;
@@ -34,10 +37,10 @@
   --radius-2xl: 24px;
   --radius-full: 9999px;
 
-  --shadow-subtle: 0 1px 3px 0 rgba(30, 27, 24, 0.06), 0 1px 2px -1px rgba(30, 27, 24, 0.05);
-  --shadow-elevated: 0 4px 12px 0 rgba(30, 27, 24, 0.09), 0 2px 4px -2px rgba(30, 27, 24, 0.04);
-  --shadow-card: 0 16px 36px rgba(30, 27, 24, 0.08);
-  --shadow-drawer: 0 20px 25px -5px rgba(30, 27, 24, 0.16), 0 8px 10px -6px rgba(30, 27, 24, 0.1);
+  --shadow-subtle: 0 1px 3px 0 rgba(0, 0, 0, 0.06), 0 1px 2px -1px rgba(0, 0, 0, 0.05);
+  --shadow-elevated: 0 4px 12px 0 rgba(0, 0, 0, 0.08), 0 2px 4px -2px rgba(0, 0, 0, 0.04);
+  --shadow-card: 0 12px 32px rgba(0, 0, 0, 0.08);
+  --shadow-drawer: 0 20px 30px -5px rgba(0, 0, 0, 0.18), 0 8px 10px -6px rgba(0, 0, 0, 0.1);
 
   --transition-base: all 0.2s ease;
 }

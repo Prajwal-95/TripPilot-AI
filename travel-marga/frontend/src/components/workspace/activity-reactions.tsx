@@ -54,8 +54,8 @@ export function ActivityReactions({ activityId }: { activityId: string }) {
           aria-pressed={!!mine[key]}
           className={`inline-flex items-center gap-1 px-2 py-0.5 text-xs rounded-full border transition-colors disabled:opacity-60 ${
             mine[key]
-              ? 'border-ocean-400 bg-ocean-500/15 text-ocean-300'
-              : 'border-ocean-400/20 bg-white/5 text-ink-200 hover:bg-white/10'
+              ? 'border-ocean-500 bg-ocean-500/10 text-ocean-700'
+              : 'border-ink-200 bg-sand-100 text-ink-700 hover:bg-sand-200'
           }`}
         >
           <span aria-hidden>{emoji}</span>

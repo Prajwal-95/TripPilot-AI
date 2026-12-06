@@ -54,7 +54,7 @@ export function Navbar({ className = '' }: { className?: string }) {
                     <Link
                       key={link.href}
                       href={link.href}
-                      className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-sm font-medium text-ink-700 dark:text-ink-200 hover:bg-ocean-500/10 hover:text-ocean-300 transition-colors"
+                      className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-sm font-medium text-ink-700 dark:text-ink-200 hover:bg-ocean-500/10 hover:text-ocean-700 transition-colors"
                     >
                       {link.icon}
                       {link.label}
@@ -64,7 +64,7 @@ export function Navbar({ className = '' }: { className?: string }) {
                     <button
                       type="button"
                       onClick={() => setEditProfileOpen(true)}
-                      className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-sm font-medium text-ink-700 dark:text-ink-200 hover:bg-ocean-500/10 hover:text-ocean-300 transition-colors"
+                      className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-sm font-medium text-ink-700 dark:text-ink-200 hover:bg-ocean-500/10 hover:text-ocean-700 transition-colors"
                     >
                       <User size={16} /> Traveler Profile
                     </button>

@@ -25,15 +25,15 @@ function readStoredTheme(): string | null {
 function isDarkTheme(value: string | null): boolean {
   if (value === 'dark') return true;
   if (value === 'light') return false;
-  // Coastal dark is the default; only an explicit stored "light" opts out.
-  return true;
+  // Light is the default; only an explicit stored "dark" opts in.
+  return false;
 }
 
 export function ThemeProvider({ children }: { children: React.ReactNode }) {
   // The inline script in app/layout.tsx applies the class before hydration.
   // Keep React's first render server-identical, then adopt the resolved theme
   // on mount so toggle icons also match the persisted choice.
-  const [theme, setThemeState] = useState<Theme>('dark');
+  const [theme, setThemeState] = useState<Theme>('light');
 
   useEffect(() => {
     const resolved = isDarkTheme(readStoredTheme()) ? 'dark' : 'light';

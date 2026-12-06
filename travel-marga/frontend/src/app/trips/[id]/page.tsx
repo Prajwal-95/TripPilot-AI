@@ -1288,21 +1288,21 @@ export default function TripDetailPage() {
                     {trip.title}
                   </h1>
                   <div className="mt-3 flex flex-wrap items-center gap-2 text-sm">
-                    <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-ocean-500/10 border border-ocean-400/20 text-ocean-200">
-                      <MapPin size={14} className="text-ocean-300" /> {trip.destination}
+                    <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-ocean-500/10 border border-ocean-200 text-ocean-700">
+                      <MapPin size={14} className="text-ocean-600" /> {trip.destination}
                     </span>
-                    <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-ocean-500/10 border border-ocean-400/20 text-ocean-200">
-                      <Calendar size={14} className="text-ocean-300" /> {formatDateRange(trip.start_date, trip.end_date)}
+                    <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-ocean-500/10 border border-ocean-200 text-ocean-700">
+                      <Calendar size={14} className="text-ocean-600" /> {formatDateRange(trip.start_date, trip.end_date)}
                     </span>
-                    <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-ocean-500/10 border border-ocean-400/20 text-ocean-200">
-                      <Users size={14} className="text-ocean-300" /> {trip.travelers} traveler{trip.travelers === 1 ? '' : 's'}
+                    <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-ocean-500/10 border border-ocean-200 text-ocean-700">
+                      <Users size={14} className="text-ocean-600" /> {trip.travelers} traveler{trip.travelers === 1 ? '' : 's'}
                     </span>
-                    <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-500/10 border border-emerald-400/20 text-emerald-200">
-                      <Wallet size={14} className="text-emerald-300" /> {formatCost(trip.budget_minor, trip.currency)}
+                    <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-500/10 border border-emerald-200 text-emerald-700">
+                      <Wallet size={14} className="text-emerald-600" /> {formatCost(trip.budget_minor, trip.currency)}
                     </span>
                     {styleLabel ? (
-                      <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-sand-100/10 border border-sand-300/30 text-sand-200 text-xs font-semibold">
-                        <Sparkles size={12} className="text-sand-300" /> {styleLabel} trip style
+                      <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-sand-100 border border-sand-300 text-ink-700 text-xs font-semibold">
+                        <Sparkles size={12} className="text-ocean-500" /> {styleLabel} trip style
                       </span>
                     ) : null}
                   </div>
@@ -1400,7 +1400,7 @@ export default function TripDetailPage() {
                               <Loader2 className="w-3.5 h-3.5 animate-spin" /> Posting…
                             </span>
                           ) : invitePosted ? (
-                            <span className="flex items-center gap-1.5 text-emerald-300">
+                            <span className="flex items-center gap-1.5 text-emerald-600">
                               <CheckCircle size={14} className="shrink-0" /> Posted!
                             </span>
                           ) : (
@@ -1456,7 +1456,7 @@ export default function TripDetailPage() {
                           onClick={handleDownloadSurvivalPack}
                           variant="outline"
                           size="sm"
-                          className="flex-shrink-0 border-emerald-400/30 text-emerald-200 hover:bg-emerald-500/10"
+                          className="flex-shrink-0 border-emerald-300 text-emerald-700 hover:bg-emerald-500/10"
                           disabled={survivalLoading}
                         >
                           {survivalLoading ? (

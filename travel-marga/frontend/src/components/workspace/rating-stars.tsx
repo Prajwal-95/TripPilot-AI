@@ -66,7 +66,7 @@ export function RatingStars({
           </svg>
         </button>
       ))}
-      <span className="ml-1.5 text-[11px] text-ink-300 tabular-nums">
+      <span className="ml-1.5 text-[11px] text-ink-500 tabular-nums">
         {saving ? '…' : rating || 0}
       </span>
     </div>
