@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import { LocaleProvider } from '@/context/locale-context';
 import { AuthProvider } from '@/context/auth-context';
 import { ThemeProvider } from '@/context/theme-context';
+import { RouteProgress } from '@/components/layout/route-progress';
 import './globals.css';
 
 export const metadata: Metadata = {
@@ -32,6 +33,10 @@ export default function RootLayout({
         />
       </head>
       <body className="h-full overflow-y-auto selection:bg-terracotta-100 selection:text-forest-600 no-overflow-x">
+        {/* Top route-progress bar: paints on every internal navigation so page
+            switches never feel like a blank jump. Always mounted (no layout
+            shift); translates off-screen when idle. */}
+        <RouteProgress />
         <ThemeProvider>
           <LocaleProvider>
             <AuthProvider>{children}</AuthProvider>
