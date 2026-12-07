@@ -21,6 +21,21 @@ logger = get_logger(__name__)
 router = APIRouter(prefix="/community", tags=["community"])
 
 
+def _profile_complete(profile: dict[str, Any] | None) -> bool:
+    """Mandatory completion gate: photo + display name + home city + >=1 style + >=1 language."""
+    if not profile:
+        return False
+    return bool(
+        profile.get("avatar_url")
+        and profile.get("display_name")
+        and str(profile.get("display_name")).strip()
+        and profile.get("home_city")
+        and str(profile.get("home_city")).strip()
+        and len(list(profile.get("travel_styles") or [])) >= 1
+        and len(list(profile.get("languages") or [])) >= 1
+    )
+
+
 # ---------------------------------------------------------------------------
 # Community Messages
 # ---------------------------------------------------------------------------
@@ -36,12 +51,36 @@ async def list_community_messages(
     supabase=Depends(get_supabase_service_client_dep),
     limit: int = Query(default=100, ge=1, le=500),
 ) -> Any:
-    """Fetch the most recent community messages, newest first."""
+    """Fetch the most recent community messages, newest first.
+
+    Every message is enriched from ``public.traveler_profiles`` so the sender
+    is always identified by their real ``display_name`` (never their email
+    address) and their real ``avatar_url``.
+    """
     resp = await run_supabase(lambda: supabase.from_("community_messages").select(
         "id, sender_id, sender_name, sender_avatar, message_type, content, trip_id, created_at, updated_at"
     ).order("created_at", desc=True).limit(limit).execute())
 
     rows = resp.data or []
+    if rows:
+        sender_ids = list({r.get("sender_id") for r in rows if r.get("sender_id")})
+        try:
+            presp = await run_supabase(
+                lambda: supabase.from_("traveler_profiles")
+                .select("user_id, display_name, avatar_url")
+                .in_("user_id", sender_ids)
+                .execute()
+            )
+            profiles = {p.get("user_id"): p for p in (presp.data or [])}
+        except Exception:  # noqa: BLE001 - table may not exist yet
+            logger.warning("traveler_profiles enrichment skipped", exc_info=True)
+            profiles = {}
+        for r in rows:
+            prof = profiles.get(r.get("sender_id"), {}) or {}
+            r["sender_name"] = prof.get("display_name") or r.get("sender_name") or "Traveler"
+            r["sender_avatar_url"] = prof.get("avatar_url") or r.get("sender_avatar")
+            r["sender_avatar"] = r["sender_avatar_url"]  # backward-compat alias
+
     # Return oldest-first for chat display
     rows.reverse()
     return [CommunityMessageResponse(**r) for r in rows]
@@ -62,15 +101,37 @@ async def post_community_message(
 
     For trip_invite messages, the sender must be the owner/host of the
     referenced trip.
+
+    Posting is gated on a complete profile (photo + display name + home city
+    + at least 1 travel style + at least 1 language). Incomplete profiles
+    receive ``403``.
     """
     sender_id = user["id"]
-    sender_name = user.get("display_name") or user.get("email") or "User"
-    sender_avatar = user.get("avatar_url")
+
+    # --- Mandatory profile-completion gate -------------------------------
+    profile_resp = await run_supabase(lambda: supabase.from_("traveler_profiles").select(
+        "avatar_url, display_name, home_city, travel_styles, languages"
+    ).eq("user_id", sender_id).maybe_single().execute())
+    if not _profile_complete(profile_resp.data or None):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail=(
+                "Complete your profile & photo for security before posting in "
+                "World Chat. Add a photo, display name, home city, travel "
+                "style, and language, then try again."
+            ),
+        )
+    caller_profile = profile_resp.data or {}
+
+    # Real display name + photo from the traveler profile — never the email.
+    sender_name = caller_profile.get("display_name") or user.get("display_name") or "Traveler"
+    sender_avatar = caller_profile.get("avatar_url") or user.get("avatar_url")
 
     payload: dict[str, Any] = {
         "sender_id": sender_id,
         "sender_name": sender_name,
         "sender_avatar": sender_avatar,
+        "sender_avatar_url": sender_avatar,
         "message_type": body.message_type,
         "content": body.content,
     }

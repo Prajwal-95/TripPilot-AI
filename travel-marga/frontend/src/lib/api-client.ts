@@ -62,6 +62,13 @@ import type {
   LocalFoodGuideResponse,
   DietaryFilter,
   TimingAdvisorResponse,
+  FriendCard,
+  FriendListResponse,
+  FriendRequestResponse,
+  DirectMessage,
+  DirectMessageCreateRequest,
+  DirectMessageListResponse,
+  ProfilePrivacyResponse,
 } from '@/types/api';
 
 import {
@@ -1168,6 +1175,40 @@ class ApiClient {
       method: 'POST',
       body: JSON.stringify({ content }),
     });
+  }
+
+  // ---- Friends & privacy-first direct messaging ----
+
+  async sendFriendRequest(targetUserId: string): Promise<FriendRequestResponse> {
+    return this.request<FriendRequestResponse>(`/friends/request/${targetUserId}`, {
+      method: 'POST',
+    });
+  }
+
+  async respondToFriendRequest(friendshipId: string, status: 'accepted' | 'declined'): Promise<FriendRequestResponse> {
+    return this.request<FriendRequestResponse>(`/friends/respond/${friendshipId}`, {
+      method: 'POST',
+      body: JSON.stringify({ status }),
+    });
+  }
+
+  async getFriends(): Promise<FriendListResponse> {
+    return this.request<FriendListResponse>('/friends');
+  }
+
+  async getDirectMessages(friendId: string): Promise<DirectMessageListResponse> {
+    return this.request<DirectMessageListResponse>(`/friends/${friendId}/messages`);
+  }
+
+  async postDirectMessage(friendId: string, body: string): Promise<DirectMessage> {
+    return this.request<DirectMessage>(`/friends/${friendId}/messages`, {
+      method: 'POST',
+      body: JSON.stringify({ body }),
+    });
+  }
+
+  async getPublicTravelerProfile(userId: string): Promise<ProfilePrivacyResponse> {
+    return this.request<ProfilePrivacyResponse>(`/profiles/${userId}`);
   }
 
   // ---- Trip Applications ----

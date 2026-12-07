@@ -102,6 +102,10 @@ router.include_router(live_safety_router, prefix="/trips", tags=["live-safety"])
 from app.api.v1.profiles import router as profiles_router
 router.include_router(profiles_router, prefix="/profiles", tags=["profiles"])
 
+# Privacy-first friend connections & direct messages
+from app.api.v1.friends import router as friends_router
+router.include_router(friends_router, tags=["friends"])
+
 # Live destination weather (Open-Meteo, members only)
 from app.api.v1.weather import router as live_weather_router
 router.include_router(live_weather_router, prefix="/trips", tags=["live-weather"])

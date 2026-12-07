@@ -5,7 +5,14 @@ import Link from 'next/link';
 import { api } from '@/lib/api-client';
 import { createBrowserClient } from '@/lib/supabase';
 import { useAuth } from '@/context/auth-context';
-import type { CommunityMessage, GroupPreference, Trip, User } from '@/types/api';
+import type {
+  CommunityMessage,
+  DirectMessage,
+  FriendCard,
+  GroupPreference,
+  Trip,
+  User,
+} from '@/types/api';
 import {
   CommunityMessageBubble,
   TripInviteCard,
@@ -31,6 +38,12 @@ import {
   UserCheck,
   UsersRound,
   MessageCircle,
+  UserPlus,
+  ShieldAlert,
+  Mail,
+  Phone,
+  Clock,
+  RefreshCw,
 } from 'lucide-react';
 
 type UserRole = 'host' | 'member' | 'visitor' | 'applicant' | 'accepted';
@@ -61,6 +74,7 @@ export default function CommunityPage() {
   const { user, isAuthenticated, isReady } = useAuth();
   const supabase = createBrowserClient();
   const messagesEndRef = useRef<HTMLDivElement>(null);
+  const dmEndRef = useRef<HTMLDivElement>(null);
   const channelRef = useRef<any>(null);
 
   const [messages, setMessages] = useState<CommunityMessage[]>([]);
@@ -78,6 +92,23 @@ export default function CommunityPage() {
   const [groupPreference, setGroupPreference] = useState<GroupPreference>('both');
   const [filter, setFilter] = useState<'all' | GroupPreference>('all');
   const [applyGroupPreference, setApplyGroupPreference] = useState<GroupPreference>('both');
+
+  // ---- Identity / profile-completion gate ----
+  const [profileComplete, setProfileComplete] = useState<boolean | null>(null);
+  const [myProfile, setMyProfile] = useState<any>(null);
+
+  // ---- Friends & direct messaging ----
+  const [friends, setFriends] = useState<FriendCard[]>([]);
+  const [incomingRequests, setIncomingRequests] = useState<FriendCard[]>([]);
+  const [outgoingRequests, setOutgoingRequests] = useState<FriendCard[]>([]);
+  const [friendsDrawerOpen, setFriendsDrawerOpen] = useState(false);
+  const [viewingProfileUserId, setViewingProfileUserId] = useState<string | null>(null);
+
+  // ---- 1-on-1 direct message conversation ----
+  const [dmFriend, setDmFriend] = useState<FriendCard | null>(null);
+  const [dmMessages, setDmMessages] = useState<DirectMessage[]>([]);
+  const [dmText, setDmText] = useState('');
+  const [dmPosting, setDmPosting] = useState(false);
 
   // NOTE: The auth/readiness gate is rendered *after* every hook below so the
   // Rules of Hooks are never violated (an early return here previously skipped
@@ -98,6 +129,103 @@ export default function CommunityPage() {
   useEffect(() => {
     loadUserTrips();
   }, [loadUserTrips]);
+
+  // ------------------------------------------------------------------
+  // Profile-completion gate: shows the World Chat lock banner when the
+  // viewer has not completed photo + display name + home city + >=1 style
+  // + >=1 language.
+  // ------------------------------------------------------------------
+  const checkProfileComplete = useCallback(async () => {
+    if (!user) return;
+    try {
+      const p = await api.getMyTravelerProfile();
+      setMyProfile(p);
+      const complete = Boolean(
+        p.avatar_url &&
+          p.display_name &&
+          p.display_name.trim().length > 0 &&
+          p.home_city &&
+          p.home_city.trim().length > 0 &&
+          Array.isArray(p.travel_styles) &&
+          p.travel_styles.length >= 1 &&
+          Array.isArray(p.languages) &&
+          p.languages.length >= 1
+      );
+      setProfileComplete(complete);
+    } catch {
+      setProfileComplete(null);
+    }
+  }, [user]);
+
+  useEffect(() => {
+    checkProfileComplete();
+  }, [checkProfileComplete]);
+
+  // ------------------------------------------------------------------
+  // Friends / incoming / outgoing requests
+  // ------------------------------------------------------------------
+  const loadFriends = useCallback(async () => {
+    if (!user) return;
+    try {
+      const fl = await api.getFriends();
+      setFriends(fl.friends ?? []);
+      setIncomingRequests(fl.incoming_requests ?? []);
+      setOutgoingRequests(fl.outgoing_requests ?? []);
+    } catch {
+      /* friends list is a nice-to-have; never break the chat */
+    }
+  }, [user]);
+
+  useEffect(() => {
+    loadFriends();
+  }, [loadFriends]);
+
+  // ------------------------------------------------------------------
+  // Respond to an incoming friend request (Accept / Decline)
+  // ------------------------------------------------------------------
+  const handleRespondRequest = useCallback(
+    async (friendshipId: string, status: 'accepted' | 'declined') => {
+      try {
+        await api.respondToFriendRequest(friendshipId, status);
+        await loadFriends();
+      } catch (err) {
+        alert(err instanceof Error ? err.message : 'Could not respond to request.');
+      }
+    },
+    [loadFriends],
+  );
+
+  // ------------------------------------------------------------------
+  // 1-on-1 direct message conversation
+  // ------------------------------------------------------------------
+  const loadDmMessages = useCallback(async (friendId: string) => {
+    try {
+      const res = await api.getDirectMessages(friendId);
+      setDmMessages(res.messages ?? []);
+    } catch {
+      setDmMessages([]);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (dmFriend) loadDmMessages(dmFriend.user_id);
+    else setDmMessages([]);
+  }, [dmFriend, loadDmMessages]);
+
+  const handleDmSend = useCallback(async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!dmText.trim() || !dmFriend) return;
+    setDmPosting(true);
+    try {
+      const sent = await api.postDirectMessage(dmFriend.user_id, dmText.trim());
+      setDmMessages((prev) => [...prev, sent]);
+      setDmText('');
+    } catch (err) {
+      alert(err instanceof Error ? err.message : 'Failed to send message.');
+    } finally {
+      setDmPosting(false);
+    }
+  }, [dmText, dmFriend]);
 
   // ------------------------------------------------------------------
   // Determine a viewer's role for a given trip (cached)
@@ -259,7 +387,16 @@ export default function CommunityPage() {
       setShareTripMode(false);
       setSelectedTripId(null);
     } catch (err) {
-      alert(err instanceof Error ? err.message : 'Failed to post message.');
+      const message = err instanceof Error ? err.message : 'Failed to post message.';
+      if (/incomplete|profile|security|403/i.test(message)) {
+        setProfileComplete(false);
+        alert(
+          'Complete your profile & photo for security before posting in World Chat. ' +
+          'Add a photo, display name, home city, a travel style and a language.',
+        );
+      } else {
+        alert(message);
+      }
     } finally {
       setPosting(false);
     }
@@ -297,6 +434,7 @@ export default function CommunityPage() {
             key={msg.id}
             message={msg}
             userRole="visitor"
+            onViewProfile={(senderId) => setViewingProfileUserId(senderId)}
           />
         );
       }
@@ -308,6 +446,7 @@ export default function CommunityPage() {
           tripId={msg.trip_id}
           user={user}
           onApply={handleApply}
+          onViewProfile={(senderId) => setViewingProfileUserId(senderId)}
         />
       );
     },
@@ -367,18 +506,62 @@ export default function CommunityPage() {
               </p>
             </div>
             {user && (
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => setEditProfileOpen(true)}
-                className="shrink-0 bg-white/95 border-white/60 text-ink-800 hover:bg-white"
-              >
-                <ShieldCheck size={14} /> <span className="hidden sm:inline">Edit Traveler Profile</span><span className="sm:hidden">Profile</span>
-              </Button>
+              <>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setEditProfileOpen(true)}
+                  className="shrink-0 bg-white/95 border-white/60 text-ink-800 hover:bg-white"
+                >
+                  <ShieldCheck size={14} /> <span className="hidden sm:inline">Edit Traveler Profile</span><span className="sm:hidden">Profile</span>
+                </Button>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setFriendsDrawerOpen(true)}
+                  className={`shrink-0 bg-white/95 border-white/60 text-ink-800 hover:bg-white relative ${
+                    incomingRequests.length > 0 ? '' : ''
+                  }`}
+                >
+                  <Users size={14} className="shrink-0" />{' '}
+                  <span className="hidden sm:inline">Friends &amp; Requests</span><span className="sm:hidden">Friends</span>
+                  {incomingRequests.length > 0 && (
+                    <span className="absolute top-0 right-0 flex h-[18px] w-[18px] items-center justify-center rounded-full bg-terracotta-600 text-white text-[10px] font-bold border border-white">
+                      {incomingRequests.length}
+                    </span>
+                  )}
+                </Button>
+              </>
             )}
           </div>
         </div>
       </section>
+
+      {/* Profile-completion lock banner — shown until the viewer has a photo,
+          display name, home city, >=1 travel style and >=1 language. */}
+      {user && profileComplete === false && (
+        <div className="mx-auto w-full max-w-3xl px-4 sm:px-6 lg:px-8 py-4">
+          <div
+            role="alert"
+            className="flex items-start gap-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-amber-800 shadow-sm"
+          >
+            <ShieldAlert size={20} className="shrink-0 mt-0.5" />
+            <div className="leading-relaxed">
+              <p className="font-semibold">Complete Your Profile &amp; Photo for Security</p>
+              <p className="text-[12.5px] mt-1">
+                You need a profile photo, display name, home city, at least one travel
+                style and one language before you can post in World Chat.
+              </p>
+              <Link
+                href="/profile?complete=1"
+                className="mt-2 inline-flex items-center gap-1 text-sm font-semibold text-terracotta-600 hover:underline"
+              >
+                Go to My Profile <ArrowRight size={14} />
+              </Link>
+            </div>
+          </div>
+        </div>
+      )}
 
       {user && (
         <TravelerProfileModal
@@ -579,6 +762,239 @@ export default function CommunityPage() {
           onSuccess={handleApplicationSuccess}
         />
       )}
+
+      {/* View another traveler's privacy-gated profile & safety card */}
+      {viewingProfileUserId && (
+        <TravelerProfileModal
+          userId={viewingProfileUserId}
+          open={Boolean(viewingProfileUserId)}
+          onClose={() => setViewingProfileUserId(null)}
+          onFriendChange={loadFriends}
+        />
+      )}
+
+      {/* Friends & Requests drawer */}
+      {friendsDrawerOpen && (
+        <div
+          className="fixed inset-0 z-[60] bg-ink-900/40 backdrop-blur-sm"
+          onClick={() => setFriendsDrawerOpen(false)}
+        >
+          <div
+            className="fixed top-0 right-0 h-full w-full sm:w-96 bg-white shadow-2xl flex flex-col"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="px-6 py-4 border-b border-ink-100 flex items-center justify-between">
+              <h3 className="font-bold text-ink-900">Friends &amp; Requests</h3>
+              <button
+                type="button"
+                onClick={() => setFriendsDrawerOpen(false)}
+                className="p-1.5 rounded-lg text-ink-400 hover:bg-sand-100"
+                aria-label="Close"
+              >
+                <X size={18} />
+              </button>
+            </div>
+            <div className="overflow-y-auto flex-1 p-4 space-y-6">
+              {/* Incoming requests */}
+              <div>
+                <h4 className="text-[11px] uppercase tracking-wider font-semibold text-ink-400 mb-3">
+                  Friend requests
+                </h4>
+                {incomingRequests.length === 0 ? (
+                  <p className="text-[12px] text-ink-400 text-center py-4">
+                    No pending friend requests.
+                  </p>
+                ) : (
+                  <div className="space-y-3">
+                    {incomingRequests.map((f) => (
+                      <div
+                        key={f.user_id}
+                        className="flex items-center gap-3 p-3 rounded-xl border border-ink-100 bg-white"
+                      >
+                        <Avatar name={f.display_name} src={f.avatar_url || undefined} size="sm" />
+                        <div className="flex-1 min-w-0">
+                          <p className="text-sm font-bold text-ink-900 truncate">
+                            {f.display_name}
+                          </p>
+                          {f.home_city && (
+                            <p className="text-[11px] text-ink-500">{f.home_city}</p>
+                          )}
+                        </div>
+                        <div className="flex gap-1">
+                          <Button
+                            size="sm"
+                            onClick={() => handleRespondRequest(f.friendship_id || '', 'accepted')}
+                            disabled={!f.friendship_id}
+                            className="flex-1 bg-forest-600 text-white text-[11px] px-3 py-1.5"
+                          >
+                            Accept
+                          </Button>
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            onClick={() => handleRespondRequest(f.friendship_id || '', 'declined')}
+                            disabled={!f.friendship_id}
+                            className="text-[11px] px-3 py-1.5"
+                          >
+                            Decline
+                          </Button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              {/* Accepted friends */}
+              <div>
+                <h4 className="text-[11px] uppercase tracking-wider font-semibold text-ink-400 mb-3">
+                  Friends
+                </h4>
+                {friends.length === 0 ? (
+                  <p className="text-[12px] text-ink-400 text-center py-4">
+                    No friends yet. Send a friend request from a traveler's profile in World Chat.
+                  </p>
+                ) : (
+                  <div className="space-y-2">
+                    {friends.map((f) => (
+                      <div
+                        key={f.user_id}
+                        className="flex items-center gap-3 p-3 rounded-xl border border-ink-100 bg-white cursor-pointer hover:bg-sand-50 transition-colors"
+                        onClick={() => {
+                          setDmFriend(f);
+                          setFriendsDrawerOpen(false);
+                        }}
+                      >
+                        <Avatar name={f.display_name} src={f.avatar_url || undefined} size="sm" />
+                        <div className="flex-1 min-w-0">
+                          <p className="text-sm font-bold text-ink-900 truncate">
+                            {f.display_name}
+                          </p>
+                          {f.home_city && (
+                            <p className="text-[11px] text-ink-500">{f.home_city}</p>
+                          )}
+                        </div>
+                        <MessageCircle size={14} className="text-terracotta-500 shrink-0" />
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              {/* Outgoing requests */}
+              <div>
+                <h4 className="text-[11px] uppercase tracking-wider font-semibold text-ink-400 mb-3">
+                  Requests sent
+                </h4>
+                {outgoingRequests.length === 0 ? (
+                  <p className="text-[12px] text-ink-400 text-center py-4">
+                    No outgoing requests.
+                  </p>
+                ) : (
+                  <div className="space-y-2">
+                    {outgoingRequests.map((f) => (
+                      <div key={f.user_id} className="flex items-center gap-3 p-3 rounded-xl border border-ink-100 bg-white">
+                        <Avatar name={f.display_name} src={f.avatar_url || undefined} size="sm" />
+                        <div className="flex-1 min-w-0">
+                          <p className="text-sm font-bold text-ink-900 truncate">
+                            {f.display_name}
+                          </p>
+                          <p className="text-[11px] text-ink-400">Pending…</p>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* 1-on-1 direct message panel */}
+      {dmFriend && (
+        <div
+          className="fixed inset-0 z-[60] bg-ink-900/40 backdrop-blur-sm"
+          onClick={() => setDmFriend(null)}
+        >
+          <div
+            className="fixed top-0 right-0 h-full w-full sm:w-96 bg-white shadow-2xl flex flex-col"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="px-6 py-4 border-b border-ink-100 flex items-center justify-between">
+              <button
+                type="button"
+                onClick={() => setDmFriend(null)}
+                className="flex items-center gap-1 p-1.5 rounded-lg text-ink-400 hover:bg-sand-100"
+              >
+                <ArrowRight className="rotate-180 shrink-0" size={16} /> Back
+              </button>
+              <div className="min-w-0 flex-1">
+                <p className="font-bold text-ink-900 truncate">{dmFriend.display_name}</p>
+                <p className="text-[11px] text-ink-500">
+                  Direct message <span className="w-1.5 h-1.5 rounded-full bg-forest-500 ml-1" />
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setDmFriend(null)}
+                className="p-1.5 rounded-lg text-ink-400 hover:bg-sand-100"
+              >
+                <X size={18} />
+              </button>
+            </div>
+            <div className="flex-1 overflow-y-auto p-4 space-y-3 pr-2">
+              {dmMessages.length === 0 ? (
+                <div className="flex flex-col items-center justify-center h-48 text-ink-400">
+                  <MessageCircle size={28} className="mb-2 opacity-60" />
+                  <p className="text-[12px]">No messages yet. Say hello!</p>
+                </div>
+              ) : (
+                <>
+                  {dmMessages.map((m) => (
+                    <div
+                      key={m.id}
+                      className={`max-w-[80%] rounded-xl p-3 text-sm ${
+                        m.sender_id === user?.id
+                          ? 'ml-auto bg-terracotta-50 text-ink-900 border border-terracotta-200'
+                          : 'mr-auto bg-white text-ink-800 border border-ink-100'
+                      }`}
+                    >
+                      <p className="leading-relaxed whitespace-pre-wrap break-words">{m.body}</p>
+                      <p className="text-[10px] text-ink-400 mt-1 text-right">
+                        {new Date(m.created_at).toLocaleTimeString([], {
+                          hour: '2-digit',
+                          minute: '2-digit',
+                        })}
+                      </p>
+                    </div>
+                  ))}
+                  <div ref={dmEndRef} />
+                </>
+              )}
+            </div>
+            <form onSubmit={handleDmSend} className="p-4 border-t border-ink-100">
+              <div className="flex gap-2">
+                <input
+                  value={dmText}
+                  onChange={(e) => setDmText(e.target.value)}
+                  placeholder="Message…"
+                  className="flex-1 px-4 py-2.5 rounded-xl border border-ink-200 bg-white text-ink-900 focus:ring-2 focus:ring-terracotta-500 outline-none"
+                  disabled={dmPosting}
+                />
+                <Button
+                  type="submit"
+                  disabled={dmPosting || !dmText.trim()}
+                  isLoading={dmPosting}
+                  className="px-4"
+                >
+                  Send
+                </Button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
@@ -592,11 +1008,13 @@ function CommunityMessageRoleBubble({
   tripId,
   user,
   onApply,
+  onViewProfile,
 }: {
   message: CommunityMessage;
   tripId: string;
   user: User;
   onApply: (tripId: string, preference?: GroupPreference) => void;
+  onViewProfile: (senderId: string) => void;
 }) {
   const [role, setRole] = useState<UserRole>('visitor');
 
@@ -627,6 +1045,7 @@ function CommunityMessageRoleBubble({
       message={message}
       userRole={role}
       onApply={onApply}
+      onViewProfile={onViewProfile}
     />
   );
 }

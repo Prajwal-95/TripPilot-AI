@@ -14,16 +14,18 @@ profile (built from ``current_user``) is returned so the UI never sees a ``500``
 
 from __future__ import annotations
 
-from typing import Any
+from typing import Any, Literal
 
-from fastapi import APIRouter, Depends
-from sqlalchemy import func, select
+from fastapi import APIRouter, Depends, HTTPException, status
+from sqlalchemy import and_, func, or_, select
 from sqlalchemy.exc import ProgrammingError
 from sqlalchemy.ext.asyncio import AsyncSession
+from uuid import UUID
 
 from app.api.deps import CurrentUser, get_current_user
 from app.core.database import get_db
 from app.core.logging import get_logger
+from app.models.friendship import Friendship
 from app.models.trips import Trip
 from app.models.traveler_profiles import TravelerProfile
 from app.models.members import TripMember
@@ -32,6 +34,71 @@ from app.schemas.profile import ProfileUpdateRequest, TravelerProfileOut
 logger = get_logger(__name__)
 
 router = APIRouter()
+
+
+def _is_valid_uuid(value: str) -> bool:
+    try:
+        UUID(str(value))
+        return True
+    except (ValueError, AttributeError, TypeError):
+        return False
+
+
+def _serialize_public(
+    profile: TravelerProfile | None,
+    completed: int,
+    hosted: int,
+    *,
+    is_friend: bool,
+    friendship_status: Literal["pending", "accepted", "declined"] | None,
+    friendship_id: str | None,
+) -> dict[str, Any]:
+    """Public profile card — NEVER email/phone/emergency_contact_phone.
+
+    When locked (not friends, not self) only identity fields are returned;
+    bio/home_city/travel_styles/languages/stats stay hidden.
+    """
+    locked = not is_friend
+    data: dict[str, Any] = {
+        "user_id": profile.user_id if profile else "",
+        "display_name": profile.display_name if profile else "Traveler",
+        "avatar_url": profile.avatar_url if profile else None,
+        "is_friend": is_friend,
+        "friendship_status": friendship_status,
+        "friendship_id": friendship_id,
+        "profile_locked": locked,
+    }
+    if not locked and profile is not None:
+        data.update(
+            {
+                "bio": profile.bio,
+                "home_city": profile.home_city,
+                "gender": profile.gender,
+                "travel_styles": list(profile.travel_styles or []),
+                "languages": list(profile.languages or []),
+                "trust_badges": {
+                    "email_verified": bool(profile.is_email_verified),
+                    "phone_verified": bool(profile.is_phone_verified),
+                    "id_verified": bool(profile.is_id_verified),
+                },
+                "completed_trips_count": completed,
+                "hosted_trips_count": hosted,
+            }
+        )
+    return data
+
+
+async def _get_friendship_between(db: AsyncSession, user_id: str, other_id: str):
+    """Return the friendship row between two users, in either direction."""
+    res = await db.execute(
+        select(Friendship).where(
+            or_(
+                and_(Friendship.requester_id == user_id, Friendship.addressee_id == other_id),
+                and_(Friendship.requester_id == other_id, Friendship.addressee_id == user_id),
+            )
+        )
+    )
+    return res.scalars().first()
 
 
 # --------------------------------------------------------------------------- #
@@ -262,38 +329,72 @@ async def verify_phone(
     return _serialize(profile, completed, hosted)
 
 
-@router.get("/{user_id}", response_model=TravelerProfileOut, summary="Public traveler profile card")
+@router.get("/{user_id}", summary="Public traveler profile card (privacy-gated)")
 async def get_public(
     user_id: str,
-    _user: CurrentUser = Depends(get_current_user),
+    user: CurrentUser = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ) -> Any:
+    """Return a public profile card.
+
+    * Self (``current_user.id == user_id``) or ACCEPTED friends → full safe
+      card (bio, home city, styles, languages, badges, counts).
+    * Everyone else → identity only (name, avatar, friendship state) with
+      ``profile_locked: true``; sensitive fields stay hidden.
+
+    ``email``, ``phone`` and ``emergency_contact_phone`` are NEVER returned.
+    """
+    if not _is_valid_uuid(user_id):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST, detail="Invalid user id"
+        )
+
+    viewer_id = user["id"]
+    is_self = viewer_id == user_id
+
+    # Resolve friendship state between viewer and target (either direction).
+    friendship: Friendship | None = None
+    if not is_self:
+        try:
+            friendship = await _get_friendship_between(db, viewer_id, user_id)
+        except ProgrammingError:
+            await db.rollback()
+            friendship = None
+
+    is_friend = is_self or (
+        friendship is not None and friendship.status == "accepted"
+    )
+    friendship_status: Literal["pending", "accepted", "declined"] | None = None
+    if is_self:
+        friendship_status = "accepted"
+    elif friendship is not None:
+        friendship_status = friendship.status
+
+    # Load the target's traveler profile.
+    profile: TravelerProfile | None = None
     try:
         profile = await db.get(TravelerProfile, user_id)
     except ProgrammingError:
         await db.rollback()
         logger.warning("traveler_profiles table unavailable; public profile empty")
         profile = None
+
     if profile is None:
-        # No stored card yet — return a minimal, non-crashing placeholder.
-        return {
-            "user_id": user_id,
-            "display_name": "Traveler",
-            "avatar_url": None,
-            "bio": None,
-            "home_city": None,
-            "gender": None,
-            "travel_styles": [],
-            "languages": [],
-            "emergency_contact_name": None,
-            "emergency_contact_phone": None,
-            "trust_badges": {
-                "email_verified": False,
-                "phone_verified": False,
-                "id_verified": False,
-            },
-            "completed_trips_count": 0,
-            "hosted_trips_count": 0,
-        }
+        return _serialize_public(
+            None,
+            0,
+            0,
+            is_friend=is_friend,
+            friendship_status=friendship_status,
+            friendship_id=friendship.id if friendship else None,
+        )
+
     completed, hosted = await _safe_counts(db, profile.user_id)
-    return _serialize(profile, completed, hosted)
+    return _serialize_public(
+        profile,
+        completed,
+        hosted,
+        is_friend=is_friend,
+        friendship_status=friendship_status,
+        friendship_id=friendship.id if friendship else None,
+    )

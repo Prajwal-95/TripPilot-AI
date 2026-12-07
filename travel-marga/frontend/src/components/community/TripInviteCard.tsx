@@ -215,17 +215,45 @@ interface CommunityMessageBubbleProps {
   message: CommunityMessage;
   userRole: 'host' | 'member' | 'visitor' | 'applicant' | 'accepted';
   onApply?: (tripId: string, preference?: GroupPreference) => void;
+  /** Open the viewer's profile & safety modal for the message sender. */
+  onViewProfile?: (senderId: string) => void;
 }
 
-export function CommunityMessageBubble({ message, userRole, onApply }: CommunityMessageBubbleProps) {
+export function CommunityMessageBubble({
+  message,
+  userRole,
+  onApply,
+  onViewProfile,
+}: CommunityMessageBubbleProps) {
   const isInvite = message.message_type === 'trip_invite';
-
+  const viewSender = () => {
+    if (message.sender_id && onViewProfile) onViewProfile(message.sender_id);
+  };
   return (
     <div className="flex items-start gap-3 animate-fade-in">
-      <Avatar name={message.sender_name} src={message.sender_avatar || undefined} size="sm" className="mt-0.5 shrink-0" />
+      <button
+        type="button"
+        onClick={viewSender}
+        aria-label={`View ${message.sender_name}'s profile`}
+        className="shrink-0 p-1 mt-0.5 hover:bg-ink-50 rounded-full transition-colors"
+      >
+        <Avatar
+          name={message.sender_name}
+          src={message.sender_avatar_url || message.sender_avatar || undefined}
+          size="sm"
+          className="mt-0.5 shrink-0"
+        />
+      </button>
       <div className="flex-1 min-w-0">
         <div className="flex items-center gap-1.5 mb-1">
-          <span className="text-xs font-semibold text-ink-800">{message.sender_name}</span>
+          <button
+            type="button"
+            onClick={viewSender}
+            aria-label={`View ${message.sender_name}'s profile`}
+            className="text-xs font-semibold text-ink-800 underline underline-offset-4 hover:text-terracotta-700 transition-colors"
+          >
+            {message.sender_name}
+          </button>
           <span className="text-[10px] text-ink-400">{new Date(message.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>
         </div>
         {isInvite ? (

@@ -24,6 +24,7 @@ class CommunityMessageResponse(BaseModel):
     sender_id: str
     sender_name: str
     sender_avatar: str | None = None
+    sender_avatar_url: str | None = None
     message_type: str
     content: str
     trip_id: str | None = None

@@ -923,9 +923,89 @@ export interface GroupChatMember {
   avatar_url: string | null;
 }
 
+export interface CommunityMessage {
+  id: string;
+  sender_id: string;
+  sender_name: string;
+  sender_avatar: string | null;
+  sender_avatar_url: string | null;
+  message_type: CommunityMessageType;
+  content: string;
+  trip_id: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
 export interface GroupChatResponse {
   trip_id: string;
   member_count: number;
   members: GroupChatMember[];
   messages: GroupChatMessage[];
+}
+
+/** ---------- Friends & privacy-first direct messaging ---------- */
+
+export type FriendshipStatus = "pending" | "accepted" | "declined";
+
+export interface FriendCard {
+  user_id: string;
+  display_name: string;
+  avatar_url: string | null;
+  home_city: string | null;
+  travel_styles: string[];
+  languages: string[];
+  friendship_id: string | null;
+  status: FriendshipStatus | null;
+}
+
+export interface FriendListResponse {
+  friends: FriendCard[];
+  incoming_requests: FriendCard[];
+  outgoing_requests: FriendCard[];
+}
+
+export interface FriendRequestResponse {
+  id: string;
+  requester_id: string;
+  addressee_id: string;
+  status: FriendshipStatus;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface DirectMessage {
+  id: string;
+  sender_id: string;
+  recipient_id: string;
+  sender_name: string;
+  sender_avatar_url: string | null;
+  body: string;
+  created_at: string;
+}
+
+export interface DirectMessageCreateRequest {
+  body: string;
+}
+
+export interface DirectMessageListResponse {
+  messages: DirectMessage[];
+}
+
+/** Safe public profile card (never email/phone). Returned by GET /profiles/:id */
+export interface ProfilePrivacyResponse {
+  user_id: string;
+  display_name: string;
+  avatar_url: string | null;
+  is_friend: boolean;
+  friendship_status: FriendshipStatus | null;
+  friendship_id: string | null;
+  profile_locked: boolean;
+  bio?: string | null;
+  home_city?: string | null;
+  gender?: string | null;
+  travel_styles?: string[];
+  languages?: string[];
+  trust_badges?: { email_verified: boolean; phone_verified: boolean; id_verified: boolean };
+  completed_trips_count?: number;
+  hosted_trips_count?: number;
 }

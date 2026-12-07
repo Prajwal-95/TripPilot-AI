@@ -150,6 +150,24 @@ def _seed_store() -> dict:
             {"id": HOST["id"], "display_name": "Host User", "email": HOST["email"]},
             {"id": GUEST["id"], "display_name": "Guest User", "email": GUEST["email"]},
         ],
+        "traveler_profiles": [
+            {
+                "user_id": HOST["id"],
+                "display_name": "Host User",
+                "avatar_url": "https://cdn.example.com/host.png",
+                "home_city": "Bengaluru, India",
+                "travel_styles": ["Foodie"],
+                "languages": ["English"],
+            },
+            {
+                "user_id": GUEST["id"],
+                "display_name": "Guest User",
+                "avatar_url": "https://cdn.example.com/guest.png",
+                "home_city": "Delhi, India",
+                "travel_styles": ["Adventure"],
+                "languages": ["Hindi"],
+            },
+        ],
         "community_messages": [],
     }
 
