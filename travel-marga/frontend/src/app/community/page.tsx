@@ -18,7 +18,6 @@ import {
   TripInviteCard,
 } from '@/components/community/TripInviteCard';
 import { ApplyToJoinDialog } from '@/components/community/ApplyToJoinDialog';
-import { GroupPreferenceSelector } from '@/components/community/GroupPreferenceSelector';
 import { TravelerProfileModal } from '@/components/profile/TravelerProfileModal';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -40,6 +39,7 @@ import {
   UserPlus,
   ShieldAlert,
   Mail,
+  MapPin,
   Phone,
   Clock,
   RefreshCw,
@@ -86,6 +86,7 @@ export default function CommunityPage() {
   const [messages, setMessages] = useState<CommunityMessage[]>([]);
   const [loading, setLoading] = useState(true);
   const [composerText, setComposerText] = useState('');
+  const [shareNote, setShareNote] = useState('');
   const [shareTripMode, setShareTripMode] = useState<boolean>(false);
   const [editProfileOpen, setEditProfileOpen] = useState<boolean>(false);
   const [selectedTripId, setSelectedTripId] = useState<string | null>(null);
@@ -133,8 +134,9 @@ export default function CommunityPage() {
   }, []);
 
   useEffect(() => {
+    if (!isReady || !isAuthenticated || !user) return;
     loadUserTrips();
-  }, [loadUserTrips]);
+  }, [loadUserTrips, isReady, isAuthenticated, user]);
 
   // ------------------------------------------------------------------
   // Profile-completion gate: shows the World Chat lock banner when the
@@ -164,8 +166,9 @@ export default function CommunityPage() {
   }, [user]);
 
   useEffect(() => {
+    if (!isReady || !isAuthenticated || !user) return;
     checkProfileComplete();
-  }, [checkProfileComplete]);
+  }, [checkProfileComplete, isReady, isAuthenticated, user]);
 
   // ------------------------------------------------------------------
   // Friends / incoming / outgoing requests
@@ -183,8 +186,9 @@ export default function CommunityPage() {
   }, [user]);
 
   useEffect(() => {
+    if (!isReady || !isAuthenticated || !user) return;
     loadFriends();
-  }, [loadFriends]);
+  }, [loadFriends, isReady, isAuthenticated, user]);
 
   // ------------------------------------------------------------------
   // Respond to an incoming friend request (Accept / Decline)
@@ -274,8 +278,9 @@ export default function CommunityPage() {
   }, []);
 
   useEffect(() => {
+    if (!isReady || !isAuthenticated || !user) return;
     loadMessages();
-  }, [loadMessages]);
+  }, [loadMessages, isReady, isAuthenticated, user]);
 
   // ------------------------------------------------------------------
   // Silent background sync — merges messages without a spinner/alert.
@@ -302,18 +307,18 @@ export default function CommunityPage() {
   // 5-second polling fallback while the tab is visible (works even if the
   // Realtime WebSocket is blocked). Realtime still delivers instantly when up.
   useEffect(() => {
-    if (!user) return;
+    if (!user || !isReady || !isAuthenticated) return;
     const id = window.setInterval(() => {
       if (document.visibilityState === 'visible') syncMessages();
     }, 5000);
     return () => window.clearInterval(id);
-  }, [user, syncMessages]);
+  }, [user, syncMessages, isReady, isAuthenticated]);
 
   // ------------------------------------------------------------------
   // Supabase Realtime subscription for new messages
   // ------------------------------------------------------------------
   useEffect(() => {
-    if (!user) return;
+    if (!user || !isReady || !isAuthenticated) return;
 
     const channel = supabase
       .channel('community-chat-messages')
@@ -358,7 +363,7 @@ export default function CommunityPage() {
     return () => {
       supabase.removeChannel(channel);
     };
-  }, [user, supabase]);
+  }, [user, supabase, isReady, isAuthenticated]);
 
   // ------------------------------------------------------------------
   // Scroll to bottom
@@ -372,13 +377,13 @@ export default function CommunityPage() {
   // ------------------------------------------------------------------
   const handlePost = useCallback(async () => {
     const text = composerText.trim();
-    if (!text && !shareTripMode) return;
+    if (!text && !selectedTripId) return;
 
     setPosting(true);
     try {
-      if (shareTripMode && selectedTripId) {
+      if (selectedTripId) {
         await api.postCommunityMessage({
-          content: text,
+          content: shareNote.trim(),
           message_type: 'trip_invite',
           trip_id: selectedTripId,
           group_preference: groupPreference,
@@ -390,6 +395,7 @@ export default function CommunityPage() {
         });
       }
       setComposerText('');
+      setShareNote('');
       setShareTripMode(false);
       setSelectedTripId(null);
     } catch (err) {
@@ -406,7 +412,7 @@ export default function CommunityPage() {
     } finally {
       setPosting(false);
     }
-  }, [composerText, shareTripMode, selectedTripId, groupPreference]);
+  }, [composerText, shareNote, shareTripMode, selectedTripId, groupPreference]);
 
   // ------------------------------------------------------------------
   // Apply to join a trip (from an invite card)
@@ -661,76 +667,162 @@ export default function CommunityPage() {
                   )}
                 </Button>
                 {shareTripMode && userTrips.length > 0 && (
-                  <div className="absolute top-full left-0 mt-2 w-56 bg-[#FFFFFF] border border-neutral-200 rounded-xl shadow-card z-30">
-                    <h3 className="px-4 py-2 text-[11px] font-semibold uppercase tracking-wider text-neutral-500 border-b border-neutral-100">
-                      Your trips
-                    </h3>
-                    <div className="py-1">
-                      {userTrips.map((trip) => (
+                  <div className="fixed inset-0 z-[60] bg-[#0A0A0A]/40 backdrop-blur-sm" onClick={() => setShareTripMode(false)}>
+                    <div className="fixed left-[5%] top-[8%] w-[90%] h-[84%] bg-[#FFFFFF] rounded-2xl shadow-2xl flex flex-col border border-neutral-200" onClick={(e) => e.stopPropagation()}>
+                      <div className="px-6 py-4 border-b border-neutral-200 flex items-center justify-between">
+                        <h3 className="font-bold text-[#0A0A0A]">Select a Trip to Share</h3>
                         <button
-                          key={trip.id}
-                          onClick={() => {
-                            setSelectedTripId(trip.id);
-                            setShareTripMode(false);
-                          }}
-                          className="w-full text-left px-4 py-2.5 text-sm text-[#0A0A0A] hover:bg-[#FFF4EA] transition-colors"
+                          type="button"
+                          onClick={() => setShareTripMode(false)}
+                          className="p-1.5 rounded-lg text-[#0A0A0A]/50 hover:text-[#FF8832]"
+                          aria-label="Close trip picker"
                         >
-                          {trip.title}
+                          <X size={18} />
                         </button>
-                      ))}
+                      </div>
+                      <div className="overflow-y-auto flex-1 p-6">
+                        {userTrips.length === 0 ? (
+                          <div className="flex flex-col items-center justify-center h-64 text-[#0A0A0A]/50">
+                            <Plus size={32} className="mb-2 opacity-40" />
+                            <p className="text-sm">No trips to share yet. Create a trip first.</p>
+                          </div>
+                        ) : (
+                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                            {userTrips.map((trip) => {
+                              const durationDays = trip.start_date && trip.end_date
+                                ? Math.max(1, Math.ceil((new Date(trip.end_date).getTime() - new Date(trip.start_date).getTime()) / (1000 * 60 * 60 * 24)) + 1)
+                                : null;
+                              const groupPref = (trip as any).group_preference || 'both';
+                              const GROUP_PREFERENCE_MODAL_META: Record<string, { label: string; color: string }> = {
+                                ladies_only: { label: 'Ladies Only', color: 'text-terracotta-700 border-terracotta-200' },
+                                gents_only: { label: 'Gents Only', color: 'text-forest-700 border-forest-200' },
+                                both: { label: 'Both Allowed', color: 'text-ink-700 border-ink-200' },
+                              };
+                              const meta = GROUP_PREFERENCE_MODAL_META[groupPref] ?? GROUP_PREFERENCE_MODAL_META.both;
+                              return (
+                                <button
+                                  key={trip.id}
+                                  onClick={() => {
+                                    setSelectedTripId(trip.id);
+                                    setShareNote('');
+                                    setShareTripMode(false);
+                                  }}
+                                  className="flex flex-col gap-3 p-4 rounded-xl border border-neutral-200 bg-[#FFFFFF] hover:border-[#FF8832]/50 hover:shadow-card transition-all cursor-pointer"
+                                >
+                                  <div className="flex items-start justify-between gap-2">
+                                    <div className="flex-1 min-w-0">
+                                      <h4 className="font-bold text-[#0A0A0A] truncate">{trip.title}</h4>
+                                      <p className="text-[12px] text-[#0A0A0A]/60 truncate">
+                                        <MapPin size={12} className="shrink-0 mr-1" /> {trip.destination}
+                                      </p>
+                                    </div>
+                                    <Badge variant="neutral" className="text-[10px] px-2 py-0.5">
+                                      {meta.label}
+                                    </Badge>
+                                  </div>
+                                  <div className="flex flex-wrap items-center gap-3 text-xs text-[#0A0A0A]/70 mt-1">
+                                    <span className="flex items-center gap-1">
+                                      <Users size={13} className="shrink-0" /> {trip.travelers} traveler{trip.travelers === 1 ? '' : 's'}
+                                    </span>
+                                    {durationDays && (
+                                      <span className="flex items-center gap-1">
+                                        <Clock size={13} className="shrink-0" /> {durationDays} day{durationDays === 1 ? '' : 's'}
+                                      </span>
+                                    )}
+                                    <span className="flex items-center gap-1">
+                                      <span className="shrink-0">{new Intl.NumberFormat('en-US', { style: 'currency', currency: trip.currency, minimumFractionDigits: 0, maximumFractionDigits: 0 }).format((trip.budget_minor || 0) / 100)}</span>
+                                    </span>
+                                  </div>
+                                  <div className="mt-2 flex items-center gap-1 text-[11px] font-medium text-terracotta-600">
+                                    <span className="flex items-center gap-1">
+                                      {trip.start_date && trip.end_date ? (
+                                        <span>{new Date(trip.start_date).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })} – {new Date(trip.end_date).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}</span>
+                                      ) : (
+                                        <span>Dates TBA</span>
+                                      )}
+                                    </span>
+                                  </div>
+                                </button>
+                              );
+                            })}
+                          </div>
+                        )}
+                      </div>
                     </div>
                   </div>
                 )}
                 {shareTripMode && userTrips.length === 0 && (
-                  <div className="absolute top-full left-0 mt-2 w-56 bg-[#FFFFFF] border border-neutral-200 rounded-xl shadow-card z-30 p-3">
-                    <p className="text-xs text-[#0A0A0A]/50 text-center">No trips to share yet.</p>
+                  <div className="fixed inset-0 z-[60] bg-[#0A0A0A]/40 backdrop-blur-sm" onClick={() => setShareTripMode(false)}>
+                    <div className="fixed left-[35%] top-[40%] w-[30%] bg-[#FFFFFF] rounded-2xl shadow-2xl flex flex-col items-center justify-center p-6 border border-neutral-200" onClick={(e) => e.stopPropagation()}>
+                      <Plus size={32} className="mb-3 opacity-40" />
+                      <h4 className="font-bold text-[#0A0A0A] mb-1">No trips to share yet</h4>
+                      <p className="text-xs text-[#0A0A0A]/60 text-center">Create a trip first, then share it here.</p>
+                      <button
+                        type="button"
+                        onClick={() => setShareTripMode(false)}
+                        className="mt-4 px-4 py-2 rounded-xl border border-neutral-200 text-[#0A0A0A] hover:bg-[#FFF4EA] text-sm"
+                      >
+                        Close
+                      </button>
+                    </div>
                   </div>
                 )}
               </div>
 
-              {selectedTrip && (
-                <div className="flex items-center gap-2 px-3 py-2 rounded-lg border border-[#FF8832]/30 bg-[#FFF4EA] text-sm text-[#C25E12]">
-                  <span>Sharing: {selectedTrip.title}</span>
-                  <button
-                    onClick={() => {
-                      setSelectedTripId(null);
-                      setShareTripMode(false);
-                    }}
-                    className="text-[10px] text-[#FF8832] hover:underline font-semibold"
+              {selectedTrip ? (
+                <>
+                  <div className="flex items-center gap-2 px-3 py-2 rounded-lg border border-[#FF8832]/30 bg-[#FFF4EA] text-sm text-[#C25E12]">
+                    <span>Sharing: {selectedTrip.title}</span>
+                    <button
+                      onClick={() => {
+                        setSelectedTripId(null);
+                        setShareTripMode(false);
+                        setShareNote('');
+                      }}
+                      className="text-[10px] text-[#FF8832] hover:underline font-semibold"
+                    >
+                      Remove
+                    </button>
+                  </div>
+
+                  <textarea
+                    value={shareNote}
+                    onChange={(e) => setShareNote(e.target.value)}
+                    placeholder='Add a note about your trip (e.g. "Hey everyone! Join our Belagavi Rajyotsava trip!")…'
+                    rows={2}
+                    className="flex-1 px-4 py-3 text-sm text-[#0A0A0A] bg-[#FFFFFF] border border-neutral-200 rounded-xl focus:ring-2 focus:ring-[#FF8832] focus:border-transparent outline-none resize-none mb-2"
+                    disabled={posting}
+                  />
+                  <Button
+                    onClick={handlePost}
+                    disabled={posting || !selectedTripId}
+                    isLoading={posting}
+                    className="bg-[#FF8832] text-white border-[#E8741F] hover:bg-[#E8741F] w-full"
                   >
-                    Remove
-                  </button>
-                </div>
+                    <Send size={18} className="mr-1" /> {posting ? 'Posting…' : 'Share Trip to World Chat'}
+                  </Button>
+                </>
+              ) : (
+                <>
+                  <textarea
+                    value={composerText}
+                    onChange={(e) => setComposerText(e.target.value)}
+                    placeholder='Say something…'
+                    rows={1}
+                    className="flex-1 px-4 py-3 text-sm text-[#0A0A0A] bg-[#FFFFFF] border border-neutral-200 rounded-xl focus:ring-2 focus:ring-[#FF8832] focus:border-transparent outline-none resize-none"
+                    disabled={posting}
+                  />
+                  <Button
+                    onClick={handlePost}
+                    disabled={posting || !composerText.trim()}
+                    isLoading={posting}
+                    className="bg-[#FF8832] text-white border-[#E8741F] hover:bg-[#E8741F]"
+                  >
+                    <Send size={18} className="mr-1" /> {posting ? 'Posting…' : 'Send Message'}
+                  </Button>
+                </>
               )}
-
-              {shareTripMode && selectedTrip && (
-                <GroupPreferenceSelector
-                  value={groupPreference}
-                  onChange={setGroupPreference}
-                  disabled={posting}
-                />
-              )}
-
-              <textarea
-                value={composerText}
-                onChange={(e) => setComposerText(e.target.value)}
-                placeholder={shareTripMode || selectedTrip ? 'Add a message about your trip…' : 'Say something…'}
-                rows={1}
-                className="flex-1 px-4 py-3 text-sm text-[#0A0A0A] bg-[#FFFFFF] border border-neutral-200 rounded-xl focus:ring-2 focus:ring-[#FF8832] focus:border-transparent outline-none resize-none"
-                disabled={posting}
-              />
-              <Button
-                onClick={handlePost}
-                disabled={posting || (!composerText.trim() && !selectedTripId)}
-                isLoading={posting}
-                className="bg-[#FF8832] text-white border-[#E8741F] hover:bg-[#E8741F]"
-              >
-                <Send size={18} className="mr-1" /> {posting ? 'Posting…' : 'Send Message'}
-              </Button>
             </div>
-            {shareTripMode && !selectedTrip && userTrips.length > 0 && (
-              <p className="text-[11px] text-[#0A0A0A]/50 mt-1">Select a trip above to share it as an invite card.</p>
-            )}
           </div>
         </div>
 

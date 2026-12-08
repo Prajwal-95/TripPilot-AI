@@ -134,10 +134,10 @@ test.describe('Profile page live verification (@3001, backend @8000)', () => {
     );
 
     // No 500 or 401 responses from backend API
-    expect(failedRequests).toEqual([], `Unexpected failed API requests: ${JSON.stringify(failedRequests)}`);
+    expect(failedRequests).toEqual([]);
 
     // No real console errors
-    expect(realConsoleErrors).toEqual([], `Console errors: ${JSON.stringify(realConsoleErrors)}`);
+    expect(realConsoleErrors).toEqual([]);
 
     // Page body should be pure white
     await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(255, 255, 255)');
