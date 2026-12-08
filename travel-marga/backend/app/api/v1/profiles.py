@@ -18,7 +18,7 @@ from typing import Any, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy import and_, func, or_, select
-from sqlalchemy.exc import ProgrammingError
+from sqlalchemy.exc import ProgrammingError, SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
 from uuid import UUID
 
@@ -235,26 +235,32 @@ def _serialize(
 async def _follow_counts_for_profile(
     db: AsyncSession, user_id: str
 ) -> tuple[int, int]:
-    """(followers_count, following_count) for a profile subject, safe fallback."""
+    """(followers_count, following_count) for a profile subject, safe fallback.
+
+    Uses ``select(func.count(...))`` so only a single integer is fetched per
+    query (no row materialization), and catches ``SQLAlchemyError`` so *any*
+    database error — not just a missing table — degrades to zero counts
+    instead of a 500.
+    """
     try:
         followers = (
             await db.execute(
-                select(UserFollow.id).where(
+                select(func.count(UserFollow.id)).where(
                     UserFollow.following_id == user_id,
                     UserFollow.status == "accepted",
                 )
             )
-        ).scalars().all()
+        ).scalar() or 0
         following = (
             await db.execute(
-                select(UserFollow.id).where(
+                select(func.count(UserFollow.id)).where(
                     UserFollow.follower_id == user_id,
                     UserFollow.status == "accepted",
                 )
             )
-        ).scalars().all()
-        return len(followers), len(following)
-    except ProgrammingError as exc:
+        ).scalar() or 0
+        return int(followers), int(following)
+    except SQLAlchemyError as exc:
         await db.rollback()
         logger.warning("user_follows counts failed (%s); returning zeros", exc)
         return 0, 0

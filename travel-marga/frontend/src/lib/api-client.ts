@@ -170,15 +170,25 @@ class ApiClient {
           const token = session?.access_token ?? null
           if (token) {
             finish(token)
-          } else if (event === 'INITIAL_SESSION' || event === 'SIGNED_OUT') {
+          }
+          // Do NOT finish(null) on INITIAL_SESSION here: INITIAL_SESSION means
+          // the cookie session has been processed, so the one-time getSession()
+          // re-check below will return the accurate null or token. Finishing
+          // early on INITIAL_SESSION caused the first request to go out without
+          // an Authorization header (401) before auth hydration was complete.
+          // SIGNED_OUT still resolves null because it is a definitive state.
+          if (event === 'SIGNED_OUT') {
             finish(null)
           }
         })
         unsubscribe = () => data.subscription.unsubscribe()
 
-        // Re-check in case the session appeared between getSession() and the
-        // onAuthStateChange subscription being registered.
-        void this.getSupabaseToken().then(finish)
+        // Re-check the session after subscribing. After INITIAL_SESSION fires
+        // the cookie session is hydrated, so getSession() returns the accurate
+        // token (or genuinely null if there is no session).
+        void this.getSupabaseToken().then((token) => {
+          if (!settled) finish(token)
+        })
         // Never block the UI indefinitely if the auth event never arrives.
         timer = setTimeout(() => finish(null), timeoutMs)
       })

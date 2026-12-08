@@ -20,8 +20,8 @@ from __future__ import annotations
 from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException, Response, status
-from sqlalchemy import and_, or_, select
-from sqlalchemy.exc import ProgrammingError
+from sqlalchemy import and_, func, or_, select
+from sqlalchemy.exc import ProgrammingError, SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
 from uuid import UUID
 
@@ -91,26 +91,31 @@ async def _follow_card(
 async def _accepted_counts(
     db: AsyncSession, user_id: str
 ) -> tuple[int, int]:
-    """(followers_count, following_count) for accepted follows only."""
+    """(followers_count, following_count) for accepted follows only.
+
+    Uses ``select(func.count(...))`` so only a single integer is fetched per
+    query, and catches ``SQLAlchemyError`` so any database error degrades to
+    zero counts instead of a 500.
+    """
     try:
         followers = (
             await db.execute(
-                select(UserFollow.id).where(
+                select(func.count(UserFollow.id)).where(
                     UserFollow.following_id == user_id,
                     UserFollow.status == "accepted",
                 )
             )
-        ).scalars().all()
+        ).scalar() or 0
         following = (
             await db.execute(
-                select(UserFollow.id).where(
+                select(func.count(UserFollow.id)).where(
                     UserFollow.follower_id == user_id,
                     UserFollow.status == "accepted",
                 )
             )
-        ).scalars().all()
-        return len(followers), len(following)
-    except ProgrammingError as exc:
+        ).scalar() or 0
+        return int(followers), int(following)
+    except SQLAlchemyError as exc:
         await db.rollback()
         logger.warning("user_follows read failed (%s); returning zero counts", exc)
         return 0, 0

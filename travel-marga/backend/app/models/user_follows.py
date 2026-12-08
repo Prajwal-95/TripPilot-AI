@@ -8,14 +8,24 @@ only act on follows they sent or received), and the live Supabase table is
 protected by Row Level Security so nobody can read who follows whom except
 ``auth.uid() = follower_id OR auth.uid() = following_id`` (see
 ``supabase/patch_follows.sql``).
+
+All relationships use ``lazy="raise"`` so accidental lazy-loading on an
+async session raises immediately instead of surfacing a ``MissingGreenlet``
+500. Consumers must use explicit ``selectinload`` or separate
+``await db.get(TravelerProfile, ...)`` queries.
 """
 
 from __future__ import annotations
 
-from sqlalchemy import CheckConstraint, UniqueConstraint
-from sqlalchemy.orm import Mapped, mapped_column
+from typing import TYPE_CHECKING
+
+from sqlalchemy import CheckConstraint, ForeignKey, UniqueConstraint
+from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.models.base import Base, created_at_column, id_column, updated_at_column
+
+if TYPE_CHECKING:
+    from app.models.traveler_profiles import TravelerProfile
 
 
 class UserFollow(Base):
@@ -28,11 +38,28 @@ class UserFollow(Base):
     __tablename__ = "user_follows"
 
     id: Mapped[str] = id_column()
-    follower_id: Mapped[str] = mapped_column(index=True, nullable=False)
-    following_id: Mapped[str] = mapped_column(index=True, nullable=False)
+    follower_id: Mapped[str] = mapped_column(
+        ForeignKey("traveler_profiles.user_id"), index=True, nullable=False
+    )
+    following_id: Mapped[str] = mapped_column(
+        ForeignKey("traveler_profiles.user_id"), index=True, nullable=False
+    )
     status: Mapped[str] = mapped_column(default="pending", nullable=False)
     created_at = created_at_column()
     updated_at = updated_at_column()
+
+    follower_profile: Mapped["TravelerProfile"] = relationship(
+        "TravelerProfile",
+        foreign_keys=[follower_id],
+        lazy="raise",
+        overlaps="follows_as_follower",
+    )
+    following_profile: Mapped["TravelerProfile"] = relationship(
+        "TravelerProfile",
+        foreign_keys=[following_id],
+        lazy="raise",
+        overlaps="follows_as_following",
+    )
 
     __table_args__ = (
         UniqueConstraint(
