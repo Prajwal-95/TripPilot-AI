@@ -64,7 +64,7 @@ function mapsUrl(pin: MeetupPin, destination?: string): string {
 const TONE_PILL: Record<'normal' | 'soon' | 'past', string> = {
   normal: 'bg-emerald-600 text-white',
   soon: 'bg-amber-500 text-white',
-  past: 'bg-rose-500 text-white',
+  past: 'bg-[#FF8832] text-white',
 };
 
 /**
@@ -280,7 +280,7 @@ export function HeroMeetupCard({ tripId, destination, canEdit = false, day1Start
           className="mt-1 w-full rounded-xl border border-neutral-300 bg-white px-3 py-2 text-sm font-medium text-neutral-950 placeholder:text-neutral-400 focus:border-orange-500 focus:outline-none focus:ring-2 focus:ring-orange-500/30"
         />
 
-        {error && <p className="mt-2 text-xs font-semibold text-rose-600 break-words">{error}</p>}
+        {error && <p className="mt-2 text-xs font-semibold text-[#C25E12] break-words">{error}</p>}
 
         <button
           type="button"

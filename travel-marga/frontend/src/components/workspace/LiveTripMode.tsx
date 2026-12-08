@@ -68,22 +68,22 @@ const STATUS_META: Record<SafetyStatus, { label: string; short: string; Icon: Re
     label: 'Heading to Next Stop',
     short: 'Heading to next',
     Icon: CarFront,
-    badge: 'bg-sky-50 text-sky-700 border-sky-200',
-    btn: 'bg-sky-600 hover:bg-sky-700 text-white',
+    badge: 'bg-[#EAF6EE] text-[#0E5529] border-[#9FD3AF]',
+    btn: 'bg-[#15803D] hover:bg-[#116B33] text-white',
   },
   need_help: {
     label: 'Need Help / SOS',
     short: 'Needs help',
     Icon: Siren,
-    badge: 'bg-red-50 text-red-700 border-red-200',
-    btn: 'bg-red-600 hover:bg-red-700 text-white',
+    badge: 'bg-[#FFF4EA] text-[#C25E12] border-[#FFC99A]',
+    btn: 'bg-[#FF8832] hover:bg-[#E8741F] text-white',
   },
 };
 
 const PRIORITY_META: Record<ActivityPriority, { label: string; cls: string }> = {
   must_see: { label: 'Must-See', cls: 'bg-amber-50 text-amber-700 border-amber-200' },
-  flexible: { label: 'Flexible', cls: 'bg-sky-50 text-sky-700 border-sky-200' },
-  optional: { label: 'Optional', cls: 'bg-slate-100 text-slate-600 border-slate-200' },
+  flexible: { label: 'Flexible', cls: 'bg-[#FFF4EA] text-[#C25E12] border-[#FFC99A]' },
+  optional: { label: 'Optional', cls: 'bg-neutral-100 text-neutral-600 border-neutral-200' },
 };
 
 const GPS_PING_INTERVAL_MS = 45_000; // ~45s
@@ -408,7 +408,7 @@ export function LiveTripMode({
         {/* Header */}
         <div className="sticky top-0 z-10 flex items-center justify-between gap-2 px-4 py-3 bg-white border-b border-ink-100">
           <span className="flex items-center gap-2 min-w-0">
-            <span className="p-1.5 rounded-xl bg-red-50 text-red-600 shrink-0">
+            <span className="p-1.5 rounded-xl bg-[#FFF4EA] text-[#C25E12] shrink-0">
               <ShieldAlert size={18} />
             </span>
             <span className="min-w-0">
@@ -545,7 +545,7 @@ export function LiveTripMode({
                     type="button"
                     onClick={() => post(s)}
                     disabled={posting !== null}
-                    className={`flex items-center justify-center gap-2 rounded-xl px-3 py-3 text-sm font-bold transition-colors disabled:opacity-60 ${meta.btn} ${isSos && confirmSos ? 'ring-4 ring-red-300' : ''}`}
+                    className={`flex items-center justify-center gap-2 rounded-xl px-3 py-3 text-sm font-bold transition-colors disabled:opacity-60 ${meta.btn} ${isSos && confirmSos ? 'ring-4 ring-[#FF8832]' : ''}`}
                   >
                     {posting === s ? <Loader2 size={18} className="animate-spin" /> : <meta.Icon size={18} />}
                     {isSos && confirmSos ? 'Tap again to confirm SOS' : meta.label}
@@ -660,9 +660,9 @@ export function LiveTripMode({
               <Phone size={12} /> Emergency &amp; Helplines
             </h3>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-              <EmergencyCard label="Police" numbers={emergency?.police} color="text-sky-700 bg-sky-50 border-sky-200" />
-              <EmergencyCard label="Ambulance" numbers={emergency?.ambulance} color="text-red-700 bg-red-50 border-red-200" />
-              <EmergencyCard label="Women's Helpline" numbers={emergency?.women_helpline} color="text-pink-700 bg-pink-50 border-pink-200" />
+              <EmergencyCard label="Police" numbers={emergency?.police} color="text-[#15803D] bg-[#EAF6EE] border-[#9FD3AF]" />
+              <EmergencyCard label="Ambulance" numbers={emergency?.ambulance} color="text-[#C25E12] bg-[#FFF4EA] border-[#FFC99A]" />
+              <EmergencyCard label="Women's Helpline" numbers={emergency?.women_helpline} color="text-[#15803D] bg-[#EAF6EE] border-[#9FD3AF]" />
               <EmergencyCard label="Tourist Helpline" numbers={emergency?.tourist_helpline} color="text-amber-700 bg-amber-50 border-amber-200" />
             </div>
             {emergency?.safety_tip && (
@@ -709,7 +709,7 @@ export function LiveTripMode({
                   />
                   <ReorgGroup
                     title="Trimmed to Save Time"
-                    icon={<XCircle size={13} className="text-slate-500" />}
+                    icon={<XCircle size={13} className="text-neutral-500" />}
                     activities={reorg.dropped_activities}
                     empty="Nothing trimmed."
                   />

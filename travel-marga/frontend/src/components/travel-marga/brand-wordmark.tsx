@@ -25,7 +25,7 @@ export function BrandWordmark({
           compact ? 'text-lg sm:text-xl' : 'text-[22px] sm:text-[24px]'
         }`}
       >
-        <span className="text-marga-navy dark:text-slate-100">Travel</span>
+        <span className="text-[#0A0A0A]">Travel</span>
         <span className="ml-[0.28em] text-marga-teal">Marga</span>
         <svg
           aria-hidden="true"
@@ -37,7 +37,7 @@ export function BrandWordmark({
         >
           <path
             d="M6 0C2.69 0 0 2.69 0 6c0 4.2 6 10 6 10s6-5.8 6-10C12 2.69 9.31 0 6 0Z"
-            fill="#E85D44"
+            fill="#FF8832"
           />
           <circle cx="6" cy="6" r="1.7" fill="#FFFFFF" />
         </svg>

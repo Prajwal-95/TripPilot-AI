@@ -219,7 +219,7 @@ export function TripSafetyBriefing({ tripId, open, onClose }: TripSafetyBriefing
             {loading ? 'Building your guide…' : briefing ? 'Refresh Guide' : 'Generate Guide'}
           </button>
 
-          {error && <p className="text-[12px] text-red-600 break-words">{error}</p>}
+          {error && <p className="text-[12px] text-[#C25E12] break-words">{error}</p>}
 
           {/* Loading placeholder */}
           {loading && !briefing && (
@@ -240,7 +240,7 @@ export function TripSafetyBriefing({ tripId, open, onClose }: TripSafetyBriefing
                   </span>
                 </span>
                 {briefing.ladies_only_tailored && (
-                  <span className="shrink-0 inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-pink-50 text-pink-700 border border-pink-200 text-[10.5px] font-bold">
+                  <span className="shrink-0 inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#EAF6EE] text-[#0E5529] border border-[#9FD3AF] text-[10.5px] font-bold">
                     <ShieldAlert size={11} /> Ladies-Only Group Tailored
                   </span>
                 )}
@@ -280,7 +280,7 @@ export function TripSafetyBriefing({ tripId, open, onClose }: TripSafetyBriefing
               {/* Cultural etiquette */}
               {briefing.cultural_etiquette.length > 0 && (
                 <section>
-                  <p className="flex items-center gap-1.5 text-[12px] font-bold text-indigo-700 mb-1.5">
+                  <p className="flex items-center gap-1.5 text-[12px] font-bold text-[#C25E12] mb-1.5">
                     <Sparkles size={14} className="shrink-0" /> Cultural Etiquette &amp; Dress Code
                   </p>
                   <div className="space-y-2">
@@ -288,7 +288,7 @@ export function TripSafetyBriefing({ tripId, open, onClose }: TripSafetyBriefing
                       <TipCard
                         key={i}
                         tip={t}
-                        accent="border-indigo-200 bg-indigo-50 text-indigo-900"
+                        accent="border-[#FFC99A] bg-[#FFF4EA] text-[#C25E12]"
                       />
                     ))}
                   </div>
@@ -316,7 +316,7 @@ export function TripSafetyBriefing({ tripId, open, onClose }: TripSafetyBriefing
               {/* Money & tipping */}
               {briefing.money_and_tipping.length > 0 && (
                 <section>
-                  <p className="flex items-center gap-1.5 text-[12px] font-bold text-slate-700 mb-1.5">
+                  <p className="flex items-center gap-1.5 text-[12px] font-bold text-[#C25E12] mb-1.5">
                     <Wallet size={14} className="shrink-0" /> Money, Cash &amp; Tipping
                   </p>
                   <div className="space-y-2">
@@ -324,7 +324,7 @@ export function TripSafetyBriefing({ tripId, open, onClose }: TripSafetyBriefing
                       <TipCard
                         key={i}
                         tip={t}
-                        accent="border-slate-200 bg-slate-50 text-slate-800"
+                        accent="border-[#FFC99A] bg-[#FFF4EA] text-[#C25E12]"
                       />
                     ))}
                   </div>

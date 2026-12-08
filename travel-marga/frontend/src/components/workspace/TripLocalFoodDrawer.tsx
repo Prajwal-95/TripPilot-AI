@@ -50,7 +50,7 @@ const DIETARY_OPTIONS: { key: DietaryFilter; label: string }[] = [
 
 const DIET_DOT: Record<DishDietaryTag, { cls: string; label: string }> = {
   veg: { cls: 'bg-emerald-500', label: 'Veg' },
-  non_veg: { cls: 'bg-red-500', label: 'Non-Veg' },
+  non_veg: { cls: 'bg-[#FF8832]', label: 'Non-Veg' },
   eggetarian: { cls: 'bg-amber-500', label: 'Egg' },
 };
 
@@ -248,7 +248,7 @@ export function TripLocalFoodDrawer({
             {loading ? 'Finding the best bites…' : guide ? 'Refresh Picks' : 'Generate Picks'}
           </button>
 
-          {error && <p className="text-[12px] text-red-600 break-words">{error}</p>}
+          {error && <p className="text-[12px] text-[#C25E12] break-words">{error}</p>}
 
           {guide && !loading && (
             <div className="space-y-4">

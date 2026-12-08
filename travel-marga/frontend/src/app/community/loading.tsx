@@ -59,7 +59,7 @@ export default function CommunityLoading() {
         {/* Composer bar skeleton */}
         <div className="mt-8 flex flex-col gap-3">
           <div className="flex items-end gap-2">
-            <Skeleton className="h-14 flex-1 rounded-full border border-neutral-200 dark:border-neutral-700 bg-neutral-200/80 dark:bg-slate-800" />
+            <Skeleton className="h-14 flex-1 rounded-full border border-neutral-200 bg-neutral-200/80" />
             <Skeleton className="h-11 w-20 shrink-0 radius-full" />
           </div>
         </div>

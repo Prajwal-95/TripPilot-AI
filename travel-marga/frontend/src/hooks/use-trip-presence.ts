@@ -16,10 +16,10 @@ export function useTripPresence(tripId?: string) {
     }
     // Simulate a few collaborators active on this trip.
     const simulated: any[] = [
-      { id: 'u_me', user_id: 'me', label: 'You', color: 'bg-terracotta-500' },
-      { id: 'u_1', user_id: 'alex', label: 'Alex', color: 'bg-blue-400' },
-      { id: 'u_2', user_id: 'sam', label: 'Sam', color: 'bg-purple-400' },
-      { id: 'u_3', user_id: 'rio', label: 'Rio', color: 'bg-emerald-400' },
+      { id: 'u_me', user_id: 'me', label: 'You', color: 'bg-[#FF8832]' },
+      { id: 'u_1', user_id: 'alex', label: 'Alex', color: 'bg-[#15803D]' },
+      { id: 'u_2', user_id: 'sam', label: 'Sam', color: 'bg-[#FF8832]' },
+      { id: 'u_3', user_id: 'rio', label: 'Rio', color: 'bg-[#15803D]' },
     ];
     setUsers(simulated);
   }, [tripId]);

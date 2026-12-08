@@ -22,9 +22,9 @@ const TRIP_STYLES = [
 const MAX_PLACES_OPTIONS = [2, 3, 4, 5, 6] as const
 
 const GROUP_PREFS = [
-  { id: 'both', label: 'Both', active: 'border-emerald-600 bg-emerald-600 text-white' },
-  { id: 'ladies_only', label: 'Ladies Only', active: 'border-pink-500 bg-pink-500 text-white' },
-  { id: 'gents_only', label: 'Gents Only', active: 'border-sky-600 bg-sky-600 text-white' },
+  { id: 'both', label: 'Both', active: 'border-[#FF8832] bg-[#FF8832] text-white' },
+  { id: 'ladies_only', label: 'Ladies Only', active: 'border-[#15803D] bg-[#15803D] text-white' },
+  { id: 'gents_only', label: 'Gents Only', active: 'border-[#FF8832] bg-[#FF8832] text-white' },
 ] as const
 
 const CURRENCIES = [
@@ -800,23 +800,22 @@ export default function NewTripPage() {
 
           {/* ==================== RIGHT: LIVE SUMMARY (sticky) ==================== */}
           <aside className="space-y-4 lg:sticky lg:top-24">
-            <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
-              {/* Rich dark-slate summary header */}
-              <div className="relative bg-slate-900 px-5 py-5 text-white">
+            <div className="overflow-hidden rounded-2xl border border-neutral-200 bg-[#FFFFFF] shadow-sm">
+              {/* Live trip preview header — pure white + brand accents */}
+              <div className="relative px-5 py-5">
                 {destinationPhoto && !summaryImgFailed && (
                   <img
                     src={destinationPhoto}
                     alt={form.destination || 'Destination preview'}
                     onError={() => setSummaryImgFailed(true)}
-                    className="absolute inset-0 h-full w-full object-cover opacity-40"
+                    className="absolute inset-0 h-full w-full object-cover opacity-30"
                   />
                 )}
-                <div className="absolute inset-0 bg-slate-900/55" />
-                <div className="relative">
-                  <p className="text-[10px] font-bold uppercase tracking-wider text-white/70">
+                <div className="relative z-10">
+                  <p className="text-[10px] font-bold uppercase tracking-wider text-[#FF8832]">
                     Live Trip Preview
                   </p>
-                  <p className="mt-1 truncate text-lg font-bold text-white">
+                  <p className="mt-1 truncate text-lg font-bold text-[#0A0A0A]">
                     {form.destination || 'Your destination'}
                   </p>
                 </div>
@@ -862,7 +861,7 @@ export default function NewTripPage() {
             </div>
 
             {/* What the AI will build */}
-            <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+            <div className="rounded-2xl border border-neutral-200 bg-[#FFFFFF] p-5 shadow-sm">
               <h3 className="text-sm font-bold text-neutral-950">What the AI builds</h3>
               <ul className="mt-3 space-y-2.5 text-xs font-medium text-neutral-700">
                 <li className="flex items-start gap-2">
@@ -880,7 +879,7 @@ export default function NewTripPage() {
                   </span>
                 </li>
                 <li className="flex items-start gap-2">
-                  <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-sky-600" />
+                  <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-[#FF8832]" />
                   <span>
                     <span className="font-bold text-neutral-950">Live weather &amp; offline survival pack</span> —
                     forecasts plus maps and essentials that work without signal.

@@ -30,7 +30,7 @@ const MODE_LABELS: Record<'walk' | 'transit' | 'drive', string> = {
 
 const MODE_CLASSES: Record<'walk' | 'transit' | 'drive', string> = {
   walk: 'text-forest-600',
-  transit: 'text-indigo-600',
+  transit: 'text-[#15803D]',
   drive: 'text-terracotta-600',
 };
 

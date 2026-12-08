@@ -1,141 +1,200 @@
 'use client';
 
 import Link from 'next/link';
-import { Compass, ShieldCheck, WifiOff, ArrowRight, Mail, Sparkles } from 'lucide-react';
+import { ArrowRight, Mail } from 'lucide-react';
 import { Navbar } from '@/components/layout/navbar';
 import { SaasFooter } from '@/components/layout/saas-footer';
 
-const HERO_IMAGE =
-  'https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&w=1600&q=80';
-const STORY_IMAGE =
-  'https://images.unsplash.com/photo-1533587851505-d119e13fa0d0?auto=format&fit=crop&w=1200&q=80';
+const HERO_IMAGE = '/images/about-hero.jpg';
+const STORY_IMAGE = '/images/about-story.jpg';
 
-const PILLARS = [
+const STEPS = [
   {
-    icon: <Sparkles size={22} className="text-orange-600" />,
-    title: 'Smart Sightseeing-First AI Itineraries',
+    num: '01',
+    color: 'bg-[#FF8832] text-white border-[#FF8832]',
+    title: 'Plan Sightseeing-First AI Trips',
     body:
       'Our AI plans every day around real landmarks, nature, heritage and viewpoints — never filler meal breaks — then re-rolls any day in one tap while keeping the rest of your trip untouched.',
   },
   {
-    icon: <ShieldCheck size={22} className="text-emerald-600" />,
-    title: 'Safety-Verified Group Travel & Live Companion Tools',
+    num: '02',
+    color: 'bg-[#15803D] text-white border-[#15803D]',
+    title: 'Coordinate Safely with Your Group',
     body:
       'Every community trip carries a group preference and a live Safety & Scam Guide, plus real-time group polls, live meetup pins and companion check-ins so you always know who you are travelling with.',
   },
   {
-    icon: <WifiOff size={22} className="text-orange-600" />,
-    title: 'Zero-Signal Offline Survival Packs & Group Expense Splitting',
+    num: '03',
+    color: 'bg-[#FF8832] text-white border-[#FF8832]',
+    title: 'Travel Offline with Live Safety Tools',
     body:
       'One tap downloads your full itinerary, maps, bookings and emergency contacts into an offline survival pack — and the expense splitter keeps a running balance so the group settles up in the fewest transfers.',
   },
 ];
 
+const COMMITMENTS = [
+  {
+    title: 'Email & phone never shared',
+    body:
+      'Your contact details are protected and are never shown to other travelers or sold to third parties.',
+  },
+  {
+    title: 'Mutual-accept connections only',
+    body:
+      'Friend and follower links are established only after both travelers accept — no unsolicited contact.',
+  },
+  {
+    title: 'Verified traveler profiles',
+    body:
+      'Profiles unlock fully only after photo, display name, home city and safety details are approved.',
+  },
+];
+
 export default function AboutPage() {
   return (
-    <div className="min-h-screen bg-white text-neutral-950">
+    <div className="min-h-screen bg-[#FFFFFF] text-[#0A0A0A]">
       <Navbar />
 
-      {/* Full-bleed editorial hero banner */}
-      <section className="relative isolate overflow-hidden">
-        <img
-          src={HERO_IMAGE}
-          alt="Scenic coastal travel landscape"
-          className="absolute inset-0 h-full w-full object-cover"
-        />
-        <div className="absolute inset-0 bg-gradient-to-b from-black/70 via-black/55 to-black/70" />
-        <div className="relative mx-auto flex min-h-[22rem] w-full max-w-4xl flex-col items-center justify-center px-6 py-20 text-center lg:min-h-[26rem]">
-          <span className="inline-flex items-center gap-2 rounded-full border border-white/30 bg-white/10 px-3 py-1 text-[11px] font-bold uppercase tracking-[0.28em] text-white backdrop-blur-sm">
-            <Compass size={13} /> Team Travel Marga
-          </span>
-          <h1 className="mt-5 font-serif text-4xl font-bold leading-tight text-white sm:text-5xl lg:text-6xl">
+      {/* Editorial hero banner — pure white canvas, black text */}
+      <section className="mx-auto max-w-7xl px-6 lg:px-10 py-14 lg:py-20">
+        <div className="text-center">
+          <p className="text-[11px] font-bold uppercase tracking-[0.28em] text-[#FF8832]">
             About Us
+          </p>
+          <h1 className="mt-4 font-serif text-4xl font-bold leading-tight text-[#0A0A0A] sm:text-5xl lg:text-6xl">
+            Why Team Travel Marga Built This Platform
           </h1>
-          <p className="mx-auto mt-4 max-w-2xl text-base font-medium leading-relaxed text-white/90 sm:text-lg">
-            Built by Team Travel Marga — making collaborative, safe, AI-powered travel effortless.
+          <p className="mx-auto mt-6 max-w-2xl text-base font-medium leading-relaxed text-[#0A0A0A]/90 sm:text-lg">
+            Built by Team Travel Marga — making collaborative, safe, AI-powered travel effortless
+            from the first plan to the final settlement.
           </p>
         </div>
       </section>
 
-      {/* Our Story & Mission — 2-column split */}
-      <section className="mx-auto grid max-w-7xl grid-cols-1 items-center gap-10 px-6 py-14 lg:grid-cols-2 lg:px-10">
-        <div className="overflow-hidden rounded-2xl shadow-md">
-          <img
-            src={STORY_IMAGE}
-            alt="Travelers exploring a scenic mountain viewpoint together"
-            className="h-full w-full object-cover"
-          />
-        </div>
-        <div>
-          <p className="text-[11px] font-bold uppercase tracking-[0.28em] text-orange-600">Our Journey</p>
-          <h2 className="mt-3 font-serif text-3xl font-bold leading-tight text-neutral-950 sm:text-4xl">
-            Why Team Travel Marga Built This Platform
-          </h2>
-          <div className="mt-5 space-y-4 text-[15px] font-medium leading-relaxed text-neutral-700">
-            <p>
-              Group trips used to live in messy spreadsheets — scattered tabs, double-booked
-              stays, and no one quite sure who was paying for what. Solo and group travel
-              matching felt unsafe, and navigation gave zero signal about what was actually
-              worth your time.
+      {/* Our Journey — 2-column split: framed photo + copy */}
+      <section className="mx-auto max-w-7xl px-6 lg:px-10 py-16">
+        <div className="grid max-w-none w-full grid-cols-1 items-start gap-8 lg:grid-cols-2 lg:gap-12">
+          <div className="overflow-hidden rounded-2xl border border-neutral-200 shadow-sm bg-[#FFFFFF]">
+            <img
+              src={STORY_IMAGE}
+              alt="Travelers exploring a scenic mountain viewpoint together"
+              onError={(e) => {
+                (e.currentTarget as HTMLImageElement).src = HERO_IMAGE;
+              }}
+              className="h-full w-full object-cover block"
+            />
+          </div>
+          <div className="space-y-5">
+            <p className="text-[11px] font-bold uppercase tracking-[0.28em] text-[#FF8832]">
+              Our Journey
             </p>
-            <p>
-              Team Travel Marga created this platform to fix all of it in one calm workspace:
-              AI itinerary optimization that plans sightseeing-first, real-time group polls and
-              live companion tools, safety-verified travel matching, and zero-signal offline
-              survival packs that keep working even with no data and a dead battery bank.
-            </p>
-            <p>
-              The result is one collaborative home for the entire journey — from the first
-              plan to the final settlement — so you can spend less time coordinating and more
-              time actually travelling.
-            </p>
+            <h2 className="font-serif text-3xl font-bold leading-tight text-[#0A0A0A] sm:text-4xl">
+              Why Team Travel Marga Built This Platform
+            </h2>
+            <div className="space-y-4 text-[15px] font-medium leading-relaxed text-[#0A0A0A]">
+              <p>
+                Group trips used to live in messy spreadsheets — scattered tabs, double-booked
+                stays, and no one quite sure who was paying for what. Solo and group travel
+                matching felt unsafe, and navigation gave zero signal about what was actually
+                worth your time.
+              </p>
+              <p>
+                Team Travel Marga created this platform to fix all of it in one calm workspace:
+                AI itinerary optimization that plans sightseeing-first, real-time group polls and
+                live companion tools, safety-verified travel matching, and zero-signal offline
+                survival packs that keep working even with no data and a dead battery bank.
+              </p>
+              <p>
+                The result is one collaborative home for the entire journey — so you can spend less
+                time coordinating and more time actually travelling.
+              </p>
+            </div>
           </div>
         </div>
       </section>
 
-      {/* Why Travel With Team Travel Marga — value pillars */}
-      <section className="mx-auto max-w-7xl px-6 pb-6 lg:px-10">
-        <div className="text-center">
-          <p className="text-[11px] font-bold uppercase tracking-[0.28em] text-orange-600">Why Travel With Us</p>
-          <h2 className="mt-3 font-serif text-3xl font-bold text-neutral-950 sm:text-4xl">
-            Why Travel With Team Travel Marga
+      {/* How Travel Marga Works — 3-column process grid */}
+      <section className="mx-auto max-w-7xl px-6 lg:px-10 py-16">
+        <div className="text-center mb-12">
+          <p className="text-[11px] font-bold uppercase tracking-[0.28em] text-[#15803D]">
+            How It Works
+          </p>
+          <h2 className="mt-4 font-serif text-3xl font-bold leading-tight text-[#0A0A0A] sm:text-4xl">
+            How Travel Marga Works
           </h2>
         </div>
-        <div className="mt-10 grid grid-cols-1 gap-6 md:grid-cols-3">
-          {PILLARS.map((p) => (
+        <div className="grid grid-cols-1 gap-8 sm:grid-cols-2 lg:grid-cols-3">
+          {STEPS.map((step) => (
             <div
-              key={p.title}
-              className="rounded-2xl border border-neutral-200 bg-white p-6 shadow-sm"
+              key={step.num}
+              className="rounded-2xl border border-neutral-200 bg-[#FFFFFF] p-8 shadow-sm flex flex-col"
             >
-              <div className="flex h-11 w-11 items-center justify-center rounded-xl border border-neutral-200 bg-neutral-50">
-                {p.icon}
+              <div className="inline-flex items-center gap-2 rounded-full border px-3 py-1 text-[11px] font-bold uppercase tracking-wider {step.color}">
+                {step.num}
               </div>
-              <h3 className="mt-4 text-lg font-bold leading-snug text-neutral-950">{p.title}</h3>
-              <p className="mt-2.5 text-sm font-medium leading-relaxed text-neutral-700">{p.body}</p>
+              <h3 className="mt-6 text-xl font-bold leading-snug text-[#0A0A0A]">
+                {step.title}
+              </h3>
+              <p className="mt-4 text-sm font-medium leading-relaxed text-[#0A0A0A]/85">
+                {step.body}
+              </p>
             </div>
           ))}
         </div>
+      </section>
 
-        {/* Bottom CTA bar */}
-        <div className="mt-10 flex flex-col items-center justify-between gap-4 rounded-2xl border border-neutral-200 bg-neutral-50/70 p-6 shadow-sm sm:flex-row sm:px-8">
-          <div>
-            <p className="text-lg font-bold text-neutral-950">Ready to plan your next group trip?</p>
-            <p className="mt-1 text-sm font-medium text-neutral-600">
+      {/* Privacy & Safety Commitment — 2-column band */}
+      <section className="mx-auto max-w-7xl px-6 lg:px-10 py-16">
+        <div className="rounded-2xl border border-neutral-200 bg-[#FFFFFF] p-8 md:p-12 shadow-sm grid grid-cols-1 md:grid-cols-2 gap-8 items-start">
+          <div className="space-y-4">
+            <p className="text-[11px] font-bold uppercase tracking-[0.28em] text-[#15803D]">
+              Our Commitment
+            </p>
+            <h2 className="font-serif text-2xl font-bold leading-tight text-[#0A0A0A] sm:text-3xl">
+              Our Privacy &amp; Safety Commitment
+            </h2>
+          </div>
+          <div className="space-y-5">
+            {COMMITMENTS.map((c) => (
+              <div key={c.title} className="flex items-start gap-3">
+                <div className="mt-0.5 shrink-0 w-8 h-8 rounded-xl border border-[#15803D]/30 bg-[#15803D]/10 flex items-center justify-center">
+                  <span className="text-[#15803D] font-bold text-xs">✓</span>
+                </div>
+                <div className="min-w-0">
+                  <h3 className="font-bold text-[#0A0A0A] leading-snug">{c.title}</h3>
+                  <p className="mt-1 text-sm font-medium text-[#0A0A0A]/85 leading-relaxed">
+                    {c.body}
+                  </p>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* CTA bar */}
+      <section className="mx-auto max-w-7xl px-6 lg:px-10 py-14">
+        <div className="rounded-2xl border border-neutral-200 bg-[#FFFFFF] p-8 md:p-12 shadow-sm flex flex-col items-center justify-between gap-6 sm:flex-row sm:px-10">
+          <div className="text-center sm:text-left">
+            <p className="text-lg font-bold text-[#0A0A0A]">
+              Ready to plan your next group trip?
+            </p>
+            <p className="mt-1 text-sm font-medium text-[#0A0A0A]/75">
               Explore curated trips or reach out to Team Travel Marga.
             </p>
           </div>
-          <div className="flex flex-wrap items-center gap-3">
+          <div className="flex flex-wrap items-center justify-center gap-4 sm:justify-end">
             <Link
               href="/dashboard"
-              className="inline-flex items-center gap-1.5 rounded-xl bg-[#FF8832] px-5 py-2.5 text-sm font-bold text-white shadow-sm transition-colors hover:bg-[#E8741F]"
+              className="inline-flex items-center gap-1.5 rounded-xl bg-[#15803D] px-5 py-2.5 text-sm font-bold text-white shadow-sm transition-colors hover:bg-[#116B33]"
             >
               Explore Trips <ArrowRight size={16} />
             </Link>
             <Link
               href="/contact"
-              className="inline-flex items-center gap-1.5 rounded-xl border border-neutral-300 bg-white px-5 py-2.5 text-sm font-semibold text-neutral-950 transition-colors hover:border-orange-500 hover:bg-orange-50"
+              className="inline-flex items-center gap-1.5 rounded-xl border border-[#FF8832] bg-[#FFFFFF] px-5 py-2.5 text-sm font-bold text-[#FF8832] transition-colors hover:bg-[#FFF4EA]"
             >
-              <Mail size={16} className="text-orange-600" /> Contact Team Travel Marga
+              <Mail size={16} className="shrink-0" /> Contact Team Travel Marga
             </Link>
           </div>
         </div>

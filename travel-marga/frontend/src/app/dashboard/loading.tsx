@@ -20,7 +20,7 @@ export default function DashboardLoading() {
           <SkeletonLine width="1/2" height={5} className="mx-auto mt-4" />
 
           {/* Centered search bar pill skeleton */}
-          <div className="mx-auto mt-8 flex w-full max-w-2xl items-center gap-2 rounded-full border border-neutral-200 dark:border-neutral-700 bg-neutral-200/80 dark:bg-slate-800 p-1">
+          <div className="mx-auto mt-8 flex w-full max-w-2xl items-center gap-2 rounded-full border border-neutral-200 bg-neutral-200/80 p-1">
             <SkeletonAvatar width={10} height={10} className="shrink-0" />
             <SkeletonLine className="flex-1" />
             <Skeleton className="h-8 w-24 shrink-0 radius-full" />

@@ -13,7 +13,7 @@ const STEPS = [
   { icon: <Map size={18} className="text-terracotta-500" />, title: 'Full itinerary & maps', body: 'Every day, activity, address and map tile is cached on-device before you lose signal.' },
   { icon: <BookOpen size={18} className="text-forest-500" />, title: 'Bookings & confirmations', body: 'Hotel, cab and ticket confirmations stay readable offline — no more screenshot scavenger hunts.' },
   { icon: <Phone size={18} className="text-ocean-500" />, title: 'Emergency contacts', body: 'Local emergency numbers, your group and your host are one tap away, even with no data.' },
-  { icon: <BatteryCharging size={18} className="text-violet-500" />, title: 'Low-battery friendly', body: 'The pack is lightweight and renders instantly, so a dying battery never strands your plan.' },
+  { icon: <BatteryCharging size={18} className="text-[#15803D]" />, title: 'Low-battery friendly', body: 'The pack is lightweight and renders instantly, so a dying battery never strands your plan.' },
 ];
 
 export default function OfflineGuidePage() {

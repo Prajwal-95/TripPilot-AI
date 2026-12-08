@@ -32,8 +32,8 @@ interface ActivityCardProps {
 
 const PRIORITY_META: Record<ActivityPriority, { label: string; cls: string; next: ActivityPriority }> = {
   must_see: { label: 'Must-See', cls: 'bg-amber-50 text-amber-700 border-amber-200', next: 'flexible' },
-  flexible: { label: 'Flexible', cls: 'bg-sky-50 text-sky-700 border-sky-200', next: 'optional' },
-  optional: { label: 'Optional', cls: 'bg-slate-100 text-slate-600 border-slate-200', next: 'must_see' },
+  flexible: { label: 'Flexible', cls: 'bg-[#FFF4EA] text-[#C25E12] border-[#FFC99A]', next: 'optional' },
+  optional: { label: 'Optional', cls: 'bg-neutral-100 text-neutral-600 border-neutral-200', next: 'must_see' },
 };
 
 export const ActivityCard: React.FC<ActivityCardProps> = ({

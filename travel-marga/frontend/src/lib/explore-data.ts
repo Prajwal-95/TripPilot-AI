@@ -68,7 +68,7 @@ export const CURATED_TRIPS: ExploreTripCardData[] = [
     categories: ['Beaches & Coast'],
     styles: ['Beach', 'Comfortable'],
     image: img('photo-1512343879784-a960bf40e7f2'),
-    gradient: 'from-sky-400 via-cyan-500 to-teal-500',
+    gradient: 'from-[#FF8832] via-[#FFA15C] to-[#15803D]',
     note: DEMO_TEMPLATE_NOTE,
   },
   {
@@ -84,7 +84,7 @@ export const CURATED_TRIPS: ExploreTripCardData[] = [
     categories: ['Beaches & Coast', 'Weekend Getaways'],
     styles: ['Beach', 'Spiritual'],
     image: img('photo-1533587851505-d119e13fa0d0'),
-    gradient: 'from-amber-400 via-orange-500 to-rose-500',
+    gradient: 'from-[#FF8832] via-[#FFA15C] to-[#FFF4EA]',
     note: DEMO_TEMPLATE_NOTE,
   },
   {
@@ -100,7 +100,7 @@ export const CURATED_TRIPS: ExploreTripCardData[] = [
     categories: ['Weekend Getaways', 'Mountains & Treks'],
     styles: ['Nature', 'Coffee'],
     image: img('photo-1441974231531-c6227db76b6e'),
-    gradient: 'from-emerald-400 via-green-500 to-teal-600',
+    gradient: 'from-[#FF8832] via-[#FFA15C] to-[#15803D]',
     note: DEMO_TEMPLATE_NOTE,
   },
   {
@@ -116,7 +116,7 @@ export const CURATED_TRIPS: ExploreTripCardData[] = [
     categories: ['Mountains & Treks'],
     styles: ['Adventure', 'Trek'],
     image: img('photo-1519681393784-d120267933ba'),
-    gradient: 'from-indigo-500 via-blue-500 to-sky-500',
+    gradient: 'from-[#15803D] via-[#3E9E63] to-[#FF8832]',
     note: DEMO_TEMPLATE_NOTE,
   },
   {
@@ -132,7 +132,7 @@ export const CURATED_TRIPS: ExploreTripCardData[] = [
     categories: ['Weekend Getaways'],
     styles: ['Heritage', 'Culture'],
     image: img('photo-1596422846543-75c6fc197f07'),
-    gradient: 'from-amber-400 via-orange-500 to-rose-500',
+    gradient: 'from-[#FF8832] via-[#FFA15C] to-[#FFF4EA]',
     note: DEMO_TEMPLATE_NOTE,
   },
   {
@@ -148,7 +148,7 @@ export const CURATED_TRIPS: ExploreTripCardData[] = [
     categories: ['Mountains & Treks', 'Ladies Only'],
     styles: ['Trek', 'Backpacker'],
     image: img('photo-1501785888041-af3ef285b470'),
-    gradient: 'from-emerald-400 via-green-500 to-teal-600',
+    gradient: 'from-[#FF8832] via-[#FFA15C] to-[#15803D]',
     note: DEMO_TEMPLATE_NOTE,
   },
 ];
@@ -157,11 +157,10 @@ export const CURATED_TRIPS: ExploreTripCardData[] = [
 export const EXPLORE_CARDS: ExploreTripCardData[] = [...CURATED_TRIPS];
 
 const LIVE_GRADIENTS = [
-  'from-emerald-400 via-green-500 to-teal-600',
-  'from-sky-400 via-cyan-500 to-teal-500',
-  'from-indigo-500 via-blue-500 to-sky-500',
-  'from-amber-400 via-orange-500 to-rose-500',
-  'from-rose-400 via-pink-500 to-purple-500',
+  'from-[#FF8832] via-[#FFA15C] to-[#15803D]',
+  'from-[#15803D] via-[#3E9E63] to-[#FF8832]',
+  'from-[#FFF4EA] via-[#FFE6D0] to-[#FFC99A]',
+  'from-[#EAF6EE] via-[#CDE9D6] to-[#9FD3AF]',
 ];
 
 const LIVE_IMAGES = [

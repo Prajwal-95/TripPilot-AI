@@ -673,14 +673,14 @@ function ActivityDragOverlay({ activity }: { activity: Activity | null }) {
 
   const cat = (() => {
     const styles: Record<string, { hex: string; emoji: string; label: string; badgeClass: string }> = {
-      sightseeing: { hex: '#3B82F6', emoji: '🏛️', label: 'Sightseeing', badgeClass: 'bg-blue-100 text-blue-700 border-blue-200' },
+      sightseeing: { hex: '#3B82F6', emoji: '🏛️', label: 'Sightseeing', badgeClass: 'bg-[#FFF4EA] text-[#C25E12] border-[#FFC99A]' },
       food: { hex: '#F59E0B', emoji: '🍽️', label: 'Food', badgeClass: 'bg-amber-100 text-amber-700 border-amber-200' },
-      transport: { hex: '#8B5CF6', emoji: '🚌', label: 'Transport', badgeClass: 'bg-violet-100 text-violet-700 border-violet-200' },
+      transport: { hex: '#8B5CF6', emoji: '🚌', label: 'Transport', badgeClass: 'bg-[#EAF6EE] text-[#0E5529] border-[#9FD3AF]' },
       nature: { hex: '#10B981', emoji: '🌲', label: 'Nature', badgeClass: 'bg-emerald-100 text-emerald-700 border-emerald-200' },
-      culture: { hex: '#EC4899', emoji: '🎭', label: 'Culture', badgeClass: 'bg-pink-100 text-pink-700 border-pink-200' },
-      stay: { hex: '#6366F1', emoji: '🏨', label: 'Stay', badgeClass: 'bg-indigo-100 text-indigo-700 border-indigo-200' },
-      relaxation: { hex: '#06B6D4', emoji: '🧘', label: 'Relaxation', badgeClass: 'bg-cyan-100 text-cyan-700 border-cyan-200' },
-      adventure: { hex: '#EF4444', emoji: '🏔️', label: 'Adventure', badgeClass: 'bg-red-100 text-red-700 border-red-200' },
+      culture: { hex: '#EC4899', emoji: '🎭', label: 'Culture', badgeClass: 'bg-[#FFF4EA] text-[#C25E12] border-[#FFC99A]' },
+      stay: { hex: '#6366F1', emoji: '🏨', label: 'Stay', badgeClass: 'bg-[#EAF6EE] text-[#0E5529] border-[#9FD3AF]' },
+      relaxation: { hex: '#06B6D4', emoji: '🧘', label: 'Relaxation', badgeClass: 'bg-[#FFF4EA] text-[#C25E12] border-[#FFC99A]' },
+      adventure: { hex: '#EF4444', emoji: '🏔️', label: 'Adventure', badgeClass: 'bg-[#EAF6EE] text-[#0E5529] border-[#9FD3AF]' },
       shopping: { hex: '#F97316', emoji: '🛍️', label: 'Shopping', badgeClass: 'bg-orange-100 text-orange-700 border-orange-200' },
     }
     return styles[activity.category] || styles.sightseeing

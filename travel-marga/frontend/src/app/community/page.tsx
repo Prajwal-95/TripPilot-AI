@@ -24,7 +24,6 @@ import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Avatar } from '@/components/ui/avatar';
 import { Navbar } from '@/components/layout/navbar';
-import { HERO_IMAGE } from '@/lib/explore-data';
 import {
   Send,
   Plus,
@@ -63,12 +62,19 @@ function getMessageGroupPreference(message: CommunityMessage): GroupPreference {
   }
 }
 
-const FILTER_OPTIONS: { value: 'all' | GroupPreference; label: string; Icon: typeof Users }[] = [
-  { value: 'all', label: 'All', Icon: Users },
-  { value: 'ladies_only', label: 'Ladies Only', Icon: ShieldCheck },
-  { value: 'gents_only', label: 'Gents Only', Icon: UserCheck },
-  { value: 'both', label: 'General', Icon: UsersRound },
+const FILTER_OPTIONS: { value: 'all' | GroupPreference; label: string; color: 'orange' | 'green' }[] = [
+  { value: 'all', label: 'All', color: 'orange' },
+  { value: 'ladies_only', label: 'Ladies Only', color: 'green' },
+  { value: 'gents_only', label: 'Gents Only', color: 'orange' },
+  { value: 'both', label: 'General', color: 'green' },
 ];
+
+const filterColor = (color: 'orange' | 'green', active: boolean) =>
+  active
+    ? color === 'orange'
+      ? 'bg-[#FF8832] text-white border-[#FF8832]'
+      : 'bg-[#15803D] text-white border-[#15803D]'
+    : 'bg-[#FFFFFF] text-[#0A0A0A] border-neutral-200 hover:border-[#FF8832]/40 hover:text-[#FF8832]';
 
 export default function CommunityPage() {
   const { user, isAuthenticated, isReady } = useAuth();
@@ -392,7 +398,7 @@ export default function CommunityPage() {
         setProfileComplete(false);
         alert(
           'Complete your profile & photo for security before posting in World Chat. ' +
-          'Add a photo, display name, home city, a travel style and a language.',
+            'Add a photo, display name, home city, a travel style and a language.',
         );
       } else {
         alert(message);
@@ -434,6 +440,7 @@ export default function CommunityPage() {
             key={msg.id}
             message={msg}
             userRole="visitor"
+            isMine={msg.sender_id === user.id}
             onViewProfile={(senderId) => setViewingProfileUserId(senderId)}
           />
         );
@@ -454,22 +461,19 @@ export default function CommunityPage() {
   );
 
   // ------------------------------------------------------------------
-  // Composer
-  // ------------------------------------------------------------------
-  // ------------------------------------------------------------------
   // Auth readiness gate — rendered only after every hook has run.
   // ------------------------------------------------------------------
   if (!isReady) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-canvas">
-        <Loader2 className="w-8 h-8 animate-spin text-terracotta-500" />
+      <div className="min-h-screen flex items-center justify-center bg-[#FFFFFF]">
+        <Loader2 className="w-8 h-8 animate-spin text-[#0A0A0A]" />
       </div>
     );
   }
   if (!isAuthenticated || !user) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-canvas text-ink-500">
-        Please <Link href="/login" className="text-terracotta-600 hover:underline font-medium">
+      <div className="min-h-screen flex items-center justify-center bg-[#FFFFFF] text-[#0A0A0A]">
+        Please <Link href="/login" className="text-[#FF8832] hover:underline font-medium">
           sign in
         </Link> to view the community chat.
       </div>
@@ -483,78 +487,67 @@ export default function CommunityPage() {
       : messages.filter((m) => getMessageGroupPreference(m) === filter);
 
   return (
-    <div className="min-h-screen bg-white text-ink-900 flex flex-col">
+    <div className="min-h-screen bg-[#FFFFFF] text-[#0A0A0A]">
       <Navbar />
 
-      {/* Editorial header banner (matches /dashboard) */}
-      <section
-        className="relative w-full overflow-hidden"
-        style={{
-          backgroundImage: `linear-gradient(180deg, rgba(12,20,28,0.55) 0%, rgba(12,20,28,0.45) 55%, rgba(12,20,28,0.65) 100%), url("${HERO_IMAGE}")`,
-          backgroundSize: 'cover',
-          backgroundPosition: 'center',
-        }}
-      >
-        <div className="mx-auto w-full max-w-3xl px-4 sm:px-6 lg:px-8 py-10 sm:py-12">
-          <div className="flex items-center justify-between gap-3">
-            <div className="min-w-0">
-              <h1 className="font-serif text-3xl sm:text-4xl font-bold tracking-tight text-white drop-shadow-sm inline-flex items-center gap-2">
-                <Users size={26} className="shrink-0" /> World Chat
-              </h1>
-              <p className="mt-2 text-sm sm:text-base text-white/90">
-                Talk live with fellow travelers around the world. Share trip invites and find co-travelers.
-              </p>
-            </div>
-            {user && (
-              <>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() => setEditProfileOpen(true)}
-                  className="shrink-0 bg-white/95 border-white/60 text-ink-800 hover:bg-white"
-                >
-                  <ShieldCheck size={14} /> <span className="hidden sm:inline">Edit Traveler Profile</span><span className="sm:hidden">Profile</span>
-                </Button>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() => setFriendsDrawerOpen(true)}
-                  className={`shrink-0 bg-white/95 border-white/60 text-ink-800 hover:bg-white relative ${
-                    incomingRequests.length > 0 ? '' : ''
-                  }`}
-                >
-                  <Users size={14} className="shrink-0" />{' '}
-                  <span className="hidden sm:inline">Friends &amp; Requests</span><span className="sm:hidden">Friends</span>
-                  {incomingRequests.length > 0 && (
-                    <span className="absolute top-0 right-0 flex h-[18px] w-[18px] items-center justify-center rounded-full bg-terracotta-600 text-white text-[10px] font-bold border border-white">
-                      {incomingRequests.length}
-                    </span>
-                  )}
-                </Button>
-              </>
-            )}
+      {/* Top hero header — pure white canvas, flows directly into the workspace */}
+      <section className="mx-auto max-w-7xl px-6 lg:px-10 py-8">
+        <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+          <div className="min-w-0">
+            <h1 className="font-serif text-3xl sm:text-4xl font-bold leading-tight text-[#0A0A0A] inline-flex items-center gap-2">
+              <Users size={26} className="shrink-0 text-[#15803D]" /> World Chat
+            </h1>
+            <p className="mt-2 text-sm leading-relaxed text-[#0A0A0A]/85">
+              Talk live with fellow travelers around the world. Share trip invites and find
+              co-travelers.
+            </p>
+          </div>
+          <div className="flex items-center gap-2">
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => setEditProfileOpen(true)}
+              className="shrink-0 bg-[#FFFFFF] border-neutral-200 text-[#0A0A0A] hover:bg-[#FFF4EA] hover:text-[#FF8832]"
+            >
+              <ShieldCheck size={14} /> <span className="hidden sm:inline">Edit Traveler Profile</span><span className="sm:hidden">Profile</span>
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => setFriendsDrawerOpen(true)}
+              className={`shrink-0 bg-[#FFFFFF] border-neutral-200 text-[#0A0A0A] hover:bg-[#FFF4EA] hover:text-[#FF8832] relative ${
+                incomingRequests.length > 0 ? '' : ''
+              }`}
+            >
+              <Users size={14} className="shrink-0" />{' '}
+              <span className="hidden sm:inline">Friends &amp; Requests</span><span className="sm:hidden">Friends</span>
+              {incomingRequests.length > 0 && (
+                <span className="absolute top-0 right-0 flex h-[18px] w-[18px] items-center justify-center rounded-full bg-[#FF8832] text-white text-[10px] font-bold border border-white">
+                  {incomingRequests.length}
+                </span>
+              )}
+            </Button>
           </div>
         </div>
       </section>
 
-      {/* Profile-completion lock banner — shown until the viewer has a photo,
-          display name, home city, >=1 travel style and >=1 language. */}
+      {/* Profile-completion lock banner */}
       {user && profileComplete === false && (
-        <div className="mx-auto w-full max-w-3xl px-4 sm:px-6 lg:px-8 py-4">
+        <div className="mx-auto w-full max-w-7xl px-6 lg:px-10 py-4">
           <div
             role="alert"
-            className="flex items-start gap-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-amber-800 shadow-sm"
+            className="flex items-start gap-3 rounded-xl border border-[#FF8832]/30 bg-[#FFF4EA] px-4 py-3 text-[#C25E12] shadow-sm"
           >
             <ShieldAlert size={20} className="shrink-0 mt-0.5" />
             <div className="leading-relaxed">
-              <p className="font-semibold">Complete Your Profile &amp; Photo for Security</p>
-              <p className="text-[12.5px] mt-1">
+              <p className="font-semibold text-[#0A0A0A]">Complete Your Profile &amp; Photo for Security</p>
+              <p className="text-[12.5px] mt-1 text-[#0A0A0A]/85">
                 You need a profile photo, display name, home city, at least one travel
                 style and one language before you can post in World Chat.
               </p>
               <Link
                 href="/profile?complete=1"
-                className="mt-2 inline-flex items-center gap-1 text-sm font-semibold text-terracotta-600 hover:underline"
+                className="mt-2 inline-flex items-center gap-1 text-sm font-semibold text-[#FF8832] hover:underline"
               >
                 Go to My Profile <ArrowRight size={14} />
               </Link>
@@ -572,181 +565,339 @@ export default function CommunityPage() {
         />
       )}
 
-      <div className="max-w-3xl w-full mx-auto px-6 py-8 flex-1">
-        {/* Live World Chat — prominent header + online indicator */}
-        <div className="mb-5 rounded-2xl border border-forest-100 bg-forest-50/60 px-5 py-4">
-          <div className="flex items-center justify-between gap-3">
-            <div className="min-w-0">
-              <h2 className="font-serif text-xl sm:text-2xl font-bold text-ink-900 inline-flex items-center gap-2">
-                <span aria-hidden="true">🌍</span> Global Traveler World Chat
-              </h2>
-              <p className="mt-1 text-sm text-ink-500">
-                Talk live with fellow travelers — share plans, ask questions, find your next adventure.
-              </p>
-            </div>
-            <span className="hidden sm:inline-flex items-center gap-1.5 shrink-0 rounded-full bg-white border border-forest-200 px-3 py-1 text-xs font-semibold text-forest-700">
-              <span className="w-2 h-2 rounded-full bg-forest-500 animate-pulse" /> Live
-            </span>
-          </div>
-        </div>
-
-        {/* My Trip Groups quick-switcher */}
-        {userTrips.length > 0 && (
-          <div className="mb-4">
-            <div className="flex items-center gap-2 mb-2">
-              <MessageCircle size={14} className="text-terracotta-600" />
-              <h2 className="text-[11px] font-semibold uppercase tracking-wider text-ink-500">
-                My Trip Groups
-              </h2>
-            </div>
-            <div className="flex gap-2 overflow-x-auto pb-1">
-              {userTrips.map((trip) => (
-                <Link
-                  key={trip.id}
-                  href={`/trips/${trip.id}`}
-                  className="flex items-center gap-1.5 shrink-0 px-3 py-1.5 rounded-lg border border-ink-200 bg-white text-xs text-ink-700 hover:border-terracotta-300 hover:text-terracotta-700 transition-colors"
-                >
-                  <MessageCircle size={12} className="text-terracotta-500 shrink-0" />
-                  {trip.title}
-                </Link>
-              ))}
-            </div>
-          </div>
-        )}
-
-        {/* Safety / group-preference filter pills */}
-        <div className="flex flex-wrap items-center gap-1.5 mb-4">
-          {FILTER_OPTIONS.map(({ value, label, Icon }) => {
-            const active = filter === value;
-            return (
-              <button
-                key={value}
-                type="button"
-                onClick={() => setFilter(value)}
-                className={[
-                  'flex items-center gap-1 px-3 py-1.5 rounded-full text-xs font-medium border transition-colors',
-                  active
-                    ? 'bg-terracotta-600 text-white border-terracotta-600'
-                    : 'bg-white text-ink-600 border-ink-200 hover:border-terracotta-300 hover:text-terracotta-700',
-                ].join(' ')}
-              >
-                <Icon size={13} className="shrink-0" /> {label}
-              </button>
-            );
-          })}
-        </div>
-
-        {loading ? (
-          <div className="flex flex-col items-center justify-center h-64 text-ink-500">
-            <Loader2 className="w-6 h-6 animate-spin mb-2" />
-            <p>Loading messages…</p>
-          </div>
-        ) : (
-          <div className="space-y-3 min-h-[70vh]">
-            {filteredMessages.length === 0 ? (
-              <div className="flex flex-col items-center justify-center h-48 text-ink-400">
-                <Users size={28} className="mb-2 opacity-60" />
-                <p className="text-sm">No trips match this filter yet.</p>
+      {/* Full-width 2-column white SaaS lounge */}
+      <div className="max-w-7xl w-full mx-auto px-6 lg:px-10 py-8 grid grid-cols-1 lg:grid-cols-[1fr_340px] gap-8 min-h-[600px]">
+        {/* ================= LEFT: Live Chat Card ================= */}
+        <div className="bg-[#FFFFFF] border border-neutral-200 rounded-2xl shadow-sm overflow-hidden flex flex-col h-full">
+          {/* Top Channel & Room Bar */}
+          <div className="border-b border-neutral-200 px-6 py-4 bg-[#FFFFFF]">
+            <div className="flex items-center justify-between gap-3">
+              <div className="min-w-0 flex items-center gap-2">
+                <span className="relative flex h-2 w-2">
+                  <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-[#15803D]/40" />
+                  <span className="relative inline-flex h-2 w-2 rounded-full bg-[#15803D]" />
+                </span>
+                <span className="font-bold text-[#0A0A0A]">Live World Lounge</span>
               </div>
-            ) : (
-              filteredMessages.map((msg) => renderMessage(msg))
-            )}
-            <div ref={messagesEndRef} />
-          </div>
-        )}
-
-        {/* Composer */}
-        <div className="mt-8 flex flex-col gap-3">
-          <div className="flex flex-wrap items-end gap-2">
-            {/* Share My Trip picker */}
-            <div className="relative inline-block">
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => setShareTripMode((prev) => !prev)}
-                disabled={posting}
-                className="text-xs px-3 py-2"
-              >
-                {shareTripMode ? (
-                  <>
-                    <X size={14} className="mr-1" /> Cancel Share
-                  </>
-                ) : (
-                  <span className="flex items-center gap-1">
-                    <Plus size={14} className="shrink-0" /> Share My Trip
-                  </span>
-                )}
-              </Button>
-              {shareTripMode && userTrips.length > 0 && (
-                <div className="absolute top-full left-0 mt-2 w-56 bg-white border border-ink-200 rounded-xl shadow-card z-30">
-                  <h3 className="px-4 py-2 text-[11px] font-semibold uppercase tracking-wider text-ink-500 border-b border-ink-100">
-                    Your trips
-                  </h3>
-                  <div className="py-1">
+              <div className="flex flex-wrap items-center gap-2">
+                {/* Channel filter pills */}
+                {FILTER_OPTIONS.map(({ value, label, color }) => {
+                  const active = filter === value;
+                  return (
+                    <button
+                      key={value}
+                      type="button"
+                      onClick={() => setFilter(value)}
+                      className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium border transition-colors ${filterColor(color, active)}`}
+                    >
+                      {label}
+                    </button>
+                  );
+                })}
+                {/* My Trip Groups pills */}
+                {userTrips.length > 0 && (
+                  <div className="flex items-center gap-2">
+                    <span className="text-[10px] font-bold uppercase tracking-wider text-neutral-500">
+                      My Trip Groups
+                    </span>
                     {userTrips.map((trip) => (
-                      <button
+                      <Link
                         key={trip.id}
-                        onClick={() => {
-                          setSelectedTripId(trip.id);
-                          setShareTripMode(false);
-                        }}
-                        className="w-full text-left px-4 py-2.5 text-sm text-ink-800 hover:bg-sand-50 transition-colors"
+                        href={`/trips/${trip.id}`}
+                        className="flex items-center gap-1.5 shrink-0 px-3 py-1.5 rounded-lg border border-neutral-200 bg-[#FFFFFF] text-xs font-semibold text-[#0A0A0A] hover:border-[#FF8832] hover:text-[#FF8832] transition-colors"
                       >
+                        <MessageCircle size={12} className="text-[#FF8832] shrink-0" />
                         {trip.title}
-                      </button>
+                      </Link>
                     ))}
                   </div>
-                </div>
-              )}
-              {shareTripMode && userTrips.length === 0 && (
-                <div className="absolute top-full left-0 mt-2 w-56 bg-white border border-ink-200 rounded-xl shadow-card z-30 p-3">
-                  <p className="text-xs text-ink-400 text-center">No trips to share yet.</p>
-                </div>
-              )}
+                )}
+              </div>
             </div>
+          </div>
 
-            {selectedTrip && (
-              <div className="flex items-center gap-2 px-3 py-2 rounded-lg border border-terracotta-200 bg-terracotta-50 text-sm text-terracotta-700">
-                <span>Sharing: {selectedTrip.title}</span>
-                <button
-                  onClick={() => {
-                    setSelectedTripId(null);
-                    setShareTripMode(false);
-                  }}
-                  className="text-[10px] text-terracotta-500 hover:underline"
-                >
-                  Remove
-                </button>
+          {/* Elevated Message Stream */}
+          <div className="bg-neutral-50/60 p-6 space-y-4 min-h-[420px] max-h-[560px] overflow-y-auto flex-1">
+            {loading ? (
+              <div className="flex flex-col items-center justify-center h-48 text-[#0A0A0A]/50">
+                <Loader2 className="w-6 h-6 animate-spin mb-2" />
+                <p className="text-sm">Loading messages…</p>
+              </div>
+            ) : (
+              <div className="space-y-2">
+                {filteredMessages.length === 0 ? (
+                  <div className="flex flex-col items-center justify-center h-48 text-[#0A0A0A]/50">
+                    <Users size={28} className="mb-2 opacity-60" />
+                    <p className="text-sm">No messages match this filter yet.</p>
+                  </div>
+                ) : (
+                  filteredMessages.map((msg) => renderMessage(msg))
+                )}
+                <div ref={messagesEndRef} />
               </div>
             )}
+          </div>
 
-            {shareTripMode && selectedTrip && (
-              <GroupPreferenceSelector
-                value={groupPreference}
-                onChange={setGroupPreference}
+          {/* Docked Bottom Composer */}
+          <div className="border-t border-neutral-200 p-4 bg-[#FFFFFF]">
+            {/* Share My Trip picker */}
+            <div className="flex flex-wrap items-end gap-2 mb-3">
+              <div className="relative inline-block">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setShareTripMode((prev) => !prev)}
+                  disabled={posting}
+                  className="text-xs px-3 py-2 bg-[#FFFFFF] border-neutral-200 text-[#0A0A0A] hover:bg-[#FFF4EA]"
+                >
+                  {shareTripMode ? (
+                    <>
+                      <X size={14} className="mr-1" /> Cancel Share
+                    </>
+                  ) : (
+                    <span className="flex items-center gap-1">
+                      <Plus size={14} className="shrink-0" /> Share My Trip
+                    </span>
+                  )}
+                </Button>
+                {shareTripMode && userTrips.length > 0 && (
+                  <div className="absolute top-full left-0 mt-2 w-56 bg-[#FFFFFF] border border-neutral-200 rounded-xl shadow-card z-30">
+                    <h3 className="px-4 py-2 text-[11px] font-semibold uppercase tracking-wider text-neutral-500 border-b border-neutral-100">
+                      Your trips
+                    </h3>
+                    <div className="py-1">
+                      {userTrips.map((trip) => (
+                        <button
+                          key={trip.id}
+                          onClick={() => {
+                            setSelectedTripId(trip.id);
+                            setShareTripMode(false);
+                          }}
+                          className="w-full text-left px-4 py-2.5 text-sm text-[#0A0A0A] hover:bg-[#FFF4EA] transition-colors"
+                        >
+                          {trip.title}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
+                {shareTripMode && userTrips.length === 0 && (
+                  <div className="absolute top-full left-0 mt-2 w-56 bg-[#FFFFFF] border border-neutral-200 rounded-xl shadow-card z-30 p-3">
+                    <p className="text-xs text-[#0A0A0A]/50 text-center">No trips to share yet.</p>
+                  </div>
+                )}
+              </div>
+
+              {selectedTrip && (
+                <div className="flex items-center gap-2 px-3 py-2 rounded-lg border border-[#FF8832]/30 bg-[#FFF4EA] text-sm text-[#C25E12]">
+                  <span>Sharing: {selectedTrip.title}</span>
+                  <button
+                    onClick={() => {
+                      setSelectedTripId(null);
+                      setShareTripMode(false);
+                    }}
+                    className="text-[10px] text-[#FF8832] hover:underline font-semibold"
+                  >
+                    Remove
+                  </button>
+                </div>
+              )}
+
+              {shareTripMode && selectedTrip && (
+                <GroupPreferenceSelector
+                  value={groupPreference}
+                  onChange={setGroupPreference}
+                  disabled={posting}
+                />
+              )}
+
+              <textarea
+                value={composerText}
+                onChange={(e) => setComposerText(e.target.value)}
+                placeholder={shareTripMode || selectedTrip ? 'Add a message about your trip…' : 'Say something…'}
+                rows={1}
+                className="flex-1 px-4 py-3 text-sm text-[#0A0A0A] bg-[#FFFFFF] border border-neutral-200 rounded-xl focus:ring-2 focus:ring-[#FF8832] focus:border-transparent outline-none resize-none"
                 disabled={posting}
               />
+              <Button
+                onClick={handlePost}
+                disabled={posting || (!composerText.trim() && !selectedTripId)}
+                isLoading={posting}
+                className="bg-[#FF8832] text-white border-[#E8741F] hover:bg-[#E8741F]"
+              >
+                <Send size={18} className="mr-1" /> {posting ? 'Posting…' : 'Send Message'}
+              </Button>
+            </div>
+            {shareTripMode && !selectedTrip && userTrips.length > 0 && (
+              <p className="text-[11px] text-[#0A0A0A]/50 mt-1">Select a trip above to share it as an invite card.</p>
             )}
-
-            <textarea
-              value={composerText}
-              onChange={(e) => setComposerText(e.target.value)}
-              placeholder={shareTripMode || selectedTrip ? 'Add a message about your trip…' : 'Say something…'}
-              rows={1}
-              className="flex-1 px-4 py-3 text-sm text-ink-900 bg-white border border-ink-200 rounded-xl focus:ring-2 focus:ring-terracotta-500 focus:border-transparent outline-none resize-none"
-              disabled={posting}
-            />
-            <Button
-              onClick={handlePost}
-              disabled={posting || (!composerText.trim() && !selectedTripId)}
-              isLoading={posting}
-            >
-              <Send size={18} className="mr-1" /> {posting ? 'Posting…' : 'Post'}
-            </Button>
           </div>
-          {shareTripMode && !selectedTrip && userTrips.length > 0 && (
-            <p className="text-[11px] text-ink-400">Select a trip above to share it as an invite card.</p>
-          )}
+        </div>
+
+        {/* ================= RIGHT: Sticky Sidebar Panel ================= */}
+        <div className="lg:sticky lg:top-24 space-y-6">
+          {/* Card 1 — Connections, Followers & Requests */}
+          <div className="bg-[#FFFFFF] border border-neutral-200 rounded-2xl shadow-sm overflow-hidden">
+            <div className="px-4 py-3 border-b border-neutral-200 bg-[#FFFFFF]">
+              <h3 className="font-bold text-[#0A0A0A]">Connections, Followers &amp; Requests</h3>
+            </div>
+            <div className="p-4 space-y-4">
+              {/* Pending requests */}
+              <div>
+                <p className="text-[11px] font-bold uppercase tracking-wider text-neutral-500 mb-2">
+                  Friend requests
+                </p>
+                {incomingRequests.length === 0 ? (
+                  <p className="text-[12px] text-[#0A0A0A]/50 text-center py-4">
+                    No pending friend requests.
+                  </p>
+                ) : (
+                  <div className="space-y-3">
+                    {incomingRequests.map((f) => (
+                      <div
+                        key={f.user_id}
+                        className="flex items-center gap-3 p-3 rounded-xl border border-neutral-200 bg-[#FFFFFF]"
+                      >
+                        <Avatar name={f.display_name} src={f.avatar_url || undefined} size="sm" />
+                        <div className="flex-1 min-w-0">
+                          <p className="text-sm font-bold text-[#0A0A0A] truncate">
+                            {f.display_name}
+                          </p>
+                          {f.home_city && (
+                            <p className="text-[11px] text-[#0A0A0A]/60">{f.home_city}</p>
+                          )}
+                        </div>
+                        <div className="flex gap-1">
+                          <Button
+                            size="sm"
+                            onClick={() => handleRespondRequest(f.friendship_id || '', 'accepted')}
+                            disabled={!f.friendship_id}
+                            className="flex-1 bg-[#15803D] text-white text-[11px] border-[#116B33] hover:bg-[#116B33] px-3 py-1.5"
+                          >
+                            Accept
+                          </Button>
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            onClick={() => handleRespondRequest(f.friendship_id || '', 'declined')}
+                            disabled={!f.friendship_id}
+                            className="text-[11px] text-[#0A0A0A] border-neutral-200 hover:border-[#FF8832] hover:text-[#FF8832] px-3 py-1.5"
+                          >
+                            Decline
+                          </Button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              {/* Accepted friends */}
+              <div>
+                <p className="text-[11px] font-bold uppercase tracking-wider text-neutral-500 mb-2">
+                  Friends
+                </p>
+                {friends.length === 0 ? (
+                  <p className="text-[12px] text-[#0A0A0A]/50 text-center py-4">
+                    No friends yet. Send a friend request from a traveler's profile in World Chat.
+                  </p>
+                ) : (
+                  <div className="space-y-2">
+                    {friends.map((f) => (
+                      <div
+                        key={f.user_id}
+                        className="flex items-center gap-3 p-3 rounded-xl border border-neutral-200 bg-[#FFFFFF] cursor-pointer hover:bg-[#FFF4EA] transition-colors"
+                        onClick={() => {
+                          setDmFriend(f);
+                          setFriendsDrawerOpen(false);
+                        }}
+                      >
+                        <Avatar name={f.display_name} src={f.avatar_url || undefined} size="sm" />
+                        <div className="flex-1 min-w-0">
+                          <p className="text-sm font-bold text-[#0A0A0A] truncate">
+                            {f.display_name}
+                          </p>
+                          {f.home_city && (
+                            <p className="text-[11px] text-[#0A0A0A]/60">{f.home_city}</p>
+                          )}
+                        </div>
+                        <MessageCircle size={14} className="text-[#FF8832] shrink-0" />
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              <div className="pt-2">
+                <Button
+                  onClick={() => setFriendsDrawerOpen(true)}
+                  className="w-full bg-[#FF8832] text-white border-[#E8741F] text-sm font-semibold hover:bg-[#E8741F]"
+                >
+                  Open Connections Drawer
+                </Button>
+              </div>
+            </div>
+          </div>
+
+          {/* Card 2 — My Trip Rooms & Safety Rules */}
+          <div className="bg-[#FFFFFF] border border-neutral-200 rounded-2xl shadow-sm overflow-hidden">
+            <div className="px-4 py-3 border-b border-neutral-200 bg-[#FFFFFF]">
+              <h3 className="font-bold text-[#0A0A0A]">My Trip Rooms &amp; Safety Rules</h3>
+            </div>
+            <div className="p-4 space-y-4">
+              <div>
+                <p className="text-[11px] font-bold uppercase tracking-wider text-neutral-500 mb-2">
+                  Active trip rooms
+                </p>
+                {userTrips.length === 0 ? (
+                  <p className="text-[12px] text-[#0A0A0A]/50 text-center py-4 text-sm">
+                    No active trip rooms yet. Create a trip to start a room.
+                  </p>
+                ) : (
+                  <div className="space-y-2">
+                    {userTrips.map((trip) => (
+                      <div
+                        key={trip.id}
+                        className="flex items-center justify-between gap-2 p-3 rounded-xl border border-neutral-200 bg-[#FFFFFF]"
+                      >
+                        <div className="min-w-0 flex-1">
+                          <p className="text-sm font-bold text-[#0A0A0A] truncate">
+                            {trip.title}
+                          </p>
+                          <p className="text-[11px] text-[#0A0A0A]/60">
+                            {trip.destination}
+                          </p>
+                        </div>
+                        <Link
+                          href={`/trips/${trip.id}`}
+                          className="text-xs font-semibold text-[#15803D] hover:underline"
+                        >
+                          Open
+                        </Link>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              <div className="pt-1">
+                <p className="text-[11px] font-bold uppercase tracking-wider text-neutral-500 mb-2">
+                  Privacy guidelines
+                </p>
+                <ul className="space-y-2 text-sm text-[#0A0A0A]/85 leading-relaxed list-disc list-inside">
+                  <li>
+                    Emails &amp; phone numbers are never shared with other travelers.
+                  </li>
+                  <li>
+                    Full profiles unlock only after photo, display name &amp; safety details are approved.
+                  </li>
+                  <li>
+                    Friend &amp; follower connections require mutual acceptance.
+                  </li>
+                </ul>
+              </div>
+            </div>
+          </div>
         </div>
       </div>
 
@@ -776,19 +927,19 @@ export default function CommunityPage() {
       {/* Friends & Requests drawer */}
       {friendsDrawerOpen && (
         <div
-          className="fixed inset-0 z-[60] bg-ink-900/40 backdrop-blur-sm"
+          className="fixed inset-0 z-[60] bg-[#0A0A0A]/40 backdrop-blur-sm"
           onClick={() => setFriendsDrawerOpen(false)}
         >
           <div
-            className="fixed top-0 right-0 h-full w-full sm:w-96 bg-white shadow-2xl flex flex-col"
+            className="fixed top-0 right-0 h-full w-full sm:w-96 bg-[#FFFFFF] shadow-2xl flex flex-col"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="px-6 py-4 border-b border-ink-100 flex items-center justify-between">
-              <h3 className="font-bold text-ink-900">Friends &amp; Requests</h3>
+            <div className="px-6 py-4 border-b border-neutral-200 flex items-center justify-between">
+              <h3 className="font-bold text-[#0A0A0A]">Friends &amp; Requests</h3>
               <button
                 type="button"
                 onClick={() => setFriendsDrawerOpen(false)}
-                className="p-1.5 rounded-lg text-ink-400 hover:bg-sand-100"
+                className="p-1.5 rounded-lg text-[#0A0A0A]/50 hover:text-[#FF8832]"
                 aria-label="Close"
               >
                 <X size={18} />
@@ -797,11 +948,11 @@ export default function CommunityPage() {
             <div className="overflow-y-auto flex-1 p-4 space-y-6">
               {/* Incoming requests */}
               <div>
-                <h4 className="text-[11px] uppercase tracking-wider font-semibold text-ink-400 mb-3">
+                <h4 className="text-[11px] uppercase tracking-wider font-semibold text-neutral-500 mb-3">
                   Friend requests
                 </h4>
                 {incomingRequests.length === 0 ? (
-                  <p className="text-[12px] text-ink-400 text-center py-4">
+                  <p className="text-[12px] text-[#0A0A0A]/50 text-center py-4">
                     No pending friend requests.
                   </p>
                 ) : (
@@ -809,15 +960,15 @@ export default function CommunityPage() {
                     {incomingRequests.map((f) => (
                       <div
                         key={f.user_id}
-                        className="flex items-center gap-3 p-3 rounded-xl border border-ink-100 bg-white"
+                        className="flex items-center gap-3 p-3 rounded-xl border border-neutral-200 bg-[#FFFFFF]"
                       >
                         <Avatar name={f.display_name} src={f.avatar_url || undefined} size="sm" />
                         <div className="flex-1 min-w-0">
-                          <p className="text-sm font-bold text-ink-900 truncate">
+                          <p className="text-sm font-bold text-[#0A0A0A] truncate">
                             {f.display_name}
                           </p>
                           {f.home_city && (
-                            <p className="text-[11px] text-ink-500">{f.home_city}</p>
+                            <p className="text-[11px] text-[#0A0A0A]/60">{f.home_city}</p>
                           )}
                         </div>
                         <div className="flex gap-1">
@@ -825,7 +976,7 @@ export default function CommunityPage() {
                             size="sm"
                             onClick={() => handleRespondRequest(f.friendship_id || '', 'accepted')}
                             disabled={!f.friendship_id}
-                            className="flex-1 bg-forest-600 text-white text-[11px] px-3 py-1.5"
+                            className="flex-1 bg-[#15803D] text-white text-[11px] border-[#116B33] hover:bg-[#116B33] px-3 py-1.5"
                           >
                             Accept
                           </Button>
@@ -834,7 +985,7 @@ export default function CommunityPage() {
                             variant="outline"
                             onClick={() => handleRespondRequest(f.friendship_id || '', 'declined')}
                             disabled={!f.friendship_id}
-                            className="text-[11px] px-3 py-1.5"
+                            className="text-[11px] text-[#0A0A0A] border-neutral-200 hover:border-[#FF8832] hover:text-[#FF8832] px-3 py-1.5"
                           >
                             Decline
                           </Button>
@@ -847,11 +998,11 @@ export default function CommunityPage() {
 
               {/* Accepted friends */}
               <div>
-                <h4 className="text-[11px] uppercase tracking-wider font-semibold text-ink-400 mb-3">
+                <h4 className="text-[11px] uppercase tracking-wider font-semibold text-neutral-500 mb-3">
                   Friends
                 </h4>
                 {friends.length === 0 ? (
-                  <p className="text-[12px] text-ink-400 text-center py-4">
+                  <p className="text-[12px] text-[#0A0A0A]/50 text-center py-4">
                     No friends yet. Send a friend request from a traveler's profile in World Chat.
                   </p>
                 ) : (
@@ -859,7 +1010,7 @@ export default function CommunityPage() {
                     {friends.map((f) => (
                       <div
                         key={f.user_id}
-                        className="flex items-center gap-3 p-3 rounded-xl border border-ink-100 bg-white cursor-pointer hover:bg-sand-50 transition-colors"
+                        className="flex items-center gap-3 p-3 rounded-xl border border-neutral-200 bg-[#FFFFFF] cursor-pointer hover:bg-[#FFF4EA] transition-colors"
                         onClick={() => {
                           setDmFriend(f);
                           setFriendsDrawerOpen(false);
@@ -867,14 +1018,14 @@ export default function CommunityPage() {
                       >
                         <Avatar name={f.display_name} src={f.avatar_url || undefined} size="sm" />
                         <div className="flex-1 min-w-0">
-                          <p className="text-sm font-bold text-ink-900 truncate">
+                          <p className="text-sm font-bold text-[#0A0A0A] truncate">
                             {f.display_name}
                           </p>
                           {f.home_city && (
-                            <p className="text-[11px] text-ink-500">{f.home_city}</p>
+                            <p className="text-[11px] text-[#0A0A0A]/60">{f.home_city}</p>
                           )}
                         </div>
-                        <MessageCircle size={14} className="text-terracotta-500 shrink-0" />
+                        <MessageCircle size={14} className="text-[#FF8832] shrink-0" />
                       </div>
                     ))}
                   </div>
@@ -883,23 +1034,23 @@ export default function CommunityPage() {
 
               {/* Outgoing requests */}
               <div>
-                <h4 className="text-[11px] uppercase tracking-wider font-semibold text-ink-400 mb-3">
+                <h4 className="text-[11px] uppercase tracking-wider font-semibold text-neutral-500 mb-3">
                   Requests sent
                 </h4>
                 {outgoingRequests.length === 0 ? (
-                  <p className="text-[12px] text-ink-400 text-center py-4">
+                  <p className="text-[12px] text-[#0A0A0A]/50 text-center py-4">
                     No outgoing requests.
                   </p>
                 ) : (
                   <div className="space-y-2">
                     {outgoingRequests.map((f) => (
-                      <div key={f.user_id} className="flex items-center gap-3 p-3 rounded-xl border border-ink-100 bg-white">
+                      <div key={f.user_id} className="flex items-center gap-3 p-3 rounded-xl border border-neutral-200 bg-[#FFFFFF]">
                         <Avatar name={f.display_name} src={f.avatar_url || undefined} size="sm" />
                         <div className="flex-1 min-w-0">
-                          <p className="text-sm font-bold text-ink-900 truncate">
+                          <p className="text-sm font-bold text-[#0A0A0A] truncate">
                             {f.display_name}
                           </p>
-                          <p className="text-[11px] text-ink-400">Pending…</p>
+                          <p className="text-[11px] text-[#0A0A0A]/50">Pending…</p>
                         </div>
                       </div>
                     ))}
@@ -914,38 +1065,38 @@ export default function CommunityPage() {
       {/* 1-on-1 direct message panel */}
       {dmFriend && (
         <div
-          className="fixed inset-0 z-[60] bg-ink-900/40 backdrop-blur-sm"
+          className="fixed inset-0 z-[60] bg-[#0A0A0A]/40 backdrop-blur-sm"
           onClick={() => setDmFriend(null)}
         >
           <div
-            className="fixed top-0 right-0 h-full w-full sm:w-96 bg-white shadow-2xl flex flex-col"
+            className="fixed top-0 right-0 h-full w-full sm:w-96 bg-[#FFFFFF] shadow-2xl flex flex-col"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="px-6 py-4 border-b border-ink-100 flex items-center justify-between">
+            <div className="px-6 py-4 border-b border-neutral-200 flex items-center justify-between">
               <button
                 type="button"
                 onClick={() => setDmFriend(null)}
-                className="flex items-center gap-1 p-1.5 rounded-lg text-ink-400 hover:bg-sand-100"
+                className="flex items-center gap-1 p-1.5 rounded-lg text-[#0A0A0A]/50 hover:text-[#FF8832]"
               >
                 <ArrowRight className="rotate-180 shrink-0" size={16} /> Back
               </button>
               <div className="min-w-0 flex-1">
-                <p className="font-bold text-ink-900 truncate">{dmFriend.display_name}</p>
-                <p className="text-[11px] text-ink-500">
-                  Direct message <span className="w-1.5 h-1.5 rounded-full bg-forest-500 ml-1" />
+                <p className="font-bold text-[#0A0A0A] truncate">{dmFriend.display_name}</p>
+                <p className="text-[11px] text-[#0A0A0A]/60">
+                  Direct message <span className="w-1.5 h-1.5 rounded-full bg-[#15803D] ml-1" />
                 </p>
               </div>
               <button
                 type="button"
                 onClick={() => setDmFriend(null)}
-                className="p-1.5 rounded-lg text-ink-400 hover:bg-sand-100"
+                className="p-1.5 rounded-lg text-[#0A0A0A]/50 hover:text-[#FF8832]"
               >
                 <X size={18} />
               </button>
             </div>
             <div className="flex-1 overflow-y-auto p-4 space-y-3 pr-2">
               {dmMessages.length === 0 ? (
-                <div className="flex flex-col items-center justify-center h-48 text-ink-400">
+                <div className="flex flex-col items-center justify-center h-48 text-[#0A0A0A]/50">
                   <MessageCircle size={28} className="mb-2 opacity-60" />
                   <p className="text-[12px]">No messages yet. Say hello!</p>
                 </div>
@@ -956,12 +1107,12 @@ export default function CommunityPage() {
                       key={m.id}
                       className={`max-w-[80%] rounded-xl p-3 text-sm ${
                         m.sender_id === user?.id
-                          ? 'ml-auto bg-terracotta-50 text-ink-900 border border-terracotta-200'
-                          : 'mr-auto bg-white text-ink-800 border border-ink-100'
+                          ? 'ml-auto bg-[#FFFFFF] border-[#FF8832] text-[#0A0A0A]'
+                          : 'mr-auto bg-[#FFFFFF] border-neutral-200 text-[#0A0A0A]'
                       }`}
                     >
                       <p className="leading-relaxed whitespace-pre-wrap break-words">{m.body}</p>
-                      <p className="text-[10px] text-ink-400 mt-1 text-right">
+                      <p className="text-[10px] text-[#0A0A0A]/50 mt-1 text-right">
                         {new Date(m.created_at).toLocaleTimeString([], {
                           hour: '2-digit',
                           minute: '2-digit',
@@ -973,20 +1124,20 @@ export default function CommunityPage() {
                 </>
               )}
             </div>
-            <form onSubmit={handleDmSend} className="p-4 border-t border-ink-100">
+            <form onSubmit={handleDmSend} className="p-4 border-t border-neutral-200">
               <div className="flex gap-2">
                 <input
                   value={dmText}
                   onChange={(e) => setDmText(e.target.value)}
                   placeholder="Message…"
-                  className="flex-1 px-4 py-2.5 rounded-xl border border-ink-200 bg-white text-ink-900 focus:ring-2 focus:ring-terracotta-500 outline-none"
+                  className="flex-1 px-4 py-2.5 rounded-xl border border-neutral-200 bg-[#FFFFFF] text-[#0A0A0A] focus:ring-2 focus:ring-[#FF8832] outline-none"
                   disabled={dmPosting}
                 />
                 <Button
                   type="submit"
                   disabled={dmPosting || !dmText.trim()}
                   isLoading={dmPosting}
-                  className="px-4"
+                  className="px-4 bg-[#FF8832] text-white border-[#E8741F] hover:bg-[#E8741F]"
                 >
                   Send
                 </Button>

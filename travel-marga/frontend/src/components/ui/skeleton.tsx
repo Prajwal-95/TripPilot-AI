@@ -3,9 +3,9 @@ import React from 'react';
 /**
  * SaaS-grade skeleton primitives.
  *
- * Default: `<Skeleton />` renders `animate-pulse bg-neutral-200/80 dark:bg-slate-800 rounded-xl`
- * so it blends into both the light canvas and the dark coastal canvas without a flash.
- * Use `variant="shimmer"` for a polished gradient sheen instead of the pulse.
+ * Default: `<Skeleton />` renders `animate-pulse bg-neutral-200/80 rounded-xl`
+ * so it blends into the light canvas without a flash. Use `variant="shimmer"` for
+ * a polished gradient sheen instead of the pulse.
  *
  * Layout blocks (`SkeletonAvatar`, `SkeletonLine`, `SkeletonImage`, `SkeletonCard`)
  * compose into full-page placeholder screens that match each route's real grid so
@@ -38,7 +38,7 @@ const toCssValue = (v: string | number) =>
 // Light: neutral-200 at 80% opacity. Dark: slate-800. Both read the same in
 // forced-colors / reduced-motion contexts (pulse respects prefers-reduced-motion
 // via globals.css, and shimmer can be opted out with variant="pulse").
-const BASE = 'animate-pulse bg-neutral-200/80 dark:bg-slate-800';
+const BASE = 'animate-pulse bg-neutral-200/80';
 
 export function Skeleton({
   className = '',
@@ -96,7 +96,7 @@ export function SkeletonImage({ className = '', height = 48, ...props }: Skeleto
 export function SkeletonCard({ className = '', children, ...props }: React.HTMLAttributes<HTMLDivElement> & { children?: React.ReactNode }) {
   return (
     <div
-      className={`rounded-2xl border border-neutral-200 dark:border-neutral-700 bg-white dark:bg-[#0F314D] shadow-sm p-6 ${className}`}
+      className={`rounded-2xl border border-neutral-200 bg-[#FFFFFF] shadow-sm p-6 ${className}`}
       {...props}
     >
       {children}

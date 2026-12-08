@@ -15,13 +15,13 @@ import { useDestinationImage } from '@/lib/destination-images';
  */
 
 const DEST_GRADIENTS = [
-  'from-sky-400 via-cyan-500 to-teal-500',
-  'from-amber-400 via-orange-500 to-rose-500',
-  'from-violet-500 via-purple-500 to-fuchsia-500',
-  'from-emerald-400 via-green-500 to-teal-600',
-  'from-rose-400 via-pink-500 to-purple-500',
-  'from-indigo-500 via-blue-500 to-sky-500',
-  'from-lime-400 via-green-500 to-emerald-600',
+  'from-[#FF8832] via-[#FFA15C] to-[#15803D]',
+  'from-[#15803D] via-[#3E9E63] to-[#FF8832]',
+  'from-[#FFF4EA] via-[#FFE6D0] to-[#FFC99A]',
+  'from-[#EAF6EE] via-[#CDE9D6] to-[#9FD3AF]',
+  'from-[#FF8832] via-[#FFA15C] to-[#FFC99A]',
+  'from-[#EAF6EE] via-[#9FD3AF] to-[#FF8832]',
+  'from-[#FFF4EA] via-[#FFE6D0] to-[#15803D]',
 ];
 
 function gradientFor(seed: string): string {

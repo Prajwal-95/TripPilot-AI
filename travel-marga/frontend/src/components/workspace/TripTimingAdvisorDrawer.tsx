@@ -42,12 +42,12 @@ interface TripTimingAdvisorDrawerProps {
 
 const CROWD_STYLE: Record<CrowdLevel, { label: string; cls: string }> = {
   low: { label: 'Low Crowd', cls: 'bg-emerald-50 text-emerald-700 border-emerald-200' },
-  moderate: { label: 'Moderate', cls: 'bg-sky-50 text-sky-700 border-sky-200' },
-  peak: { label: 'Peak Crowd', cls: 'bg-rose-50 text-rose-700 border-rose-200' },
+  moderate: { label: 'Moderate', cls: 'bg-[#FFF4EA] text-[#C25E12] border-[#FFC99A]' },
+  peak: { label: 'Peak Crowd', cls: 'bg-[#FFF4EA] text-[#C25E12] border-[#FFC99A]' },
 };
 
 const HEAT_STYLE: Record<HeatRisk, { label: string; cls: string }> = {
-  low: { label: 'Cool / Shaded', cls: 'bg-teal-50 text-teal-700 border-teal-200' },
+  low: { label: 'Cool / Shaded', cls: 'bg-[#EAF6EE] text-[#0E5529] border-[#9FD3AF]' },
   moderate: { label: 'Warm', cls: 'bg-amber-50 text-amber-700 border-amber-200' },
   high: { label: 'High Midday Heat', cls: 'bg-orange-50 text-orange-700 border-orange-200' },
 };
@@ -211,21 +211,21 @@ export function TripTimingAdvisorDrawer({
             {loading ? 'Finding the best light…' : analysis ? 'Refresh Analysis' : 'Analyze Timing'}
           </button>
 
-          {error && <p className="text-[12px] text-red-600 break-words">{error}</p>}
+          {error && <p className="text-[12px] text-[#C25E12] break-words">{error}</p>}
 
           {analysis && !loading && (
             <div className="space-y-4">
               {/* Golden-hour highlight banner */}
-              <div className="rounded-2xl border border-amber-300 bg-gradient-to-br from-amber-50 to-orange-50 px-3 py-3">
+              <div className="rounded-2xl border border-[#FFC99A] bg-gradient-to-br from-[#FFF4EA] to-[#EAF6EE] px-3 py-3">
                 <div className="flex flex-wrap items-center gap-1.5 mb-1.5">
-                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-500 text-white text-[11px] font-bold">
+                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#FF8832] text-white text-[11px] font-bold">
                     <SunsetIcon /> Golden Hour {analysis.golden_hour_window}
                   </span>
-                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-white border border-amber-200 text-amber-700 text-[11px] font-semibold">
+                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#FFFFFF] border border-[#FFC99A] text-[#C25E12] text-[11px] font-semibold">
                     <Sunrise size={12} /> Morning {analysis.morning_golden_hour_window}
                   </span>
                 </div>
-                <p className="text-[12.5px] leading-relaxed text-amber-900 break-words">
+                <p className="text-[12.5px] leading-relaxed text-[#C25E12] break-words">
                   {analysis.headline_insight}
                 </p>
               </div>

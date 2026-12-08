@@ -29,7 +29,7 @@ const FAQS = [
   {
     q: 'How does Splitwise expense tracking work?',
     a: 'Log shared expenses in the Expense Splitter and TripPilot keeps a running balance per traveler, then computes the fewest possible settlements to clear everyone up at the end of the trip.',
-    icon: <SplitSquareHorizontal size={16} className="text-violet-500" />,
+    icon: <SplitSquareHorizontal size={16} className="text-[#15803D]" />,
   },
 ];
 

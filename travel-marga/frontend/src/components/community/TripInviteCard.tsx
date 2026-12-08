@@ -48,12 +48,10 @@ function formatCost(minor: number, currency: string): string {
 }
 
 const DEST_GRADIENTS = [
-  'from-sky-400 via-cyan-500 to-teal-500',
-  'from-amber-400 via-orange-500 to-rose-500',
-  'from-violet-500 via-purple-500 to-fuchsia-500',
-  'from-emerald-400 via-green-500 to-teal-600',
-  'from-rose-400 via-pink-500 to-purple-500',
-  'from-indigo-500 via-blue-500 to-sky-500',
+  'from-[#FF8832] via-[#FFA15C] to-[#15803D]',
+  'from-[#15803D] via-[#3E9E63] to-[#FF8832]',
+  'from-[#FFF4EA] via-[#FFE6D0] to-[#FFC99A]',
+  'from-[#EAF6EE] via-[#CDE9D6] to-[#9FD3AF]',
 ];
 
 function gradientFor(seed: string): string {
@@ -217,6 +215,8 @@ interface CommunityMessageBubbleProps {
   onApply?: (tripId: string, preference?: GroupPreference) => void;
   /** Open the viewer's profile & safety modal for the message sender. */
   onViewProfile?: (senderId: string) => void;
+  /** True when the bubble belongs to the current viewer (own message). */
+  isMine?: boolean;
 }
 
 export function CommunityMessageBubble({
@@ -224,6 +224,7 @@ export function CommunityMessageBubble({
   userRole,
   onApply,
   onViewProfile,
+  isMine = false,
 }: CommunityMessageBubbleProps) {
   const isInvite = message.message_type === 'trip_invite';
   const viewSender = () => {
@@ -235,7 +236,7 @@ export function CommunityMessageBubble({
         type="button"
         onClick={viewSender}
         aria-label={`View ${message.sender_name}'s profile`}
-        className="shrink-0 p-1 mt-0.5 hover:bg-ink-50 rounded-full transition-colors"
+        className="shrink-0 p-1 mt-0.5 rounded-full transition-colors hover:bg-[#FFF4EA]"
       >
         <Avatar
           name={message.sender_name}
@@ -250,16 +251,18 @@ export function CommunityMessageBubble({
             type="button"
             onClick={viewSender}
             aria-label={`View ${message.sender_name}'s profile`}
-            className="text-xs font-semibold text-ink-800 underline underline-offset-4 hover:text-terracotta-700 transition-colors"
+            className="text-xs font-bold text-[#0A0A0A] hover:underline hover:text-[#FF8832] transition-colors"
           >
             {message.sender_name}
           </button>
-          <span className="text-[10px] text-ink-400">{new Date(message.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>
+          <span className="text-[10px] text-[#0A0A0A]/60">{new Date(message.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>
         </div>
         {isInvite ? (
           <TripInviteCard message={message} userRole={userRole} onApply={onApply} />
         ) : (
-          <div className="bg-[var(--surface-solid)] p-3 rounded-xl border border-ink-100 text-sm text-ink-800 leading-relaxed whitespace-pre-wrap break-words">
+          <div
+            className={`p-4 rounded-xl border text-[#0A0A0A] font-medium leading-relaxed whitespace-pre-wrap break-words min-w-[60px] ${isMine ? 'border-[#FF8832] bg-[#FFFFFF]' : 'border-neutral-200 bg-[#FFFFFF]'}`}
+          >
             {message.content}
           </div>
         )}

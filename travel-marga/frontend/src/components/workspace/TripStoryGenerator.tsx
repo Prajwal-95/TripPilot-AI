@@ -209,7 +209,7 @@ export function TripStoryGenerator({
           </button>
 
           {error && (
-            <p className="text-[12px] text-red-600 break-words">{error}</p>
+            <p className="text-[12px] text-[#C25E12] break-words">{error}</p>
           )}
 
           {/* Output */}
@@ -234,7 +234,7 @@ export function TripStoryGenerator({
               <div className="flex items-center justify-between gap-2 text-[11px] tabular-nums">
                 <span className="text-ink-400">{wordCount} words</span>
                 {format === 'instagram' ? (
-                  <span className={overLimit ? 'text-red-600 font-semibold' : 'text-ink-400'}>
+                  <span className={overLimit ? 'text-[#C25E12] font-semibold' : 'text-ink-400'}>
                     {charCount.toLocaleString()} / {IG_LIMIT.toLocaleString()} chars
                     {overLimit ? ' — over limit' : ''}
                   </span>

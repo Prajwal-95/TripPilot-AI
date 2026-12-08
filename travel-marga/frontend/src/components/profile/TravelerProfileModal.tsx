@@ -443,7 +443,7 @@ function EditableView({
         ) : profile.languages.length > 0 ? (
           <div className="flex flex-wrap gap-1.5">
             {profile.languages.map((l) => (
-              <span key={l} className="text-[11.5px] font-medium px-2 py-0.5 rounded-full bg-sky-50 text-sky-700 border border-sky-200">
+              <span key={l} className="text-[11.5px] font-medium px-2 py-0.5 rounded-full bg-[#FFF4EA] text-[#C25E12] border border-[#FFC99A]">
                 {l}
               </span>
             ))}
@@ -630,7 +630,7 @@ function ViewView({
               </p>
               <div className="flex flex-wrap gap-1.5">
                 {publicProfile.languages.map((l) => (
-                  <span key={l} className="text-[11.5px] font-medium px-2 py-0.5 rounded-full bg-sky-50 text-sky-700 border border-sky-200">
+                  <span key={l} className="text-[11.5px] font-medium px-2 py-0.5 rounded-full bg-[#FFF4EA] text-[#C25E12] border border-[#FFC99A]">
                     {l}
                   </span>
                 ))}

@@ -80,8 +80,8 @@ const TONE_STYLES: Record<CountdownTone, { wrap: string; pill: string }> = {
     pill: 'bg-amber-500 text-white',
   },
   past: {
-    wrap: 'border-rose-200 bg-rose-50',
-    pill: 'bg-rose-500 text-white',
+    wrap: 'border-[#FFC99A] bg-[#FFF4EA]',
+    pill: 'bg-[#FF8832] text-white',
   },
 };
 
@@ -358,7 +358,7 @@ export function MeetupPinBanner({
           aria-label="Custom meetup time"
         />
 
-        {error && <p className="text-[12px] text-red-600 break-words mb-2">{error}</p>}
+        {error && <p className="text-[12px] text-[#C25E12] break-words mb-2">{error}</p>}
 
         <button
           type="button"
@@ -430,7 +430,7 @@ export function MeetupPinBanner({
             </>
           )}
         </div>
-        {error && <p className="text-[12px] text-red-600 break-words mt-2">{error}</p>}
+        {error && <p className="text-[12px] text-[#C25E12] break-words mt-2">{error}</p>}
       </div>
     );
   }

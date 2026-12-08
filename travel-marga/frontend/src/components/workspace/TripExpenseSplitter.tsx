@@ -40,10 +40,10 @@ const CATEGORY_META: Record<
   TripExpenseCategory,
   { label: string; Icon: React.ComponentType<{ size?: number; className?: string }>; color: string }
 > = {
-  stay: { label: 'Stay', Icon: BedDouble, color: 'bg-indigo-500' },
+  stay: { label: 'Stay', Icon: BedDouble, color: 'bg-[#FF8832]' },
   food: { label: 'Food', Icon: UtensilsCrossed, color: 'bg-amber-500' },
-  transport: { label: 'Transport', Icon: Car, color: 'bg-sky-500' },
-  activities: { label: 'Activities', Icon: Ticket, color: 'bg-rose-500' },
+  transport: { label: 'Transport', Icon: Car, color: 'bg-[#15803D]' },
+  activities: { label: 'Activities', Icon: Ticket, color: 'bg-[#FF8832]' },
   other: { label: 'Other', Icon: Shapes, color: 'bg-ink-400' },
 };
 

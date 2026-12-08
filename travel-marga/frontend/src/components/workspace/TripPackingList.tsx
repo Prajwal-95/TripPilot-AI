@@ -63,12 +63,12 @@ const PERSONAL_ADD_CATEGORIES: { value: PackingCategory; label: string }[] = [
 ];
 
 const CATEGORY_META: Record<PackingCategory, { label: string; badge: string }> = {
-  clothing: { label: 'Clothing', badge: 'bg-sky-50 text-sky-700 border-sky-100' },
-  electronics: { label: 'Electronics', badge: 'bg-violet-50 text-violet-700 border-violet-100' },
+  clothing: { label: 'Clothing', badge: 'bg-[#FFF4EA] text-[#C25E12] border-[#FFC99A]' },
+  electronics: { label: 'Electronics', badge: 'bg-[#EAF6EE] text-[#0E5529] border-[#9FD3AF]' },
   documents: { label: 'Documents', badge: 'bg-amber-50 text-amber-700 border-amber-100' },
-  toiletries: { label: 'Toiletries', badge: 'bg-teal-50 text-teal-700 border-teal-100' },
-  health: { label: 'Health', badge: 'bg-rose-50 text-rose-700 border-rose-100' },
-  group_gear: { label: 'Shared Gear', badge: 'bg-indigo-50 text-indigo-700 border-indigo-100' },
+  toiletries: { label: 'Toiletries', badge: 'bg-[#FFF4EA] text-[#C25E12] border-[#FFC99A]' },
+  health: { label: 'Health', badge: 'bg-[#EAF6EE] text-[#0E5529] border-[#9FD3AF]' },
+  group_gear: { label: 'Shared Gear', badge: 'bg-[#FFF4EA] text-[#C25E12] border-[#FFC99A]' },
   essentials: { label: 'Essentials', badge: 'bg-forest-50 text-forest-700 border-forest-100' },
 };
 
@@ -594,7 +594,7 @@ function GroupTab({
                       {item.claimed_by_id ? (
                         <span
                           className={`shrink-0 inline-flex items-center gap-1 text-[10.5px] font-semibold px-2 py-0.5 rounded-full border ${
-                            isMine ? 'bg-forest-50 text-forest-700 border-forest-100' : 'bg-sky-50 text-sky-700 border-sky-100'
+                            isMine ? 'bg-forest-50 text-forest-700 border-forest-100' : 'bg-[#FFF4EA] text-[#C25E12] border-[#FFC99A]'
                           }`}
                         >
                           <UserPlus size={10} /> {isMine ? 'You’ve got this' : item.claimed_by_name || 'Claimed'}

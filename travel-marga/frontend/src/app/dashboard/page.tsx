@@ -151,78 +151,69 @@ export default function DashboardPage() {
         </span>
       </button>
 
-      {/* Full-bleed editorial hero banner */}
-      <section
-        className="relative w-full overflow-hidden"
-        style={{
-          backgroundImage: `linear-gradient(180deg, rgba(12,20,28,0.55) 0%, rgba(12,20,28,0.45) 55%, rgba(12,20,28,0.65) 100%), url("${HERO_IMAGE}")`,
-          backgroundSize: 'cover',
-          backgroundPosition: 'center',
-        }}
-      >
-        <div className="mx-auto w-full max-w-4xl px-4 sm:px-6 lg:px-8 py-16 sm:py-20 text-center">
-          <h1 className="font-serif text-4xl sm:text-5xl lg:text-6xl font-bold tracking-tight text-white drop-shadow-sm">
-            Explore &amp; Upcoming Trips
-          </h1>
-          <p className="mx-auto mt-4 max-w-2xl text-sm sm:text-base text-white/90">
-            Discover curated group journeys &amp; AI-crafted itineraries, or build your own
-          </p>
+      {/* Editorial hero banner — pure white canvas, black text */}
+      <section className="mx-auto w-full max-w-7xl px-6 lg:px-10 py-16 lg:py-20 text-center">
+        <h1 className="font-serif text-4xl sm:text-5xl lg:text-6xl font-bold tracking-tight text-[#0A0A0A]">
+          Explore &amp; Upcoming Trips
+        </h1>
+        <p className="mx-auto mt-4 max-w-2xl text-sm sm:text-base text-[#0A0A0A]/85">
+          Discover curated group journeys &amp; AI-crafted itineraries, or build your own
+        </p>
 
-          {/* Centered white search bar with orange Search button */}
-          <form
-            className="mx-auto mt-8 flex w-full max-w-2xl items-center gap-2 rounded-full bg-white p-1.5 shadow-card"
-            onSubmit={(e) => e.preventDefault()}
-            role="search"
+        {/* Centered white search bar with orange Search button */}
+        <form
+          className="mx-auto mt-8 flex w-full max-w-2xl items-center gap-2 rounded-full bg-[#FFFFFF] p-1.5 shadow-sm"
+          onSubmit={(e) => e.preventDefault()}
+          role="search"
+        >
+          <Search size={18} className="ml-3 shrink-0 text-[#0A0A0A]/60" />
+          <input
+            type="search"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Search trips, destinations, or travel styles..."
+            aria-label="Search trips, destinations, or travel styles"
+            className="min-w-0 flex-1 bg-transparent px-1 py-2 text-sm text-[#0A0A0A] placeholder-[#0A0A0A]/60 focus:outline-none"
+          />
+          <button
+            type="submit"
+            className="shrink-0 rounded-full bg-[#FF8832] px-5 py-2 text-sm font-semibold text-white transition-colors hover:bg-[#E8741F] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF8832] focus-visible:ring-offset-2"
           >
-            <Search size={18} className="ml-3 shrink-0 text-ink-400" />
-            <input
-              type="search"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search trips, destinations, or travel styles..."
-              aria-label="Search trips, destinations, or travel styles"
-              className="min-w-0 flex-1 bg-transparent px-1 py-2 text-sm text-ink-900 placeholder-ink-500 focus:outline-none"
-            />
-            <button
-              type="submit"
-              className="shrink-0 rounded-full bg-[#FF8832] px-5 py-2 text-sm font-semibold text-white transition-colors hover:bg-[#f57a20] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF8832] focus-visible:ring-offset-2"
-            >
-              Search
-            </button>
-          </form>
+            Search
+          </button>
+        </form>
 
-          {/* Quick category filter pills */}
-          <div className="mt-6 flex flex-wrap items-center justify-center gap-2">
-            {CATEGORY_PILLS.map((pill) => {
-              const active = category === pill
-              return (
-                <button
-                  key={pill}
-                  type="button"
-                  onClick={() => setCategory(pill)}
-                  aria-pressed={active}
-                  className={
-                    active
-                      ? 'rounded-full bg-white px-4 py-1.5 text-xs font-semibold text-ink-900 shadow-sm'
-                      : 'rounded-full border border-white/50 bg-white/10 px-4 py-1.5 text-xs font-medium text-white backdrop-blur-sm transition-colors hover:bg-white/20'
-                  }
-                >
-                  {pill}
-                </button>
-              )
-            })}
-          </div>
+        {/* Quick category filter pills */}
+        <div className="mt-6 flex flex-wrap items-center justify-center gap-2">
+          {CATEGORY_PILLS.map((pill) => {
+            const active = category === pill
+            return (
+              <button
+                key={pill}
+                type="button"
+                onClick={() => setCategory(pill)}
+                aria-pressed={active}
+                className={
+                  active
+                    ? 'rounded-full bg-[#FF8832] px-4 py-1.5 text-xs font-semibold text-white shadow-sm'
+                    : 'rounded-full border border-neutral-200 bg-[#FFFFFF] px-4 py-1.5 text-xs font-medium text-[#0A0A0A] transition-colors hover:bg-[#FFF4EA]'
+                }
+              >
+                {pill}
+              </button>
+            )
+          })}
+        </div>
 
-          {/* Hero action bar: prominent forest-green Create Trip */}
-          <div className="mt-8">
-            <button
-              type="button"
-              onClick={() => router.push('/trips/new')}
-              className="inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-6 py-3 text-sm font-semibold text-white shadow-card transition-colors hover:bg-emerald-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 focus-visible:ring-offset-2"
-            >
-              <Plus size={18} /> Create Trip
-            </button>
-          </div>
+        {/* Hero action bar: prominent forest-green Create Trip */}
+        <div className="mt-8">
+          <button
+            type="button"
+            onClick={() => router.push('/trips/new')}
+            className="inline-flex items-center gap-2 rounded-xl bg-[#15803D] px-6 py-3 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-[#116B33] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#15803D] focus-visible:ring-offset-2"
+          >
+            <Plus size={18} /> Create Trip
+          </button>
         </div>
       </section>
 

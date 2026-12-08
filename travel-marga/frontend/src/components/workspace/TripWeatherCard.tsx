@@ -110,7 +110,7 @@ export function TripWeatherCard({
       )}
 
       {isPreview && cur && weather.message ? (
-        <p className="mx-4 mb-3 rounded-xl bg-sky-50 border border-sky-100 text-sky-700 text-[11.5px] leading-relaxed px-3 py-2 break-words">
+        <p className="mx-4 mb-3 rounded-xl bg-[#FFF4EA] border border-[#FFC99A] text-[#C25E12] text-[11.5px] leading-relaxed px-3 py-2 break-words">
           {weather.message}
         </p>
       ) : null}

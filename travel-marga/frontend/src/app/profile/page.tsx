@@ -369,7 +369,7 @@ export default function ProfilePage() {
     const activeMap = {
       orange: 'bg-terracotta-500 text-white border-terracotta-500',
       green: 'bg-forest-500 text-white border-forest-500',
-      sky: 'bg-sky-500 text-white border-sky-500',
+      sky: 'bg-[#15803D] text-white border-[#116B33]',
     };
     return (
       <button
