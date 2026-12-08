@@ -549,11 +549,11 @@ function ViewView({
           <p className="text-[12.5px] text-ink-500 flex items-center gap-1">
             {isFriend ? (
               <>
-                <span className="w-1.5 h-1.5 rounded-full bg-forest-500" /> Connected
+                <span className="w-1.5 h-1.5 rounded-full bg-forest-500" /> Following
               </>
             ) : pendingOutgoing ? (
               <>
-                <span className="w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse" /> Request sent
+                <span className="w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse" /> Requested
               </>
             ) : null}
           </p>
@@ -568,7 +568,7 @@ function ViewView({
             <div className="text-sm text-amber-800 leading-relaxed">
               <p className="font-semibold">Full profile &amp; direct messaging locked</p>
               <p className="text-[12px] mt-1">
-                Become friends to view this traveler's home city, bio, travel styles and
+                Follow this traveler to view their home city, bio, travel styles and
                 languages. Email &amp; phone numbers are always kept private.
               </p>
             </div>
@@ -653,11 +653,11 @@ function ViewView({
               <Loader2 size={14} className="mr-2 animate-spin" />
             ) : pendingOutgoing ? (
               <>
-                <Clock size={14} className="mr-1.5" /> Request sent
+                <Clock size={14} className="mr-1.5" /> Requested
               </>
             ) : (
               <>
-                <UserPlus size={14} className="mr-1.5" /> Send Friend Request
+                <UserPlus size={14} className="mr-1.5" /> Follow
               </>
             )}
           </Button>
@@ -666,7 +666,7 @@ function ViewView({
             {canRespond ? (
               <div className="flex gap-1 flex-1">
                 <Button size="sm" onClick={onAccept} disabled={busy} className="flex-1 bg-forest-600 text-white">
-                  <UserCheck size={14} className="mr-1.5" /> Accept
+                  <UserCheck size={14} className="mr-1.5" /> Accept Follow Request
                 </Button>
                 <Button size="sm" variant="outline" onClick={onDecline} disabled={busy} className="flex-1">
                   <UserX size={14} className="mr-1.5" /> Decline
@@ -681,7 +681,7 @@ function ViewView({
             >
               {isFriend ? (
                 <>
-                  <MessageCircle size={14} className="mr-1.5" /> Message Friend
+                  <MessageCircle size={14} className="mr-1.5" /> Following · Message
                 </>
               ) : (
                 <>

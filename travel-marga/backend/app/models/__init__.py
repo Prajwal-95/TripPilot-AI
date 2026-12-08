@@ -53,6 +53,7 @@ from app.models.trip_live_locations import TripLiveLocation  # noqa: F401
 from app.models.trip_meetup_pins import TripMeetupPin  # noqa: F401
 from app.models.traveler_profiles import TravelerProfile  # noqa: F401
 from app.models.friendship import Friendship, DirectMessage  # noqa: F401
+from app.models.user_follows import UserFollow  # noqa: F401
 
 __all__ = [
     "Base",
@@ -115,4 +116,5 @@ __all__ = [
     "TravelerProfile",
     "Friendship",
     "DirectMessage",
+    "UserFollow",
 ]

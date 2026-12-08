@@ -106,6 +106,10 @@ router.include_router(profiles_router, prefix="/profiles", tags=["profiles"])
 from app.api.v1.friends import router as friends_router
 router.include_router(friends_router, tags=["friends"])
 
+# Private follow requests, follower/following counters & strict-owner feed
+from app.api.v1 import follows as _follows
+router.include_router(_follows.router, tags=["follows"])
+
 # Live destination weather (Open-Meteo, members only)
 from app.api.v1.weather import router as live_weather_router
 router.include_router(live_weather_router, prefix="/trips", tags=["live-weather"])

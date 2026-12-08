@@ -6,7 +6,8 @@ import { useAuth } from '@/context/auth-context';
 import { useTheme } from '@/context/theme-context';
 import { api } from '@/lib/api-client';
 import { Navbar } from '@/components/layout/navbar';
-import type { TravelerProfile } from '@/types/api';
+import { FollowersFollowingModal } from '@/components/profile/FollowersFollowingModal';
+import type { FollowMeResponse, TravelerProfile } from '@/types/api';
 import {
   User,
   Mail,
@@ -26,6 +27,17 @@ import {
   Moon,
   Sun,
 } from 'lucide-react';
+
+// Stable default so the modal's `initialData` prop reference doesn't churn on
+// every render while `followsData` is still null (which would otherwise cause
+// an infinite re-render loop in FollowersFollowingModal).
+const DEFAULT_FOLLOWS: FollowMeResponse = {
+  followers_count: 0,
+  following_count: 0,
+  followers: [],
+  following: [],
+  pending_requests: [],
+};
 
 const GENDERS = ['female', 'male', 'non_binary', 'prefer_not_to_say'] as const;
 const STYLE_SUGGESTIONS = [
@@ -132,6 +144,9 @@ export default function ProfilePage() {
   const [uploading, setUploading] = useState(false);
   const [avatarPreview, setAvatarPreview] = useState<string | null>(null);
   const [banner, setBanner] = useState<Banner | null>(null);
+  const [followsData, setFollowsData] = useState<FollowMeResponse | null>(null);
+  const [followsLoading, setFollowsLoading] = useState(false);
+  const [followModalOpen, setFollowModalOpen] = useState(false);
 
   // Editable draft fields.
   const [displayName, setDisplayName] = useState('');
@@ -203,6 +218,24 @@ export default function ProfilePage() {
     const cached = readCachedAvatar(authUser.id);
     if (cached) setAvatarPreview((prev) => prev ?? cached);
   }, [authUser?.id]);
+
+  // Load the owner-only followers / following / private requests feed.
+  const loadFollows = useCallback(async () => {
+    if (!authUser?.id) return;
+    setFollowsLoading(true);
+    try {
+      const data = await api.getMyFollows();
+      setFollowsData(data);
+    } catch (err) {
+      console.error('Failed to load follow feed:', err);
+    } finally {
+      setFollowsLoading(false);
+    }
+  }, [authUser?.id]);
+
+  useEffect(() => {
+    loadFollows();
+  }, [loadFollows]);
 
   const toggle = (list: string[], setList: (v: string[]) => void, value: string) => {
     setList(list.includes(value) ? list.filter((v) => v !== value) : [...list, value]);
@@ -470,6 +503,49 @@ export default function ProfilePage() {
                   <p className="mt-1 inline-flex items-center gap-1.5 text-sm text-ink-500 break-all">
                     <Mail size={13} className="shrink-0" /> {userEmail}
                   </p>
+
+                  {/* Instagram-style stats bar */}
+                  <div
+                    className="mt-4 flex items-center justify-center gap-4 border-t border-ink-100 pt-3"
+                    role="group"
+                    aria-label="Follower and following counts"
+                  >
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setFollowModalOpen(true);
+                      }}
+                      className="flex flex-col items-center gap-1 text-sm font-medium text-ink-700 hover:text-terracotta-600 transition-colors"
+                      aria-label="View your followers"
+                    >
+                      <span className="font-bold text-ink-900 tabular-nums">
+                        {followsData?.followers_count ?? 0}
+                      </span>{' '}
+                      <span>Followers</span>
+                    </button>
+                    <span className="w-px h-4 bg-ink-200 shrink-0" />
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setFollowModalOpen(true);
+                      }}
+                      className="flex flex-col items-center gap-1 text-sm font-medium text-ink-700 hover:text-terracotta-600 transition-colors"
+                      aria-label="View who you follow"
+                    >
+                      <span className="font-bold text-ink-900 tabular-nums">
+                        {followsData?.following_count ?? 0}
+                      </span>{' '}
+                      <span>Following</span>
+                    </button>
+                    {followsData?.pending_requests.length && followsData.pending_requests.length > 0 && (
+                      <>
+                        <span className="w-px h-4 bg-ink-200 shrink-0" />
+                        <span className="flex items-center gap-1 text-[11px] font-bold text-terracotta-700 bg-terracotta-50 px-2 py-0.5 rounded-full border border-terracotta-200">
+                          • {followsData.pending_requests.length} Requests
+                        </span>
+                      </>
+                    )}
+                  </div>
                 </div>
 
                 {/* Trust badges */}
@@ -646,6 +722,14 @@ export default function ProfilePage() {
           </div>
         )}
       </main>
+
+      {/* Owner-only private followers & following modal */}
+      <FollowersFollowingModal
+        open={followModalOpen}
+        onClose={() => setFollowModalOpen(false)}
+        initialData={followsData ?? DEFAULT_FOLLOWS}
+        onRefresh={loadFollows}
+      />
     </div>
   );
 }

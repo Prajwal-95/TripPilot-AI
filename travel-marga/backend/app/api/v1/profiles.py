@@ -29,6 +29,7 @@ from app.models.friendship import Friendship
 from app.models.trips import Trip
 from app.models.traveler_profiles import TravelerProfile
 from app.models.members import TripMember
+from app.models.user_follows import UserFollow
 from app.schemas.profile import ProfileUpdateRequest, TravelerProfileOut
 
 logger = get_logger(__name__)
@@ -44,6 +45,21 @@ def _is_valid_uuid(value: str) -> bool:
         return False
 
 
+async def _get_follow_between(
+    db: AsyncSession, user_id: str, other_id: str
+) -> UserFollow | None:
+    """Return the follow row between two users, in either direction."""
+    res = await db.execute(
+        select(UserFollow).where(
+            or_(
+                and_(UserFollow.follower_id == user_id, UserFollow.following_id == other_id),
+                and_(UserFollow.follower_id == other_id, UserFollow.following_id == user_id),
+            )
+        )
+    )
+    return res.scalars().first()
+
+
 def _serialize_public(
     profile: TravelerProfile | None,
     completed: int,
@@ -52,13 +68,16 @@ def _serialize_public(
     is_friend: bool,
     friendship_status: Literal["pending", "accepted", "declined"] | None,
     friendship_id: str | None,
+    follow_status: Literal["pending", "accepted", "declined"] | None,
+    follow_id: str | None,
 ) -> dict[str, Any]:
     """Public profile card — NEVER email/phone/emergency_contact_phone.
 
-    When locked (not friends, not self) only identity fields are returned;
-    bio/home_city/travel_styles/languages/stats stay hidden.
+    When locked (not friends, not an accepted follow, not self) only
+    identity fields are returned; bio/home_city/travel_styles/languages stay
+    hidden. ``follow_status``/``follow_id`` are always safe to return.
     """
-    locked = not is_friend
+    locked = not (is_friend or follow_status == "accepted")
     data: dict[str, Any] = {
         "user_id": profile.user_id if profile else "",
         "display_name": profile.display_name if profile else "Traveler",
@@ -66,6 +85,8 @@ def _serialize_public(
         "is_friend": is_friend,
         "friendship_status": friendship_status,
         "friendship_id": friendship_id,
+        "follow_status": follow_status,
+        "follow_id": follow_id,
         "profile_locked": locked,
     }
     if not locked and profile is not None:
@@ -185,7 +206,9 @@ async def _ensure_profile(db: AsyncSession, user: CurrentUser) -> TravelerProfil
     return profile
 
 
-def _serialize(profile: TravelerProfile, completed: int, hosted: int) -> dict[str, Any]:
+def _serialize(
+    profile: TravelerProfile, completed: int, hosted: int, followers_count: int = 0, following_count: int = 0
+) -> dict[str, Any]:
     return {
         "user_id": profile.user_id,
         "display_name": profile.display_name,
@@ -204,7 +227,37 @@ def _serialize(profile: TravelerProfile, completed: int, hosted: int) -> dict[st
         },
         "completed_trips_count": completed,
         "hosted_trips_count": hosted,
+        "followers_count": followers_count,
+        "following_count": following_count,
     }
+
+
+async def _follow_counts_for_profile(
+    db: AsyncSession, user_id: str
+) -> tuple[int, int]:
+    """(followers_count, following_count) for a profile subject, safe fallback."""
+    try:
+        followers = (
+            await db.execute(
+                select(UserFollow.id).where(
+                    UserFollow.following_id == user_id,
+                    UserFollow.status == "accepted",
+                )
+            )
+        ).scalars().all()
+        following = (
+            await db.execute(
+                select(UserFollow.id).where(
+                    UserFollow.follower_id == user_id,
+                    UserFollow.status == "accepted",
+                )
+            )
+        ).scalars().all()
+        return len(followers), len(following)
+    except ProgrammingError as exc:
+        await db.rollback()
+        logger.warning("user_follows counts failed (%s); returning zeros", exc)
+        return 0, 0
 
 
 def _default_profile(user: CurrentUser, completed: int = 0, hosted: int = 0) -> dict[str, Any]:
@@ -231,6 +284,8 @@ def _default_profile(user: CurrentUser, completed: int = 0, hosted: int = 0) -> 
         },
         "completed_trips_count": completed,
         "hosted_trips_count": hosted,
+        "followers_count": 0,
+        "following_count": 0,
     }
 
 
@@ -247,7 +302,12 @@ async def _respond(db: AsyncSession, user: CurrentUser) -> dict[str, Any]:
         completed, hosted = await _safe_counts(db, user["id"])
         return _default_profile(user, completed, hosted)
     completed, hosted = await _safe_counts(db, profile.user_id)
-    return _serialize(profile, completed, hosted)
+    followers_count, following_count = await _follow_counts_for_profile(
+        db, profile.user_id
+    )
+    return _serialize(
+        profile, completed, hosted, followers_count, following_count
+    )
 
 
 @router.get("/me", response_model=TravelerProfileOut, summary="Get (auto-init) my traveler profile")
@@ -307,7 +367,12 @@ async def update_me(
         completed, hosted = await _safe_counts(db, user["id"])
         return _default_profile(user, completed, hosted)
     completed, hosted = await _safe_counts(db, profile.user_id)
-    return _serialize(profile, completed, hosted)
+    followers_count, following_count = await _follow_counts_for_profile(
+        db, profile.user_id
+    )
+    return _serialize(
+        profile, completed, hosted, followers_count, following_count
+    )
 
 
 @router.post("/me/verify-phone", response_model=TravelerProfileOut, summary="Earn the Phone Verified / Safety Ready badge")
@@ -326,7 +391,12 @@ async def verify_phone(
         completed, hosted = await _safe_counts(db, user["id"])
         return _default_profile(user, completed, hosted)
     completed, hosted = await _safe_counts(db, profile.user_id)
-    return _serialize(profile, completed, hosted)
+    followers_count, following_count = await _follow_counts_for_profile(
+        db, profile.user_id
+    )
+    return _serialize(
+        profile, completed, hosted, followers_count, following_count
+    )
 
 
 @router.get("/{user_id}", summary="Public traveler profile card (privacy-gated)")
@@ -370,6 +440,20 @@ async def get_public(
     elif friendship is not None:
         friendship_status = friendship.status
 
+    # Resolve follow state between viewer and target (either direction).
+    follow: UserFollow | None = None
+    if not is_self:
+        try:
+            follow = await _get_follow_between(db, viewer_id, user_id)
+        except ProgrammingError:
+            await db.rollback()
+            follow = None
+    follow_status: Literal["pending", "accepted", "declined"] | None = None
+    follow_id: str | None = None
+    if follow is not None:
+        follow_status = follow.status
+        follow_id = str(follow.id)
+
     # Load the target's traveler profile.
     profile: TravelerProfile | None = None
     try:
@@ -387,6 +471,8 @@ async def get_public(
             is_friend=is_friend,
             friendship_status=friendship_status,
             friendship_id=friendship.id if friendship else None,
+            follow_status=follow_status,
+            follow_id=follow_id,
         )
 
     completed, hosted = await _safe_counts(db, profile.user_id)
@@ -397,4 +483,6 @@ async def get_public(
         is_friend=is_friend,
         friendship_status=friendship_status,
         friendship_id=friendship.id if friendship else None,
+        follow_status=follow_status,
+        follow_id=follow_id,
     )

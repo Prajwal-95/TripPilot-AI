@@ -65,6 +65,9 @@ import type {
   FriendCard,
   FriendListResponse,
   FriendRequestResponse,
+  FollowCard,
+  FollowMeResponse,
+  FollowRequestResponse,
   DirectMessage,
   DirectMessageCreateRequest,
   DirectMessageListResponse,
@@ -1209,6 +1212,32 @@ class ApiClient {
 
   async getPublicTravelerProfile(userId: string): Promise<ProfilePrivacyResponse> {
     return this.request<ProfilePrivacyResponse>(`/profiles/${userId}`);
+  }
+
+  // ---- Private follow requests (Instagram-style) ----
+
+  async sendFollowRequest(targetUserId: string): Promise<FollowRequestResponse> {
+    return this.request<FollowRequestResponse>(`/follows/request/${targetUserId}`, {
+      method: "POST",
+    });
+  }
+
+  async respondToFollowRequest(
+    followId: string,
+    status: "accepted" | "declined"
+  ): Promise<FollowRequestResponse> {
+    return this.request<FollowRequestResponse>(`/follows/respond/${followId}`, {
+      method: "POST",
+      body: JSON.stringify({ status }),
+    });
+  }
+
+  async unfollowUser(targetUserId: string): Promise<void> {
+    return this.request<void>(`/follows/${targetUserId}`, { method: "DELETE" });
+  }
+
+  async getMyFollows(): Promise<FollowMeResponse> {
+    return this.request<FollowMeResponse>("/follows/me");
   }
 
   // ---- Trip Applications ----

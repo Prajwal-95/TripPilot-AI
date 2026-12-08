@@ -943,7 +943,35 @@ export interface GroupChatResponse {
   messages: GroupChatMessage[];
 }
 
-/** ---------- Friends & privacy-first direct messaging ---------- */
+/** ---------- Follows & privacy-first direct messaging ---------- */
+
+export type FollowStatus = "pending" | "accepted" | "declined";
+
+export interface FollowCard {
+  user_id: string;
+  display_name: string;
+  avatar_url: string | null;
+  home_city: string | null;
+  follow_id: string | null;
+  status: FollowStatus | null;
+}
+
+export interface FollowMeResponse {
+  followers_count: number;
+  following_count: number;
+  followers: FollowCard[];
+  following: FollowCard[];
+  pending_requests: FollowCard[];
+}
+
+export interface FollowRequestResponse {
+  id: string;
+  follower_id: string;
+  following_id: string;
+  status: FollowStatus;
+  created_at: string;
+  updated_at: string;
+}
 
 export type FriendshipStatus = "pending" | "accepted" | "declined";
 

@@ -50,3 +50,5 @@ class TravelerProfileOut(BaseModel):
     trust_badges: TrustBadges
     completed_trips_count: int = 0
     hosted_trips_count: int = 0
+    followers_count: int = 0
+    following_count: int = 0

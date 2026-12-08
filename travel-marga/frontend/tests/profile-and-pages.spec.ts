@@ -74,6 +74,27 @@ async function mockApis(page: Page) {
     return route.fulfill({ status: 200, json: { ...PROFILE, avatar_url: storedAvatar } });
   });
 
+  // Owner-only follows feed (mocked so the /profile stats bar + private modal are testable offline).
+  const FOLLOWS = {
+    followers_count: 2,
+    following_count: 3,
+    followers: [
+      { user_id: 'f1', display_name: 'Follower One', avatar_url: null, home_city: 'Bengaluru, India', follow_id: 'fo1', status: 'accepted' },
+      { user_id: 'f2', display_name: 'Follower Two', avatar_url: null, home_city: 'Goa, India', follow_id: 'fo2', status: 'accepted' },
+    ],
+    following: [
+      { user_id: 'g1', display_name: 'Following One', avatar_url: null, home_city: 'Delhi, India', follow_id: 'fg1', status: 'accepted' },
+      { user_id: 'g2', display_name: 'Following Two', avatar_url: null, home_city: 'Mumbai, India', follow_id: 'fg2', status: 'accepted' },
+      { user_id: 'g3', display_name: 'Following Three', avatar_url: null, home_city: 'Pune, India', follow_id: 'fg3', status: 'accepted' },
+    ],
+    pending_requests: [
+      { user_id: 'p1', display_name: 'Requester One', avatar_url: null, home_city: 'Chennai, India', follow_id: 'pr1', status: 'pending' },
+    ],
+  };
+  await page.route('**/api/v1/follows/me', (route) =>
+    route.fulfill({ status: 200, json: FOLLOWS })
+  );
+
   // Community + trips list endpoints used by /community.
   await page.route('**/api/v1/community/messages**', (route) => route.fulfill({ status: 200, json: [] }));
   await page.route('**/api/v1/community/invites**', (route) => route.fulfill({ status: 200, json: [] }));
@@ -197,6 +218,58 @@ test.describe('/profile — photo upload persists across navigation', () => {
       timeout: 10_000,
     });
 
+    expect(realErrors(errors)).toEqual([]);
+  });
+});
+
+test.describe('/profile — Instagram-style follow counters + private owner-only modal', () => {
+  test('desktop & mobile render Followers & Following counters and open the private modal cleanly', async ({ page }, testInfo) => {
+    const errors = collectErrors(page);
+    await signIn(page);
+    await page.goto('/profile', { waitUntil: 'domcontentloaded' });
+
+    await expect(page.getByRole('heading', { name: 'My Profile' })).toBeVisible({ timeout: 15_000 });
+
+    // Instagram-style stats bar counters.
+    await expect(page.getByText('2 Followers')).toBeVisible();
+    await expect(page.getByText('3 Following')).toBeVisible();
+    await expect(page.getByText('1 Requests')).toBeVisible();
+
+    // Open the private modal via the Followers counter.
+    await page.getByRole('button', { name: 'View your followers' }).click();
+    await expect(page.getByText('Private Followers & Following')).toBeVisible();
+    await expect(page.getByText('Private — only visible to you')).toBeVisible();
+
+    // Three tabs with counts.
+    await expect(page.getByText('Followers 2')).toBeVisible();
+    await expect(page.getByText('Following 3')).toBeVisible();
+    await expect(page.getByText('Requests 1')).toBeVisible();
+
+    // Followers tab lists the two followers.
+    await expect(page.getByText('Follower One')).toBeVisible();
+    await expect(page.getByText('Follower Two')).toBeVisible();
+
+    // Switch to Following tab.
+    await page.getByText('Following 3').click();
+    await expect(page.getByText('Following One')).toBeVisible();
+    await expect(page.getByText('Following Two')).toBeVisible();
+    await expect(page.getByText('Following Three')).toBeVisible();
+
+    // Switch to Requests tab: shows the requester with Accept / Decline.
+    await page.getByText('Requests 1').click();
+    await expect(page.getByText('Requester One')).toBeVisible();
+    await expect(page.getByRole('button', { name: /Accept/ })).toBeVisible();
+    await expect(page.getByRole('button', { name: /Decline/ })).toBeVisible();
+
+    // Close the modal.
+    await page.getByRole('button', { name: 'Close' }).click();
+    await expect(page.getByText('Private Followers & Following')).not.toBeVisible();
+
+    const overflow = await page.evaluate(() => ({
+      scrollWidth: document.documentElement.scrollWidth,
+      innerWidth: window.innerWidth,
+    }));
+    expect(overflow.scrollWidth).toBeLessThanOrEqual(overflow.innerWidth + 1);
     expect(realErrors(errors)).toEqual([]);
   });
 });
