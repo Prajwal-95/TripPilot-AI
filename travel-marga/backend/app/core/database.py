@@ -80,7 +80,14 @@ def _get_engine(url: str) -> AsyncEngine:
         kwargs: dict[str, object] = {
             "echo": _config.settings.debug,
             "future": True,
-            "pool_pre_ping": True,
+            # ``pool_pre_ping`` pings connections on every pool checkout.
+            # asyncpg is a pure-async driver whose ``Connection.ping()`` runs
+            # ``await_()`` synchronously, which raises
+            # ``MissingGreenlet`` outside a ``greenlet_spawn`` context (see
+            # the ``do_ping`` path in ``sqlalchemy.dialects.postgresql.asyncpg``).
+            # Disable it for asyncpg so checkouts never raise
+            # ``MissingGreenlet``; other drivers keep pre-ping.
+            "pool_pre_ping": "asyncpg" not in normalized,
         }
         _engines[normalized] = create_async_engine(normalized, **kwargs)
     return _engines[normalized]

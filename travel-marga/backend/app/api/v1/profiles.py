@@ -14,6 +14,7 @@ profile (built from ``current_user``) is returned so the UI never sees a ``500``
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from typing import Any, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, status
@@ -206,24 +207,36 @@ async def _ensure_profile(db: AsyncSession, user: CurrentUser) -> TravelerProfil
     return profile
 
 
+def _profile_field(profile: Any, name: str) -> Any:
+    """Read a profile field from either a ``TravelerProfile`` ORM instance or a
+    plain mapping of field values. Used so callers can snapshot field values
+    before ``commit()`` (avoiding post-commit lazy-loads that raise
+    ``MissingGreenlet`` inside the request greenlet) and still reuse this
+    serializer.
+    """
+    if isinstance(profile, Mapping):
+        return profile[name]
+    return getattr(profile, name)
+
+
 def _serialize(
-    profile: TravelerProfile, completed: int, hosted: int, followers_count: int = 0, following_count: int = 0
+    profile: Any, completed: int, hosted: int, followers_count: int = 0, following_count: int = 0
 ) -> dict[str, Any]:
     return {
-        "user_id": profile.user_id,
-        "display_name": profile.display_name,
-        "avatar_url": profile.avatar_url,
-        "bio": profile.bio,
-        "home_city": profile.home_city,
-        "gender": profile.gender,
-        "travel_styles": list(profile.travel_styles or []),
-        "languages": list(profile.languages or []),
-        "emergency_contact_name": profile.emergency_contact_name,
-        "emergency_contact_phone": profile.emergency_contact_phone,
+        "user_id": _profile_field(profile, "user_id"),
+        "display_name": _profile_field(profile, "display_name"),
+        "avatar_url": _profile_field(profile, "avatar_url"),
+        "bio": _profile_field(profile, "bio"),
+        "home_city": _profile_field(profile, "home_city"),
+        "gender": _profile_field(profile, "gender"),
+        "travel_styles": list(_profile_field(profile, "travel_styles") or []),
+        "languages": list(_profile_field(profile, "languages") or []),
+        "emergency_contact_name": _profile_field(profile, "emergency_contact_name"),
+        "emergency_contact_phone": _profile_field(profile, "emergency_contact_phone"),
         "trust_badges": {
-            "email_verified": bool(profile.is_email_verified),
-            "phone_verified": bool(profile.is_phone_verified),
-            "id_verified": bool(profile.is_id_verified),
+            "email_verified": bool(_profile_field(profile, "is_email_verified")),
+            "phone_verified": bool(_profile_field(profile, "is_phone_verified")),
+            "id_verified": bool(_profile_field(profile, "is_id_verified")),
         },
         "completed_trips_count": completed,
         "hosted_trips_count": hosted,
@@ -299,6 +312,28 @@ async def _respond(db: AsyncSession, user: CurrentUser) -> dict[str, Any]:
     """Load + serialize the caller's profile, degrading gracefully on errors."""
     try:
         profile = await _ensure_profile(db, user)
+        # Snapshot the profile's scalar field values while the ORM attributes
+        # are guaranteed loaded, i.e. BEFORE ``commit()``. Accessing them after
+        # ``commit()`` inside the request greenlet can trigger a lazy-load via
+        # ``await_()`` that SQLAlchemy cannot serve outside a
+        # ``greenlet_spawn`` context (``MissingGreenlet``), because
+        # ``db.execute()`` is wrapped in ``greenlet_spawn`` but plain attribute
+        # access is not.
+        snapshot = {
+            "user_id": profile.user_id,
+            "display_name": profile.display_name,
+            "avatar_url": profile.avatar_url,
+            "bio": profile.bio,
+            "home_city": profile.home_city,
+            "gender": profile.gender,
+            "travel_styles": list(profile.travel_styles or []),
+            "languages": list(profile.languages or []),
+            "emergency_contact_name": profile.emergency_contact_name,
+            "emergency_contact_phone": profile.emergency_contact_phone,
+            "is_email_verified": profile.is_email_verified,
+            "is_phone_verified": profile.is_phone_verified,
+            "is_id_verified": profile.is_id_verified,
+        }
         await db.commit()
     except ProgrammingError as exc:
         # ``traveler_profiles`` missing OR schema drift (e.g. a column type
@@ -307,12 +342,12 @@ async def _respond(db: AsyncSession, user: CurrentUser) -> dict[str, Any]:
         logger.warning("traveler_profiles read failed (%s); returning default profile", exc)
         completed, hosted = await _safe_counts(db, user["id"])
         return _default_profile(user, completed, hosted)
-    completed, hosted = await _safe_counts(db, profile.user_id)
+    completed, hosted = await _safe_counts(db, snapshot["user_id"])
     followers_count, following_count = await _follow_counts_for_profile(
-        db, profile.user_id
+        db, snapshot["user_id"]
     )
     return _serialize(
-        profile, completed, hosted, followers_count, following_count
+        snapshot, completed, hosted, followers_count, following_count
     )
 
 
@@ -365,6 +400,24 @@ async def update_me(
             if data["emergency_contact_phone"]
             else None
         )
+    # Snapshot the updated field values while the ORM attributes are guaranteed
+    # loaded, i.e. BEFORE ``commit()`` (see _respond for the MissingGreenlet
+    # rationale).
+    snapshot = {
+        "user_id": profile.user_id,
+        "display_name": profile.display_name,
+        "avatar_url": profile.avatar_url,
+        "bio": profile.bio,
+        "home_city": profile.home_city,
+        "gender": profile.gender,
+        "travel_styles": list(profile.travel_styles or []),
+        "languages": list(profile.languages or []),
+        "emergency_contact_name": profile.emergency_contact_name,
+        "emergency_contact_phone": profile.emergency_contact_phone,
+        "is_email_verified": profile.is_email_verified,
+        "is_phone_verified": profile.is_phone_verified,
+        "is_id_verified": profile.is_id_verified,
+    }
     try:
         await db.commit()
     except ProgrammingError as exc:
@@ -372,12 +425,12 @@ async def update_me(
         logger.warning("traveler_profiles update not persisted (%s)", exc)
         completed, hosted = await _safe_counts(db, user["id"])
         return _default_profile(user, completed, hosted)
-    completed, hosted = await _safe_counts(db, profile.user_id)
+    completed, hosted = await _safe_counts(db, snapshot["user_id"])
     followers_count, following_count = await _follow_counts_for_profile(
-        db, profile.user_id
+        db, snapshot["user_id"]
     )
     return _serialize(
-        profile, completed, hosted, followers_count, following_count
+        snapshot, completed, hosted, followers_count, following_count
     )
 
 
@@ -390,18 +443,35 @@ async def verify_phone(
     try:
         profile = await _ensure_profile(db, user)
         profile.is_phone_verified = True
+        # Snapshot before ``commit()`` to avoid post-commit lazy-load
+        # MissingGreenlet in the request greenlet (see _respond).
+        snapshot = {
+            "user_id": profile.user_id,
+            "display_name": profile.display_name,
+            "avatar_url": profile.avatar_url,
+            "bio": profile.bio,
+            "home_city": profile.home_city,
+            "gender": profile.gender,
+            "travel_styles": list(profile.travel_styles or []),
+            "languages": list(profile.languages or []),
+            "emergency_contact_name": profile.emergency_contact_name,
+            "emergency_contact_phone": profile.emergency_contact_phone,
+            "is_email_verified": profile.is_email_verified,
+            "is_phone_verified": profile.is_phone_verified,
+            "is_id_verified": profile.is_id_verified,
+        }
         await db.commit()
     except ProgrammingError:
         await db.rollback()
         logger.warning("traveler_profiles table unavailable; phone badge not persisted")
         completed, hosted = await _safe_counts(db, user["id"])
         return _default_profile(user, completed, hosted)
-    completed, hosted = await _safe_counts(db, profile.user_id)
+    completed, hosted = await _safe_counts(db, snapshot["user_id"])
     followers_count, following_count = await _follow_counts_for_profile(
-        db, profile.user_id
+        db, snapshot["user_id"]
     )
     return _serialize(
-        profile, completed, hosted, followers_count, following_count
+        snapshot, completed, hosted, followers_count, following_count
     )
 
 

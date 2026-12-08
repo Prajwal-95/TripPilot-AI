@@ -9,23 +9,18 @@ protected by Row Level Security so nobody can read who follows whom except
 ``auth.uid() = follower_id OR auth.uid() = following_id`` (see
 ``supabase/patch_follows.sql``).
 
-All relationships use ``lazy="raise"`` so accidental lazy-loading on an
-async session raises immediately instead of surfacing a ``MissingGreenlet``
-500. Consumers must use explicit ``selectinload`` or separate
-``await db.get(TravelerProfile, ...)`` queries.
+Reads/writes use explicit ``select(...)`` queries keyed on ``user_id`` UUIDs
+(see ``app/api/v1/follows.py``); there are no ORM relationship declarations
+on this model, so SQLAlchemy mapper initialization never depends on
+cross-table foreign keys between ``user_follows`` and ``traveler_profiles``.
 """
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
-
 from sqlalchemy import CheckConstraint, ForeignKey, UniqueConstraint
-from sqlalchemy.orm import Mapped, mapped_column, relationship
+from sqlalchemy.orm import Mapped, mapped_column
 
 from app.models.base import Base, created_at_column, id_column, updated_at_column
-
-if TYPE_CHECKING:
-    from app.models.traveler_profiles import TravelerProfile
 
 
 class UserFollow(Base):
@@ -47,19 +42,6 @@ class UserFollow(Base):
     status: Mapped[str] = mapped_column(default="pending", nullable=False)
     created_at = created_at_column()
     updated_at = updated_at_column()
-
-    follower_profile: Mapped["TravelerProfile"] = relationship(
-        "TravelerProfile",
-        foreign_keys=[follower_id],
-        lazy="raise",
-        overlaps="follows_as_follower",
-    )
-    following_profile: Mapped["TravelerProfile"] = relationship(
-        "TravelerProfile",
-        foreign_keys=[following_id],
-        lazy="raise",
-        overlaps="follows_as_following",
-    )
 
     __table_args__ = (
         UniqueConstraint(

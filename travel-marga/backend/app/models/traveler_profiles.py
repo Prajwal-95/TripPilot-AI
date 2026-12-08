@@ -2,16 +2,10 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
-
 from sqlalchemy import Boolean, JSON, String, Text
-from sqlalchemy.orm import Mapped, mapped_column, relationship
+from sqlalchemy.orm import Mapped, mapped_column
 
 from app.models.base import Base, id_column, updated_at_column
-
-if TYPE_CHECKING:
-    from app.models.friendship import DirectMessage, Friendship
-    from app.models.user_follows import UserFollow
 
 
 class TravelerProfile(Base):
@@ -34,47 +28,6 @@ class TravelerProfile(Base):
     is_phone_verified: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     is_id_verified: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     updated_at = updated_at_column()
-
-    # Reverse relationships use ``lazy="raise"`` so accidental lazy-loading on
-    # an async session raises immediately instead of surfacing a
-    # ``MissingGreenlet`` 500. Consumers must use explicit ``selectinload``
-    # or separate ``await db.execute(select(...))`` queries.
-    friendships_as_requester: Mapped[list["Friendship"]] = relationship(
-        "Friendship",
-        foreign_keys="Friendship.requester_id",
-        lazy="raise",
-        overlaps="requester_profile",
-    )
-    friendships_as_addressee: Mapped[list["Friendship"]] = relationship(
-        "Friendship",
-        foreign_keys="Friendship.addressee_id",
-        lazy="raise",
-        overlaps="addressee_profile",
-    )
-    follows_as_follower: Mapped[list["UserFollow"]] = relationship(
-        "UserFollow",
-        foreign_keys="UserFollow.follower_id",
-        lazy="raise",
-        overlaps="follower_profile",
-    )
-    follows_as_following: Mapped[list["UserFollow"]] = relationship(
-        "UserFollow",
-        foreign_keys="UserFollow.following_id",
-        lazy="raise",
-        overlaps="following_profile",
-    )
-    direct_messages_as_sender: Mapped[list["DirectMessage"]] = relationship(
-        "DirectMessage",
-        foreign_keys="DirectMessage.sender_id",
-        lazy="raise",
-        overlaps="sender_profile",
-    )
-    direct_messages_as_recipient: Mapped[list["DirectMessage"]] = relationship(
-        "DirectMessage",
-        foreign_keys="DirectMessage.recipient_id",
-        lazy="raise",
-        overlaps="recipient_profile",
-    )
 
     def __repr__(self) -> str:  # pragma: no cover
         return f"<TravelerProfile {self.user_id} {self.display_name!r}>"

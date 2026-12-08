@@ -288,6 +288,10 @@ export default function CommunityPage() {
   // when WebSockets are restricted by mobile networks or firewalls.
   // ------------------------------------------------------------------
   const syncMessages = useCallback(async () => {
+    // Never call /community/messages before auth has hydrated: the initial
+    // page load must wait for isReady && isAuthenticated so the very first
+    // request carries a valid Authorization header (no 401 race).
+    if (!isReady || !isAuthenticated || !user) return;
     try {
       const loaded = await api.getCommunityMessages(100);
       if (!Array.isArray(loaded)) return;
@@ -302,7 +306,7 @@ export default function CommunityPage() {
     } catch {
       /* silent background sync — never disrupt the UI */
     }
-  }, []);
+  }, [user, isReady, isAuthenticated]);
 
   // 5-second polling fallback while the tab is visible (works even if the
   // Realtime WebSocket is blocked). Realtime still delivers instantly when up.
