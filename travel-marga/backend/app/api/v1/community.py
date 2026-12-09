@@ -3,13 +3,14 @@
 from __future__ import annotations
 
 import json
+import re
 from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 
 from app.api.deps import get_current_user, get_supabase_service_client_dep
 from app.core.logging import get_logger
-from app.core.supabase import run_supabase
+from app.core.supabase import run_supabase, supabase_json_error
 from app.schemas.community import (
     CommunityInviteResponse,
     CommunityMessageCreateRequest,
@@ -34,6 +35,35 @@ def _profile_complete(profile: dict[str, Any] | None) -> bool:
         and len(list(profile.get("travel_styles") or [])) >= 1
         and len(list(profile.get("languages") or [])) >= 1
     )
+
+
+_COLUMN_NOT_FOUND_PATTERNS = (
+    # PostgREST: Could not find the 'body' column of 'community_messages' in the schema cache
+    re.compile(r"find\s+the\s+['\"]?(?P<col>[A-Za-z_][\w]*)['\"]?\s+column", re.IGNORECASE),
+    # PostgREST: column "body" of relation "community_messages" does not exist
+    re.compile(
+        r"column\s+['\"]?(?P<col>[A-Za-z_][\w]*)['\"]?\s+(?:of\s+relation|does\s+not\b)",
+        re.IGNORECASE,
+    ),
+)
+
+
+def _strip_unknown_column(exc: Exception, payload: dict[str, Any]) -> dict[str, Any] | None:
+    """If PostgREST rejected an unknown column, return ``payload`` without it.
+
+    Returns ``None`` when the failure is not an unknown-column error so the
+    caller can surface it as a clean 500 instead of silently swallowing it.
+    """
+    msg = supabase_json_error(exc) or str(exc)
+    col: str | None = None
+    for pattern in _COLUMN_NOT_FOUND_PATTERNS:
+        m = pattern.search(msg)
+        if m:
+            col = m.group("col")
+            break
+    if not col or col not in payload:
+        return None
+    return {k: v for k, v in payload.items() if k != col}
 
 
 # ---------------------------------------------------------------------------
@@ -134,6 +164,7 @@ async def post_community_message(
         "sender_avatar_url": sender_avatar,
         "message_type": body.message_type,
         "content": body.content,
+        "body": body.content,
     }
 
     if body.message_type == "trip_invite":
@@ -190,7 +221,9 @@ async def post_community_message(
             "custom_message": body.content or "",
         }
         payload["trip_id"] = body.trip_id
-        payload["content"] = json.dumps(snapshot)
+        snapshot_json = json.dumps(snapshot)
+        payload["content"] = snapshot_json
+        payload["body"] = snapshot_json
 
         # Persist a dedicated, queryable invite row (best-effort). If the
         # ``community_trip_invites`` table is not present yet, the message is
@@ -220,14 +253,42 @@ async def post_community_message(
         except Exception:  # noqa: BLE001 - table may not exist yet
             logger.warning("community_trip_invites upsert skipped", exc_info=True)
 
-    try:
-        resp = await run_supabase(lambda: supabase.from_("community_messages").insert(payload).select().single().execute())
-    except Exception as exc:  # noqa: BLE001 - surface a clean 500, never crash
-        logger.warning("community message insert failed: %s", exc)
+    # Insert with self-healing retries: PostgREST rejects columns that don't
+    # exist in the live ``community_messages`` table (e.g. a schema that stores
+    # ``sender_avatar`` but not ``sender_avatar_url``, or ``content`` but not
+    # ``body``). Drop each offending column one at a time and retry so POST
+    # never 500s on a column mismatch between the code and the live schema.
+    max_attempts = len(payload) + 1
+    attempts = 0
+    resp = None
+    while attempts < max_attempts:
+        try:
+            resp = await run_supabase(
+                lambda: supabase.from_("community_messages").insert(payload).select().single().execute()
+            )
+            break
+        except Exception as exc:  # noqa: BLE001 - surface a clean 500, never crash
+            stripped = _strip_unknown_column(exc, payload)
+            if stripped is None:
+                logger.warning("community message insert failed: %s", exc, exc_info=True)
+                raise HTTPException(
+                    status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+                    detail="Failed to post message",
+                ) from exc
+            dropped = [k for k in payload if k not in stripped]
+            payload = stripped
+            attempts += 1
+            logger.warning(
+                "dropped unknown column(s) %s from community_messages insert; retrying",
+                dropped,
+            )
+    if resp is None:
+        # Unreachable in practice (loop either breaks on success or raises),
+        # but guarded defensively so mypy/readers see a defined ``resp``.
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail="Failed to post message",
-        ) from exc
+        )
     # ``.single()`` returns a SingleAPIResponse (raises on error, no ``.error``
     # attribute in current supabase-py) — guard defensively for both shapes.
     if getattr(resp, "error", None) or not resp.data:
@@ -235,7 +296,12 @@ async def post_community_message(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail="Failed to post message",
         )
-    return CommunityMessageResponse(**resp.data)
+    data = dict(resp.data or {})
+    # The live table stores ``sender_avatar``; expose ``sender_avatar_url`` on
+    # the response too so clients (and the response schema) always have a
+    # usable avatar URL, populated from the traveler profile above.
+    data.setdefault("sender_avatar_url", data.get("sender_avatar"))
+    return CommunityMessageResponse(**data)
 
 
 @router.get(

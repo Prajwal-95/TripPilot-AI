@@ -91,6 +91,7 @@ export default function CommunityPage() {
   const [editProfileOpen, setEditProfileOpen] = useState<boolean>(false);
   const [selectedTripId, setSelectedTripId] = useState<string | null>(null);
   const [posting, setPosting] = useState(false);
+  const [postError, setPostError] = useState<string | null>(null);
   const [userTrips, setUserTrips] = useState<Trip[]>([]);
   const [applyOpen, setApplyOpen] = useState(false);
   const [applyTripId, setApplyTripId] = useState<string | null>(null);
@@ -151,13 +152,13 @@ export default function CommunityPage() {
       const complete = Boolean(
         p.avatar_url &&
           p.display_name &&
-          p.display_name.trim().length > 0 &&
+          (p.display_name ?? "").trim().length > 0 &&
           p.home_city &&
-          p.home_city.trim().length > 0 &&
+          (p.home_city ?? "").trim().length > 0 &&
           Array.isArray(p.travel_styles) &&
-          p.travel_styles.length >= 1 &&
+          (p.travel_styles ?? []).length >= 1 &&
           Array.isArray(p.languages) &&
-          p.languages.length >= 1
+          (p.languages ?? []).length >= 1
       );
       setProfileComplete(complete);
     } catch {
@@ -384,24 +385,41 @@ export default function CommunityPage() {
     if (!text && !selectedTripId) return;
 
     setPosting(true);
+    setPostError(null);
     try {
+      let res: CommunityMessage | null = null;
       if (selectedTripId) {
-        await api.postCommunityMessage({
+        res = await api.postCommunityMessage({
           content: shareNote.trim(),
           message_type: 'trip_invite',
           trip_id: selectedTripId,
           group_preference: groupPreference,
         });
       } else if (text) {
-        await api.postCommunityMessage({
+        res = await api.postCommunityMessage({
           content: text,
           message_type: 'text',
         });
+      }
+      // Gracefully handle a missing/invalid server response instead of
+      // crashing (e.g. reading .id / .length on undefined).
+      if (!res || !res.id) {
+        const msg = 'The server did not confirm the message. Please try again.';
+        setPostError(msg);
+        alert(msg);
+        setComposerText('');
+        setShareNote('');
+        setShareTripMode(false);
+        setSelectedTripId(null);
+        return;
       }
       setComposerText('');
       setShareNote('');
       setShareTripMode(false);
       setSelectedTripId(null);
+      // Surface the sent message immediately. Realtime may also deliver it;
+      // the subscription dedups by id so it never appears twice.
+      setMessages((prev) => (prev.some((m) => m.id === res.id) ? prev : [...prev, res]));
     } catch (err) {
       const message = err instanceof Error ? err.message : 'Failed to post message.';
       if (/incomplete|profile|security|403/i.test(message)) {
@@ -526,14 +544,14 @@ export default function CommunityPage() {
               size="sm"
               onClick={() => setFriendsDrawerOpen(true)}
               className={`shrink-0 bg-[#FFFFFF] border-neutral-200 text-[#0A0A0A] hover:bg-[#FFF4EA] hover:text-[#FF8832] relative ${
-                incomingRequests.length > 0 ? '' : ''
+                (incomingRequests ?? []).length > 0 ? '' : ''
               }`}
             >
               <Users size={14} className="shrink-0" />{' '}
               <span className="hidden sm:inline">Friends &amp; Requests</span><span className="sm:hidden">Friends</span>
-              {incomingRequests.length > 0 && (
+              {(incomingRequests ?? []).length > 0 && (
                 <span className="absolute top-0 right-0 flex h-[18px] w-[18px] items-center justify-center rounded-full bg-[#FF8832] text-white text-[10px] font-bold border border-white">
-                  {incomingRequests.length}
+                  {(incomingRequests ?? []).length}
                 </span>
               )}
             </Button>
@@ -605,7 +623,7 @@ export default function CommunityPage() {
                   );
                 })}
                 {/* My Trip Groups pills */}
-                {userTrips.length > 0 && (
+                {(userTrips ?? []).length > 0 && (
                   <div className="flex items-center gap-2">
                     <span className="text-[10px] font-bold uppercase tracking-wider text-neutral-500">
                       My Trip Groups
@@ -635,7 +653,7 @@ export default function CommunityPage() {
               </div>
             ) : (
               <div className="space-y-2">
-                {filteredMessages.length === 0 ? (
+                {(filteredMessages ?? []).length === 0 ? (
                   <div className="flex flex-col items-center justify-center h-48 text-[#0A0A0A]/50">
                     <Users size={28} className="mb-2 opacity-60" />
                     <p className="text-sm">No messages match this filter yet.</p>
@@ -647,6 +665,12 @@ export default function CommunityPage() {
               </div>
             )}
           </div>
+
+          {postError && (
+            <div className="mb-3 p-3 rounded-xl border border-[#FF8832]/30 bg-[#FFF4EA] text-[#C25E12] text-sm">
+              {postError}
+            </div>
+          )}
 
           {/* Docked Bottom Composer */}
           <div className="border-t border-neutral-200 p-4 bg-[#FFFFFF]">
@@ -670,7 +694,7 @@ export default function CommunityPage() {
                     </span>
                   )}
                 </Button>
-                {shareTripMode && userTrips.length > 0 && (
+                {shareTripMode && (userTrips ?? []).length > 0 && (
                   <div className="fixed inset-0 z-[60] bg-[#0A0A0A]/40 backdrop-blur-sm" onClick={() => setShareTripMode(false)}>
                     <div className="fixed left-[5%] top-[8%] w-[90%] h-[84%] bg-[#FFFFFF] rounded-2xl shadow-2xl flex flex-col border border-neutral-200" onClick={(e) => e.stopPropagation()}>
                       <div className="px-6 py-4 border-b border-neutral-200 flex items-center justify-between">
@@ -685,7 +709,7 @@ export default function CommunityPage() {
                         </button>
                       </div>
                       <div className="overflow-y-auto flex-1 p-6">
-                        {userTrips.length === 0 ? (
+                        {(userTrips ?? []).length === 0 ? (
                           <div className="flex flex-col items-center justify-center h-64 text-[#0A0A0A]/50">
                             <Plus size={32} className="mb-2 opacity-40" />
                             <p className="text-sm">No trips to share yet. Create a trip first.</p>
@@ -755,7 +779,7 @@ export default function CommunityPage() {
                     </div>
                   </div>
                 )}
-                {shareTripMode && userTrips.length === 0 && (
+                {shareTripMode && (userTrips ?? []).length === 0 && (
                   <div className="fixed inset-0 z-[60] bg-[#0A0A0A]/40 backdrop-blur-sm" onClick={() => setShareTripMode(false)}>
                     <div className="fixed left-[35%] top-[40%] w-[30%] bg-[#FFFFFF] rounded-2xl shadow-2xl flex flex-col items-center justify-center p-6 border border-neutral-200" onClick={(e) => e.stopPropagation()}>
                       <Plus size={32} className="mb-3 opacity-40" />
@@ -843,7 +867,7 @@ export default function CommunityPage() {
                 <p className="text-[11px] font-bold uppercase tracking-wider text-neutral-500 mb-2">
                   Friend requests
                 </p>
-                {incomingRequests.length === 0 ? (
+                {(incomingRequests ?? []).length === 0 ? (
                   <p className="text-[12px] text-[#0A0A0A]/50 text-center py-4">
                     No pending friend requests.
                   </p>
@@ -893,7 +917,7 @@ export default function CommunityPage() {
                 <p className="text-[11px] font-bold uppercase tracking-wider text-neutral-500 mb-2">
                   Friends
                 </p>
-                {friends.length === 0 ? (
+                {(friends ?? []).length === 0 ? (
                   <p className="text-[12px] text-[#0A0A0A]/50 text-center py-4">
                     No friends yet. Send a friend request from a traveler's profile in World Chat.
                   </p>
@@ -945,7 +969,7 @@ export default function CommunityPage() {
                 <p className="text-[11px] font-bold uppercase tracking-wider text-neutral-500 mb-2">
                   Active trip rooms
                 </p>
-                {userTrips.length === 0 ? (
+                {(userTrips ?? []).length === 0 ? (
                   <p className="text-[12px] text-[#0A0A0A]/50 text-center py-4 text-sm">
                     No active trip rooms yet. Create a trip to start a room.
                   </p>
@@ -1047,7 +1071,7 @@ export default function CommunityPage() {
                 <h4 className="text-[11px] uppercase tracking-wider font-semibold text-neutral-500 mb-3">
                   Friend requests
                 </h4>
-                {incomingRequests.length === 0 ? (
+                {(incomingRequests ?? []).length === 0 ? (
                   <p className="text-[12px] text-[#0A0A0A]/50 text-center py-4">
                     No pending friend requests.
                   </p>
@@ -1097,7 +1121,7 @@ export default function CommunityPage() {
                 <h4 className="text-[11px] uppercase tracking-wider font-semibold text-neutral-500 mb-3">
                   Friends
                 </h4>
-                {friends.length === 0 ? (
+                {(friends ?? []).length === 0 ? (
                   <p className="text-[12px] text-[#0A0A0A]/50 text-center py-4">
                     No friends yet. Send a friend request from a traveler's profile in World Chat.
                   </p>
@@ -1133,7 +1157,7 @@ export default function CommunityPage() {
                 <h4 className="text-[11px] uppercase tracking-wider font-semibold text-neutral-500 mb-3">
                   Requests sent
                 </h4>
-                {outgoingRequests.length === 0 ? (
+                {(outgoingRequests ?? []).length === 0 ? (
                   <p className="text-[12px] text-[#0A0A0A]/50 text-center py-4">
                     No outgoing requests.
                   </p>
@@ -1191,7 +1215,7 @@ export default function CommunityPage() {
               </button>
             </div>
             <div className="flex-1 overflow-y-auto p-4 space-y-3 pr-2">
-              {dmMessages.length === 0 ? (
+              {(dmMessages ?? []).length === 0 ? (
                 <div className="flex flex-col items-center justify-center h-48 text-[#0A0A0A]/50">
                   <MessageCircle size={28} className="mb-2 opacity-60" />
                   <p className="text-[12px]">No messages yet. Say hello!</p>
